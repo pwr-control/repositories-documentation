@@ -1,0 +1,638 @@
+% =============================================================
+%  18-pulse diode rectifier with a line interphase transformer (LIT):
+%  the Simscape block lit_18_pulse of pwr-control/library
+%  pwr-control documentation - compile with pdflatex (twice) from inside this folder:
+%      pdflatex lit_18_pulse.tex && pdflatex lit_18_pulse.tex
+%  The numbers (values.tex) and the data of the figures (figures/*.dat) are produced by
+%  py/lit_18_pulse_note.py, which solves the equations of lit_18_pulse.ssc through the reference
+%  check_lit_18_pulse.py of the library (numpy only, about 2 min).
+% =============================================================
+\documentclass[12pt,a4paper]{scrartcl}
+\input{../../AAA_template_latex_settings/settings}
+\input{values}
+
+\usetikzlibrary{decorations.pathreplacing,fit,shapes.geometric}
+\usepackage[european,straightvoltages]{circuitikz}
+\ctikzset{voltage dir=EF}
+
+\newcommand{\ped}[1]{_{\mathrm{#1}}}
+\newcommand{\code}[1]{\texttt{#1}}
+\renewcommand{\tabularxcolumn}[1]{>{\raggedright\arraybackslash}p{#1}}
+\setlength{\emergencystretch}{3em}
+
+% ---------------- document metadata (read by the title page) ----------------
+\newcommand{\DocCategory}{Technical Note}
+\newcommand{\DocField}{Power Electronics and Control Systems}
+
+\newcommand{\DocTitle}{%
+	{\fontsize{20}{24}\selectfont\bfseries 18-pulse diode rectifier with a line interphase transformer} \\[16pt]
+	{\fontsize{16}{20}\selectfont\bfseries The Simscape block \code{lit\_18\_pulse}: topology, equations, parameters and use}
+}
+
+\newcommand{\DocSubtitle}{%
+	Six single-phase units, three current dividers and three coupled reactors, in front of three six-pulse diode bridges with their DC terminals in parallel: how the block is built, how it was checked and how to use it in a model.
+}
+
+\newcommand{\DocAuthor}{Davide Bagnara}
+\newcommand{\DocRevision}{00}
+\newcommand{\DocDate}{November 2026}
+
+\newcommand{\DocAbstract}{%
+	The block \code{lit\_18\_pulse} of \code{pwr-control/library} models the line interphase transformer (LIT) of an 18-pulse diode rectifier: three six-pulse bridges with their DC terminals in parallel, directly, fed from a three-wire line through six single-phase units, a current divider and a coupled reactor per line. The units make three voltage systems at \ang{0} and \ang{\pm 20} and share the line current equally among the bridges, so that the line current has only the harmonics $18m \pm 1$, while they process about \SI{\litRating}{\percent} of the rated power. This note derives the turns ratios from the ampere-turn balance of the cores, writes the equations as the block solves them, explains the per-unit parameters and shows how the short-circuit impedance of the LIT sets the commutation of the diodes, with a loop of $12.4$ or $12.8$ times the series inductance according to the DC side. It summarises the checks of the block against an independent netlist and in MATLAB, and gives the rules for using it: the three bridges must be connected, the simulation must start from zero currents and fluxes and not from a computed steady state, and the diodes want a fixed-step local solver. Every number of the note comes from a Python script that solves the equations of the \code{.ssc} file.
+}
+
+\newcommand{\RevisionHistory}{%
+	00 & November 2026 & First issue. & \DocAuthor \\
+}
+
+\newcommand{\MetaLabelA}{Project Repository}
+\newcommand{\MetaValueAUrl}{https://github.com/pwr-control/library.git}
+\newcommand{\MetaValueALabel}{library.git (foundation/electrical\_machines/+lit\_18\_pulse)}
+
+\newcommand{\MetaLabelB}{Framework}
+\newcommand{\MetaValueB}{MATLAB/Simulink/Simscape, Python}
+
+\begin{document}
+
+\input{../../AAA_template_latex_settings/titlepage}
+
+\tableofcontents
+\listoffigures
+\listoftables
+\newpage
+
+\begin{onehalfspace}
+
+% =============================================================
+\section*{Nomenclature}
+\addcontentsline{toc}{section}{Nomenclature}
+\label{sec:nomenclature}
+
+\begingroup
+\rowcolors{2}{tableShade}{white}
+\begin{longtable}{@{} l p{0.66\linewidth} @{}}
+	\toprule
+	\textbf{Symbol} & \textbf{Meaning} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Symbol} & \textbf{Meaning} \\
+	\midrule
+	\endhead
+	\bottomrule
+	\endfoot
+	\bottomrule
+	\endlastfoot
+	$S\ped{r}$, $V\ped{1}$, $f\ped{r}$ & rated power, rated line-to-line voltage (rms) at the line terminals and rated frequency; $\omega = 2\pi f\ped{r}$ \\
+	$Z\ped{b} = V\ped{1}^2/S\ped{r}$, $L\ped{b} = Z\ped{b}/\omega$ & base impedance and base inductance of the per-unit parameters \\
+	$k \in \{a, b, c\}$ & line; $k+1$ and $k-1$ are the next and the previous line, $a \to b \to c \to a$ \\
+	$X_k$, $Y_k$ & current divider and coupled reactor of line $k$ \\
+	$j \in \{1, 2, 3\}$ & bridge; its terminals are $a_j$, $b_j$, $c_j$ \\
+	$i_{jk}$ & branch current from the line terminal of line $k$ to its terminal of bridge $j$ \\
+	$i_{\mathrm{L}k} = i_{1k} + i_{2k} + i_{3k}$ & line current \\
+	$n\ped{x23}$, $n\ped{y12}$, $n\ped{y23}$ & turns of X2--X3, Y1--Y2 and Y2--Y3 over the turns of the reference coil of their core (X1--X2 for X, Y4--Y5 for Y) \\
+	$\psi_{\mathrm{x}k}$, $\psi_{\mathrm{y}k}$ & flux linkage of the reference coil of $X_k$ and $Y_k$ \\
+	$u_{\mathrm{mx}k}$, $u_{\mathrm{my}k}$ & voltage induced in the reference coil, $\mathrm{d}\psi/\mathrm{d}t$ \\
+	$L\ped{mx}$, $L\ped{my}$, $R\ped{fex}$, $R\ped{fey}$ & magnetizing inductance and core-loss resistance of an X and a Y core, referred to the reference coil \\
+	$R\ped{s}$, $L\ped{s}$ & series resistance and inductance at the line terminals: the short-circuit impedance of the LIT, lumped on the line side \\
+	$c = (1 + 2\cos\ang{20})/3$ & ratio between the fundamental voltage at the bridge terminals and the line voltage, ideal \\
+	$I$ & rms value of the fundamental current of a bridge terminal \\
+	$V\ped{dc}$, $I\ped{d}$ & DC voltage and DC current of the three bridges in parallel \\
+	$L\ped{loop}$ & inductance of the commutation loop seen by a diode at turn-off \\
+	B6 & six-pulse diode bridge \\
+	LIT & line interphase transformer \\
+	BE & backward Euler integration method \\
+	pu & per unit, on $S\ped{r}$ and $V\ped{1}$ \\
+\end{longtable}
+\addtocounter{table}{-1}
+\endgroup
+
+% =============================================================
+\section{Introduction and scope}
+\label{sec:intro}
+
+A six-pulse diode bridge (B6) draws a line current with the harmonics $6m \pm 1$. Three bridges fed from three voltage systems \ang{20} apart, with their currents added in the line, cancel the harmonics 5, 7, 11 and 13 and leave the harmonics $18m \pm 1$: the 18-pulse rectifier \cite{paice1996, singh2008}. The three voltage systems are made either by a phase-shifting transformer with isolated secondaries, which carries the whole power, or by an autotransformer, which carries only part of it and needs interphase reactors when the bridges are in parallel on the DC side.
+
+The line interphase transformer (LIT) is a third way. Its units sit in series with the lines: a current divider and a coupled reactor per line make the three voltage systems at \ang{0} and \ang{\pm 20} and, through the ampere-turn balance of their cores, force the line current to be shared equally among the three bridges, whose DC terminals are in parallel directly, with no DC interphase reactor. Mysiak and Strzelecki describe this principle with a current dividing transformer and a coupled reactor \cite{mysiak2011}. The units carry only the differences between the line voltage and the bridge voltages, so their equivalent rating is about \SI{\litRating}{\percent} of the rated power of the rectifier (Section~\ref{sec:turns}).
+
+The block \code{lit\_18\_pulse} of \code{pwr-control/library} \cite{library} implements an LIT of this kind with six single-phase units: three current dividers $X_k$ and three coupled reactors $Y_k$. It sits between the three line terminals and the nine terminals of three B6 bridges (Figure~\ref{fig:lit_path}). This note documents it:
+\begin{itemize}
+	\item the connection list and the polarity of the coils (Section~\ref{sec:topology});
+	\item the turns ratios, the voltage ratio and the rating, derived from the ampere-turn balance (Section~\ref{sec:turns});
+	\item the equations as the block writes them (Section~\ref{sec:equations}) and the per-unit parameters (Section~\ref{sec:parameters});
+	\item the commutation loop of a diode, which sets how the short-circuit impedance of the LIT is chosen (Section~\ref{sec:commutation});
+	\item the checks: an independent netlist in Python and a MATLAB test (Section~\ref{sec:verification});
+	\item the rules for using the block in a model, with two traps: a model with one bridge only, and a simulation started from a computed steady state (Section~\ref{sec:use});
+	\item the limits of the model (Section~\ref{sec:limits}) and the files (Section~\ref{sec:files}).
+\end{itemize}
+
+All the numbers are at the default parameters of the block, \SI{3}{\mega\watt}, \SI{13.8}{\kilo\volt}, \SI{60}{\hertz}, unless the text says otherwise. They come from the script \path{py/lit_18_pulse_note.py} of this folder, which does not retype the equations: it loads the reference of the block, \code{check\_lit\_18\_pulse.py}, which reads \code{lit\_18\_pulse.ssc} and solves its equations with sources, loads and diodes (Appendix~\ref{app:script}).
+
+% =============================================================
+\section{Topology}
+\label{sec:topology}
+
+Each line $k$ has two single-phase units, each on its own core:
+\begin{itemize}
+	\item the current divider $X_k$, one coil X1--X2--X3 with a tap at X2. The line terminal feeds the tap X2 through the series impedance $R\ped{s}$, $L\ped{s}$; X3 is the terminal of bridge 3; X1 goes to Y5 of $Y_k$;
+	\item the coupled reactor $Y_k$, a coil Y1--Y2--Y3 with a tap at Y2 and a coil Y4--Y5 on the same core. Y1 is a terminal of bridge 1 and Y3 a terminal of bridge 2; the tap Y2 receives Y4 of the unit of the next line: $Y_a$.Y2 is connected to $Y_b$.Y4, $Y_b$.Y2 to $Y_c$.Y4 and $Y_c$.Y2 to $Y_a$.Y4.
+\end{itemize}
+The current of line $k$ therefore goes to bridge 3 through X2--X3 of $X_k$, and to bridges 1 and 2 through X2--X1 of $X_k$, Y5--Y4 of $Y_k$ and the tap of the unit of the previous line, then Y2--Y1 or Y2--Y3 of that unit (Figure~\ref{fig:lit_path}). The bridge terminals carry the letter of the line that feeds them (Table~\ref{tab:terminals}).
+
+\begin{figure}[H]
+	\centering
+	\begin{circuitikz}[scale=0.8, transform shape, font=\small, >=Latex]
+		\ctikzset{bipoles/length=1.0cm}
+		% line a and series impedance
+		\draw (0,0) node[ocirc] {} node[left] {$A$}
+			to[R, l_=$R\ped{s}$] (1.9,0) to[L, l_=$L\ped{s}$] (3.6,0) -- (4.6,0);
+		% current divider X_a: X1 at the top, tap X2, X3 at the bottom; core on the right
+		\draw (4.6,0) to[L] (4.6,2.4);
+		\draw (4.6,0) to[L] (4.6,-2.4);
+		\draw[thick] (5.02,-1.9) -- (5.02,1.9); \draw[thick] (5.14,-1.9) -- (5.14,1.9);
+		\node[right, font=\footnotesize] at (5.25,1.2) {X1--X2};
+		\node[right, font=\footnotesize] at (5.25,-1.2) {X2--X3, $n\ped{x23}$};
+		\node[left] at (4.15,1.2) {$X_a$};
+		\fill (4.38,1.85) circle (1.6pt);    % X1
+		\fill (4.38,-0.55) circle (1.6pt);   % X2, section X2-X3
+		\node[above left, font=\footnotesize] at (4.6,2.4) {X1};
+		\node[above left, font=\footnotesize] at (4.6,0) {X2};
+		\node[below left, font=\footnotesize] at (4.6,-2.4) {X3};
+		% X1 to Y5 of Y_a, coil Y5-Y4, core below
+		\draw (4.6,2.4) -- (6.4,2.4) to[L] (8.4,2.4) -- (10.4,2.4);
+		\draw[thick] (6.9,1.98) -- (7.9,1.98); \draw[thick] (6.9,1.86) -- (7.9,1.86);
+		\node[above, font=\footnotesize] at (7.4,2.75) {Y5--Y4};
+		\node[below] at (7.4,1.75) {$Y_a$};
+		\fill (6.75,2.62) circle (1.6pt);    % Y5
+		% Y4 of Y_a to the tap Y2 of Y_c, coil Y1-Y2-Y3, core on the right
+		\draw (10.4,2.4) to[L] (10.4,4.8);
+		\draw (10.4,2.4) to[L] (10.4,0);
+		\draw[thick] (10.82,0.5) -- (10.82,4.3); \draw[thick] (10.94,0.5) -- (10.94,4.3);
+		\node[right, font=\footnotesize] at (11.05,3.6) {Y2--Y1, $n\ped{y12}$};
+		\node[right, font=\footnotesize] at (11.05,1.2) {Y2--Y3, $n\ped{y23}$};
+		\node[left] at (9.95,3.6) {$Y_c$};
+		\fill (10.18,4.25) circle (1.6pt);   % Y1
+		\fill (10.18,1.85) circle (1.6pt);   % Y2, section Y2-Y3
+		\node[above left, font=\footnotesize] at (10.4,4.8) {Y1};
+		\node[above left, font=\footnotesize] at (10.4,2.4) {Y2};
+		\node[below left, font=\footnotesize] at (10.4,0) {Y3};
+		% terminals of line a of the three bridges
+		\draw (10.4,4.8) -- (13.4,4.8) node[ocirc] {} node[above] {$a_1$} -- (14.4,4.8);
+		\draw (10.4,0) -- (13.4,0) node[ocirc] {} node[above] {$a_2$} -- (14.4,0);
+		\draw (4.6,-2.4) -- (13.4,-2.4) node[ocirc] {} node[above] {$a_3$} -- (14.4,-2.4);
+		% bridges and DC terminals in parallel
+		\foreach \y/\j in {4.8/1, 0/2, -2.4/3} {
+			\node[draw, thick, minimum width=1.5cm, minimum height=1.1cm, fill=green!6, align=center, font=\footnotesize] at (15.15,\y) {B6\\bridge \j};
+			\draw (15.9,\y+0.3) -- (16.9,\y+0.3);
+			\draw (15.9,\y-0.3) -- (17.4,\y-0.3);
+		}
+		\draw[thick] (16.9,-2.1) -- (16.9,5.7) node[ocirc] {} node[above] {$+$};
+		\draw[thick] (17.4,-2.7) -- (17.4,5.7) node[ocirc] {} node[above] {$-$};
+		\fill (16.9,5.1) circle (1.5pt); \fill (16.9,0.3) circle (1.5pt);
+		\fill (17.4,4.5) circle (1.5pt); \fill (17.4,-0.3) circle (1.5pt);
+		\node[rotate=90, font=\footnotesize] at (17.95,1.5) {to the DC side};
+	\end{circuitikz}
+	\caption[Path of the current of line $a$ through the LIT]{Path of the current of line $a$ through the LIT; the other two lines follow by rotation $a \to b \to c \to a$. Dots beside the coils: like-polarity ends of the coil sections (X1 and X2 of each X unit, Y1, Y2 and Y5 of each Y unit). Each unit has its own core (double line). Not drawn: the coil Y1--Y2--Y3 of $Y_a$, which feeds $b_1$ and $b_2$, the coil Y4--Y5 of $Y_c$, in the path of line $c$, and the terminals of lines $b$ and $c$ of the bridges.}
+	\label{fig:lit_path}
+\end{figure}
+
+\begin{table}[H]
+	\centering
+	\caption{Terminals of the three bridges, by line, and the unit coils that feed them}
+	\label{tab:terminals}
+	\begin{tabular}{@{} l l l l l @{}}
+		\toprule
+		Bridge & Line $a$ & Line $b$ & Line $c$ & Fundamental voltage at the terminals \\
+		\midrule
+		1 & $a_1$ = $Y_c$.Y1 & $b_1$ = $Y_a$.Y1 & $c_1$ = $Y_b$.Y1 & $c\,V_k$, leads line $k$ by \ang{20} \\
+		2 & $a_2$ = $Y_c$.Y3 & $b_2$ = $Y_a$.Y3 & $c_2$ = $Y_b$.Y3 & $c\,V_k$, lags line $k$ by \ang{20} \\
+		3 & $a_3$ = $X_a$.X3 & $b_3$ = $X_b$.X3 & $c_3$ = $X_c$.X3 & $c\,V_k$, in phase with line $k$ \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+The polarity matters. Within a unit the like-polarity (dotted) ends are X1 and X2 of each X unit, since X1--X2--X3 is one coil wound in one sense, and Y1, Y2 and Y5 of each Y unit. With Y4 at the polarity of Y1 instead, the ampere-turn balance gives bridge currents of $1.38$, $0.64$ and $1$ times the current of bridge 3, with phases \ang{-14} and \ang{+32} instead of \ang{\pm 20}: no 18-pulse operation (part B.4 of the reference, Section~\ref{sec:verification}).
+
+The block has the three line terminals \code{A}, \code{B}, \code{C} on the left and the nine bridge terminals \code{a1 b1 c1}, \code{a2 b2 c2}, \code{a3 b3 c3} on the right; positive currents flow into the line terminals and out of the bridge terminals. A physical-signal output \code{psi} on the right gives the six flux linkages of the reference coils, $[\psi_{\mathrm{x}a}; \psi_{\mathrm{x}b}; \psi_{\mathrm{x}c}; \psi_{\mathrm{y}a}; \psi_{\mathrm{y}b}; \psi_{\mathrm{y}c}]$ in \si{\volt\second}.
+
+% =============================================================
+\section{Turns ratios, voltage ratio and rating}
+\label{sec:turns}
+
+With ideal cores (infinite magnetizing inductance) the ampere-turns of each core add to zero. On $X_k$ the section X1--X2 carries $i_{1k} + i_{2k}$ from X2 to X1 and the section X2--X3 carries $i_{3k}$; on $Y_k$ the coil Y4--Y5 carries $i_{1k} + i_{2k}$ from Y5 to Y4, and the tapped coil Y1--Y2--Y3 carries the currents of the next line to bridges 1 and 2. In turns of the reference coil of each core:
+\begin{align}
+	X_k:&\quad n\ped{x23}\, i_{3k} - (i_{1k} + i_{2k}) = 0, \label{eq:atx}\\
+	Y_k:&\quad (i_{1k} + i_{2k}) - n\ped{y12}\, i_{1(k+1)} + n\ped{y23}\, i_{2(k+1)} = 0. \label{eq:aty}
+\end{align}
+The bridges must share the current equally, with bridge 1 at \ang{+20} and bridge 2 at \ang{-20} from bridge 3. With phasors of rms value $I$ and the next line \ang{120} behind,
+\begin{equation}
+	\underline{I}_{3k} = I e^{j\theta_k}, \quad \underline{I}_{1k} = I e^{j(\theta_k + \ang{20})}, \quad \underline{I}_{2k} = I e^{j(\theta_k - \ang{20})}, \quad \theta_{k+1} = \theta_k - \ang{120}.
+\end{equation}
+Equation~\eqref{eq:atx} gives $n\ped{x23} = e^{j\ang{20}} + e^{-j\ang{20}} = 2\cos\ang{20} = \litNx$. Equation~\eqref{eq:aty} becomes
+\begin{equation}
+	2\cos\ang{20} = n\ped{y12}\, e^{-j\ang{100}} - n\ped{y23}\, e^{-j\ang{140}}.
+\end{equation}
+Its imaginary part gives $n\ped{y23}/n\ped{y12} = \sin\ang{100}/\sin\ang{140} = 2\cos\ang{40}$; its real part, with this ratio, gives $n\ped{y12}\,(\cos\ang{50}/\sin\ang{40}) = n\ped{y12} = 2\cos\ang{20}$. Hence
+\begin{equation}
+	n\ped{x23} = n\ped{y12} = 2\cos\ang{20} = \litNx, \qquad n\ped{y23} = 4\cos\ang{20}\cos\ang{40} = 1 + 2\cos\ang{20} = \litNyy.
+	\label{eq:turns}
+\end{equation}
+These are the defaults of the block. Only the ratios inside each unit count, since the cores are separate; the absolute turns are not needed.
+
+\paragraph{Line current.} The line current is the sum of the three bridge currents, $\underline{I}_{\mathrm{L}k} = (1 + 2\cos\ang{20})\, I e^{j\theta_k} = n\ped{y23}\, I e^{j\theta_k}$, in phase with the current of bridge 3. The coil sections X1--X2 and Y4--Y5 carry $2\cos\ang{20}\, I$, that is $\litFa$ times the line current; X2--X3, Y1--Y2 and Y2--Y3 carry $I$, $\litFb$ times the line current.
+
+\paragraph{Voltage ratio.} With ideal units the power entering the line terminals leaves at the bridge terminals. For resistive bridges, in phase with their voltages, $3 V_k\, n\ped{y23} I = 3 \cdot 3\, V_{\mathrm{b}} I$, so the fundamental voltage at the bridge terminals is
+\begin{equation}
+	V_{\mathrm{b}} = c\, V_k, \qquad c = \frac{1 + 2\cos\ang{20}}{3} = \litCv ,
+\end{equation}
+with the phase of Table~\ref{tab:terminals} (Figure~\ref{fig:phasors}). With a negative-sequence supply the shifts of bridges 1 and 2 swap.
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}[>=Latex, font=\small]
+		\draw[->, gray] (-0.3,0) -- (6.2,0);
+		\draw[->, very thick] (0,0) -- (0:5.6) node[above right] {$\underline{V}_A$};
+		\draw[->, thick, blue!70!black] (0,0) -- (20:5.37) node[above right] {$\underline{V}_{a1} = c\,\underline{V}_A e^{j\ang{20}}$};
+		\draw[->, thick, blue!70!black] (0,-0.08) -- (5.37,-0.08) node[below right] {$\underline{V}_{a3}$};
+		\draw[->, thick, blue!70!black] (0,0) -- (-20:5.37) node[below right] {$\underline{V}_{a2} = c\,\underline{V}_A e^{-j\ang{20}}$};
+		\draw (2.2,0) arc (0:20:2.2) node[midway, right] {\ang{20}};
+		\draw (2.2,0) arc (0:-20:2.2) node[midway, right] {\ang{20}};
+		\begin{scope}[xshift=8.4cm]
+			\draw[->, gray] (-0.3,0) -- (6.6,0);
+			\draw[->, thick, red!70!black] (0,0) -- (0:1.9) node[midway, above] {$\underline{I}_{3a}$};
+			\draw[->, thick, red!70!black] (0:1.9) -- ++(20:1.9) node[midway, above left] {$\underline{I}_{1a}$};
+			\draw[->, thick, red!70!black] ($(0:1.9) + (20:1.9)$) -- ++(-20:1.9) node[midway, above right] {$\underline{I}_{2a}$};
+			\draw[->, very thick] (0,-0.45) -- (5.47,-0.45) node[below, pos=0.6] {$\underline{I}_{\mathrm{L}a} = (1 + 2\cos\ang{20})\,\underline{I}_{3a}$};
+		\end{scope}
+	\end{tikzpicture}
+	\caption[Fundamental phasors of the LIT with resistive bridges]{Fundamental phasors of line $a$ with ideal units and resistive bridges: bridge voltages (left) and bridge currents adding to the line current (right).}
+	\label{fig:phasors}
+\end{figure}
+
+\paragraph{Core voltages and rating.} With zero impedances the loop equations of Section~\ref{sec:equations} give the voltages induced in the reference coils: $u_{\mathrm{mx}} = (1 - c)\,V_k/n\ped{x23} = \litUmx\, V_k$ on X1--X2 and $|u_{\mathrm{my}}| = \litUmy\, V_k$ on Y4--Y5, with $V_k = V\ped{1}/\sqrt{3}$ the phase voltage. At \SI{13.8}{\kilo\volt} the coil sections see \SI{\litCoilVXA}{\volt} (X1--X2), \SI{\litCoilVXB}{\volt} (X2--X3), \SI{\litCoilVYC}{\volt} (Y4--Y5), \SI{\litCoilVYA}{\volt} (Y1--Y2) and \SI{\litCoilVYB}{\volt} (Y2--Y3), and at the rated line current of \SI{\litIr}{\ampere} they carry \SI{\litIcoilA}{\ampere} or \SI{\litIcoilB}{\ampere}. Half the sum of the voltampere of all coil sections, the usual rating of an autotransformer-like unit, is \SI{\litRatingX}{\percent} of $S\ped{r}$ for the three X units and \SI{\litRatingY}{\percent} for the three Y units: the LIT processes \SI{\litRating}{\percent} of the rated power.
+
+% =============================================================
+\section{Equations of the block}
+\label{sec:equations}
+
+The block has no internal node. Its through variables are the nine branch currents $i_{jk}$ from line terminal $k$ to its terminal of bridge $j$, so the line current $i_{\mathrm{L}k} = i_{1k} + i_{2k} + i_{3k}$ is an intermediate, and the current of X1--X2 of $X_k$ and of Y4--Y5 of $Y_k$ is $i_{1k} + i_{2k}$. Each core has the flux linkage $\psi$ of its reference coil and the voltage $u\ped{m} = \mathrm{d}\psi/\mathrm{d}t$ induced in it. With $Z\,i = R\,i + L\,\mathrm{d}i/\mathrm{d}t$ for each coil section crossed, the three loops of line $k$ are
+\begin{align}
+	u_k - u_{k3} &= Z\ped{s}\, i_{\mathrm{L}k} + Z\ped{x23}\, i_{3k} + n\ped{x23}\, u_{\mathrm{mx}k}, \label{eq:loop3}\\
+	u_k - u_{k1} &= Z\ped{s}\, i_{\mathrm{L}k} + (Z\ped{x12} + Z\ped{y45})(i_{1k} + i_{2k}) + Z\ped{y12}\, i_{1k} - u_{\mathrm{mx}k} + u_{\mathrm{my}k} - n\ped{y12}\, u_{\mathrm{my}(k-1)}, \label{eq:loop1}\\
+	u_k - u_{k2} &= Z\ped{s}\, i_{\mathrm{L}k} + (Z\ped{x12} + Z\ped{y45})(i_{1k} + i_{2k}) + Z\ped{y23}\, i_{2k} - u_{\mathrm{mx}k} + u_{\mathrm{my}k} + n\ped{y23}\, u_{\mathrm{my}(k-1)}, \label{eq:loop2}
+\end{align}
+where $u_k$ is the potential of the line terminal and $u_{kj}$ that of the terminal of bridge $j$ fed by line $k$. The ampere-turn balance of each core, with the core-loss current $u\ped{m}/R\ped{fe}$, gives the magnetizing current $\psi/L\ped{m}$:
+\begin{align}
+	\psi_{\mathrm{x}k} &= L\ped{mx}\left(n\ped{x23}\, i_{3k} - i_{1k} - i_{2k} - \frac{u_{\mathrm{mx}k}}{R\ped{fex}}\right), \label{eq:corex}\\
+	\psi_{\mathrm{y}k} &= L\ped{my}\left(i_{1k} + i_{2k} - n\ped{y12}\, i_{1(k+1)} + n\ped{y23}\, i_{2(k+1)} - \frac{u_{\mathrm{my}k}}{R\ped{fey}}\right), \label{eq:corey}\\
+	u_{\mathrm{mx}k} &= \frac{\mathrm{d}\psi_{\mathrm{x}k}}{\mathrm{d}t}, \qquad u_{\mathrm{my}k} = \frac{\mathrm{d}\psi_{\mathrm{y}k}}{\mathrm{d}t}. \label{eq:um}
+\end{align}
+Nine loop equations, six core equations and six definitions of $u\ped{m}$, plus the output \code{psi}, give 27 equations for 21 variables and 6 outputs.
+
+\paragraph{Why the derivative of each flux appears once.} Simscape counts every equation that contains \code{der()} as a differential equation and wants as many of them as there are differentiated variables. Here these are 15: the nine branch currents, differentiated in the loops through $L\ped{s}$ and the leakages, and the six fluxes. The block therefore writes $\mathrm{d}\psi/\mathrm{d}t$ only in Equation~\eqref{eq:um} and uses $u\ped{m}$ as an algebraic variable in the loops and in the ampere-turn balances. The three-phase transformers of \path{+three_phase_transformer} in the library are written in the same way.
+
+\paragraph{Six separate cores.} Every unit has its own core, so any current that the paralleled bridges could circulate through the LIT, including a zero-sequence current between the bridges, meets the magnetizing inductance of at least one unit. The magnetics are linear: no saturation, no hysteresis, no winding capacitance, no thermal port (Section~\ref{sec:limits}).
+
+% =============================================================
+\section{Parameters and per unit}
+\label{sec:parameters}
+
+The parameters are in per unit on the rated power $S\ped{r}$ and on the rated line-to-line voltage $V\ped{1}$ at the line terminals: $Z\ped{b} = V\ped{1}^2/S\ped{r}$, $L\ped{b} = Z\ped{b}/\omega$. Each resistance and leakage inductance is that of the coil section itself in per unit of $Z\ped{b}$, with no scaling by the turns. Table~\ref{tab:parameters} lists them with their defaults; at the defaults $Z\ped{b} = \SI{\litZb}{\ohm}$, $L\ped{b} = \SI{\litLb}{\milli\henry}$, $L\ped{s} = \SI{\litLs}{\milli\henry}$, $L\ped{m} = \SI{\litLm}{\henry}$ and $R\ped{fe} = \SI{\litRfe}{\kilo\ohm}$.
+
+\begin{table}[H]
+	\centering
+	\caption{Parameters of \code{lit\_18\_pulse} (dialog groups in order)}
+	\label{tab:parameters}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{\linewidth}{@{} l l X @{}}
+		\toprule
+		Parameter & Default & Meaning \\
+		\midrule
+		\code{Sr} & \SI{3e6}{\volt\ampere} & rated power at the line terminals (three-phase) \\
+		\code{V1} & \SI{13.8}{\kilo\volt} & rated line-to-line voltage, rms \\
+		\code{fr} & \SI{60}{\hertz} & rated frequency \\
+		\code{n\_x23} & $2\cos\ang{20}$ & turns of X2--X3 over turns of X1--X2 \\
+		\code{n\_y12} & $2\cos\ang{20}$ & turns of Y1--Y2 over turns of Y4--Y5 \\
+		\code{n\_y23} & $1 + 2\cos\ang{20}$ & turns of Y2--Y3 over turns of Y4--Y5 \\
+		\code{rs}, \code{ls} & 0.002, 0.04 & series resistance and inductance at the line terminals: the short-circuit impedance of the LIT lumped on the line side (Section~\ref{sec:commutation}) \\
+		\code{r\_x12}, \code{l\_x12} & 0.001, 0.001 & resistance and leakage inductance of coil section X1--X2 \\
+		\code{r\_x23}, \code{l\_x23} & 0.001, 0.001 & the same for X2--X3 \\
+		\code{r\_y12}, \code{l\_y12} & 0.001, 0.001 & the same for Y1--Y2 \\
+		\code{r\_y23}, \code{l\_y23} & 0.001, 0.001 & the same for Y2--Y3 \\
+		\code{r\_y45}, \code{l\_y45} & 0.001, 0.001 & the same for Y4--Y5 \\
+		\code{lm\_x}, \code{rfe\_x} & 100, 1000 & magnetizing inductance and core-loss resistance of an X core, referred to X1--X2 \\
+		\code{lm\_y}, \code{rfe\_y} & 100, 1000 & the same for a Y core, referred to Y4--Y5 \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+The leakage inductances must be positive (\SI{1e-4}{pu} or more): with a zero leakage two coil sections in series would make an algebraic loop of currents. The asserts of the block check this and the sign of the other parameters.
+
+\paragraph{Losses.} At the rated current, with ideal turns, the coil sections carry $\litFa$ or $\litFb$ times the line current (Section~\ref{sec:turns}), so the copper losses are
+\begin{equation}
+	\frac{P\ped{cu}}{S\ped{r}} = r\ped{s} + \litCuA\,(r\ped{x12} + r\ped{y45}) + \litCuB\,(r\ped{x23} + r\ped{y12} + r\ped{y23}).
+\end{equation}
+The iron losses are $u\ped{m}^2/R\ped{fe}$ per core, with $u\ped{m}$ of the reference coil equal to $\litUmx\,V\ped{1}/\sqrt{3}$ for an X core and $\litUmy\,V\ped{1}/\sqrt{3}$ for a Y core: to match a measured iron loss $P\ped{fe}$ of a core, $r\ped{fe} = (u\ped{m}/V\ped{1})^2\, S\ped{r}/P\ped{fe}$.
+
+% =============================================================
+\section{Commutation and the short-circuit impedance}
+\label{sec:commutation}
+
+The parameter that shapes the waveforms is \code{ls}, the short-circuit inductance of the LIT lumped in the lines. It sets the overlap of the diodes and the commutation of each diode at turn-off: the slope of its current at the zero, and the step of reverse voltage that follows, which the snubber of the diode has to take. The inductance of the commutation loop that a diode sees is not $2L\ped{s}$ as in a six-pulse bridge on a transformer: the units carry the change of the diode current into all three lines.
+
+With ideal cores and the leakage lumped in the lines, the loop inductance follows from the energy stored in the three $L\ped{s}$:
+\begin{equation}
+	L\ped{loop} = L\ped{s} \sum_{k} \left(\frac{\partial i_{\mathrm{L}k}}{\partial i\ped{D}}\right)^2 ,
+\end{equation}
+where $\partial i_{\mathrm{L}k}/\partial i\ped{D}$ is the change of line current $k$ per ampere of the current of the diode that turns off, with the diodes in conduction at that instant. A change of $i_{3a}$ forces, through Equation~\eqref{eq:atx}, a change of $i_{1a} + i_{2a}$ in the ratio $n\ped{x23}$, so the line of the diode changes by $(1 + n\ped{x23}) = n\ped{y23}$ amperes per ampere. Where the other two lines return this current depends on the DC side:
+\begin{itemize}
+	\item \textbf{impressed DC voltage or DC capacitor.} The diodes in conduction tie the other bridge terminals together during the long overlap, and the return splits equally: $(+n\ped{y23}, -n\ped{y23}/2, -n\ped{y23}/2)$, that is $(+\litNyy, -\litDiHalf, -\litDiHalf)$ amperes, and
+	\begin{equation}
+		L\ped{loop} = 1.5\, n\ped{y23}^2\, L\ped{s} = \litLoopV\, L\ped{s};
+	\end{equation}
+	\item \textbf{one smoothed DC current} for the three bridges (a DC choke). The return of bridge 3 splits as $n\ped{y23} - 1$ and $1$: $(+\litNyy, -\litDiNyOne, -1)$ amperes, and
+	\begin{equation}
+		L\ped{loop} = 2\,(n\ped{y23}^2 - n\ped{y23} + 1)\, L\ped{s} = \litLoopI\, L\ped{s}.
+	\end{equation}
+\end{itemize}
+The diodes of bridges 1 and 2 see the same loop: their vector of line-current changes is that of bridge 3 turned by \ang{\pm 20} in the $\alpha\beta$ plane, with the same sum of squares; for D1a+ it is $(+2.706, -2.206, -0.500)$ amperes per ampere with the impressed DC voltage. At the defaults $L\ped{s} = \SI{\litLs}{\milli\henry}$ and the loop is \SI{\litLoopVmH}{\milli\henry} or \SI{\litLoopImH}{\milli\henry}, plus the small contribution of the coil leakages. Part C.4 of the reference checks both factors for the turn-off of D3a+, D1a+ and D2a+, in the incremental network of the diodes in conduction and against the ratio between the step of reverse voltage and the slope of the current at the zero in the simulation.
+
+A separate current source on each bridge does not fit the units: Equation~\eqref{eq:atx} forces $i_{1k} + i_{2k} = n\ped{x23}\, i_{3k}$ at every instant, so the DC currents of the three bridges cannot be set independently, and the DC current of each bridge carries a ripple. A common DC side, impressed voltage, capacitor, resistor or choke, is the right model.
+
+\paragraph{Choosing \code{ls}.} The default $0.04$ is a typical short-circuit impedance for a unit of this kind; for a real unit:
+\begin{itemize}
+	\item from a measured or specified turn-off of a diode, $L\ped{loop} = \Delta V/(\mathrm{d}i/\mathrm{d}t)$, with $\Delta V$ the step of reverse voltage and $\mathrm{d}i/\mathrm{d}t$ the slope at the current zero; then $l\ped{s} = L\ped{loop}/(\text{factor} \cdot L\ped{b})$ with the factor of the DC side, minus the share of the coil leakages;
+	\item from a measured short-circuit impedance, $l\ped{s}$ is that impedance referred to the line terminals;
+	\item the impedance of the grid is in series with $L\ped{s}$ and adds to it in the same loop: when the model has its own grid impedance, lower \code{ls} by the same amount.
+\end{itemize}
+With real diodes the on-state voltage adds to the commutation voltage; fitting \code{ls} with ideal diodes on a waveform of real ones gives a slightly different value from each of the three measures (slope, step, overlap).
+
+% =============================================================
+\section{Verification}
+\label{sec:verification}
+
+The block was checked in two ways.
+
+\paragraph{Reference in Python.} \code{check\_lit\_18\_pulse.py}, next to the \code{.ssc} file, reads the equations of the block from the source, turns each one into a linear form in the variables, their derivatives and a constant, and solves them with sources, loads and the 18 diodes as switched conductances (phasors, or backward Euler). The comparison is an independent netlist of the six units written from the connection list: internal nodes X1, X2, Y2, one current per coil section, coil voltage $R\,i + L\,\mathrm{d}i/\mathrm{d}t + N u\ped{m}$ from the dotted end, ampere-turn balance per core. It runs 108 checks in about a minute (Table~\ref{tab:checks}).
+
+\begin{table}[H]
+	\centering
+	\caption{Checks of the reference \code{check\_lit\_18\_pulse.py}}
+	\label{tab:checks}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{\linewidth}{@{} l X @{}}
+		\toprule
+		Part & What is checked \\
+		\midrule
+		A & structure of the \code{.ssc}: ports and sides, parameters and dialog groups, asserts at the defaults, 27 equations for 21 variables and 6 outputs, 15 \code{der()} equations for 15 differentiated variables \\
+		B & phasors with a resistive star on each bridge: no flux and bridge terminals at the line voltage at no load; with ideal units equal sharing, \ang{\pm 20}, voltage ratio $c$, line current $n\ped{y23}$ times a bridge current in phase with the line voltage, core voltages in closed form; negative sequence; the netlist with Y4 at the polarity of Y1 (no equal sharing); \code{.ssc} equal to the netlist at the defaults; copper-loss coefficients \\
+		C & time domain with the three bridges in parallel: \code{.ssc} equal to the netlist sample by sample; rated power on an RC DC link (sharing, harmonics 5 to 13 below \SI{0.2}{\percent}, shifts, energy balance); current-stiff DC side with small leakages (harmonics $18m \pm 1$ at $1/h$ of the fundamental); commutation loop for the two DC sides (Section~\ref{sec:commutation}) \\
+		D & reference values of the MATLAB test \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+With ideal units the sharing of the bridge currents is exact to $10^{-8}$; at the defaults, with a resistive star of $R^* = 3c^2 Z\ped{b} = \SI{\litRstar}{\ohm}$ on each bridge, the three bridges carry \SI{\litStarI}{\ampere} each with a spread of \SI{\litStarSpread}{\percent}, at $\litStarVr\,V\ped{1}$ (\SI{\litStarV}{\kilo\volt}) and \ang{\litStarPhOne} and \ang{\litStarPhTwo} from bridge 3.
+
+\paragraph{Rated operation with one smoothed DC current.} Figure~\ref{fig:rated} shows the last of 12 periods at the defaults with a DC side of \SI{0.5}{\henry} and \SI{\litRdc}{\ohm}, the circuit of the MATLAB test: $V\ped{dc} = \SI{\litVdc}{\kilo\volt}$ with a ripple of \SI{\litVdcRip}{\percent} peak to peak, $I\ped{d} = \SI{\litId}{\ampere}$ shared as \SI{\litIdOne}{\ampere}, \SI{\litIdTwo}{\ampere} and \SI{\litIdThree}{\ampere}, \SI{\litPdc}{\mega\watt}, line current \SI{\litILone}{\ampere} at a power factor of $\litPF$; the upper diode of bridge 3 on line $a$ conducts for \ang{\litCond}. The bridge currents are the stepped waveforms of the current sharing, and the line current is the 18-step staircase. Table~\ref{tab:harmonics} gives its harmonics.
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}
+		\begin{axis}[
+			width=0.88\linewidth, height=6.2cm,
+			ylabel={current [\si{\ampere}]}, xmin=0, xmax=360, xtick={0,60,...,360}, xticklabels={},
+			grid=major, grid style={gray!25}, ymin=-200, ymax=200,
+			legend columns=4, legend style={at={(0.5,1.02)}, anchor=south, font=\footnotesize, fill=white},
+			tick label style={font=\footnotesize}, label style={font=\small}]
+			\addplot[very thick, black] table[x=theta, y=iLa] {figures/rated_waveforms.dat};
+			\addlegendentry{line $i_{\mathrm{L}a}$}
+			\addplot[thick, blue!70!black] table[x=theta, y=i1a] {figures/rated_waveforms.dat};
+			\addlegendentry{$i_{1a}$}
+			\addplot[thick, red!70!black] table[x=theta, y=i2a] {figures/rated_waveforms.dat};
+			\addlegendentry{$i_{2a}$}
+			\addplot[thick, green!50!black, dashed] table[x=theta, y=i3a] {figures/rated_waveforms.dat};
+			\addlegendentry{$i_{3a}$}
+		\end{axis}
+	\end{tikzpicture}
+
+	\begin{tikzpicture}
+		\begin{axis}[
+			width=0.88\linewidth, height=4.2cm,
+			xlabel={$\omega t$ [\si{\degree}], line voltage $a$ at its peak at \ang{0}}, ylabel={$V\ped{dc}$ [\si{\kilo\volt}]},
+			xmin=0, xmax=360, xtick={0,60,...,360}, grid=major, grid style={gray!25},
+			tick label style={font=\footnotesize}, label style={font=\small}]
+			\addplot[thick, black] table[x=theta, y=vdc] {figures/rated_waveforms.dat};
+		\end{axis}
+	\end{tikzpicture}
+	\caption[Rated operation with one smoothed DC current]{Rated operation at the defaults, one smoothed DC current (\SI{0.5}{\henry}, \SI{\litRdc}{\ohm}), last of 12 periods: line current and currents of the three bridge terminals of line $a$ (top), DC voltage at the bridges (bottom).}
+	\label{fig:rated}
+\end{figure}
+
+\begin{table}[H]
+	\centering
+	\caption{Harmonics of the line current, rated operation of Figure~\ref{fig:rated}, in percent of the fundamental}
+	\label{tab:harmonics}
+	\begin{tabular}{@{} c c c c c c c c c @{}}
+		\toprule
+		5 & 7 & 11 & 13 & 17 & 19 & 35 & 37 & THD ($h < 50$) \\
+		\midrule
+		\litHfive & \litHseven & \litHeleven & \litHthirteen & \litHseventeen & \litHnineteen & \litHthirtyfive & \litHthirtyseven & \litTHD \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+The harmonics 5 to 13 are cancelled to a few hundredths of a percent; what is left comes from the leakages and from the small differences between the bridges. The harmonics 17 and 19 are below $1/h$ of the fundamental because of the overlap.
+
+\paragraph{MATLAB test.} \code{test\_lit\_18\_pulse.m} builds the same circuit in Simscape, with the block on its source file and the library diodes, runs 12 periods and compares 16 quantities with the values of part D of the reference, which are those of Figure~\ref{fig:rated} and Table~\ref{tab:harmonics}: DC current and its sharing, fundamental and harmonics of the line current, shifts of the bridges, conduction angle and DC voltage. All 16 pass and agree with the reference to about the fifth digit; the conduction angle, counted in steps of \ang{0.0225}, is \ang{169.28} against \ang{169.25}, about one step. The test uses the local solver of Simscape with backward Euler at a fixed step of $1/(16000 f\ped{r})$ (Section~\ref{sec:solver}).
+
+% =============================================================
+\section{Using the block in a model}
+\label{sec:use}
+
+\subsection{Connect the three bridges}
+\label{sec:threeports}
+
+The cores are excited only by the bridge currents: the units are interphase reactors, not a transformer with a primary across the line. With one bridge disconnected the ampere-turns of the cores no longer balance and any current of the remaining bridges is a magnetizing current. Table~\ref{tab:oneport} shows it with the resistive stars $R^*$ of Section~\ref{sec:verification} at the rated voltage: with one bridge only the current is a few tenths of an ampere instead of \SI{\litPortAllI}{\ampere}, and the voltage at its terminals collapses. A model that loads one bridge only, for example to test one leg of the rectifier, measures the magnetizing inductance of the LIT, not the LIT.
+
+\begin{table}[H]
+	\centering
+	\caption{Resistive stars $R^* = \SI{\litRstar}{\ohm}$ on some of the bridges, rated voltage, phasors}
+	\label{tab:oneport}
+	\begin{tabular}{@{} l c c @{}}
+		\toprule
+		Bridges loaded & Current of the first loaded bridge [\si{\ampere}] & Its line-to-line voltage [\si{\kilo\volt}] \\
+		\midrule
+		1 only & \litPortOneI & \litPortOneV \\
+		2 only & \litPortTwoI & \litPortTwoV \\
+		3 only & \litPortThreeI & \litPortThreeV \\
+		1 and 2 & \litPortOneTwoI & \litPortOneTwoV \\
+		1 and 3 & \litPortOneThreeI & \litPortOneThreeV \\
+		1, 2 and 3 & \litPortAllI & \litPortAllV \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+With the bridges open no current flows anywhere and the bridge terminals sit at the line voltage; the cores have no flux at no load. A capacitive DC side therefore charges to the peak of the line-to-line voltage at no load.
+
+\subsection{The DC side}
+
+The DC terminals of the three bridges go in parallel, directly or each through its own small inductance, to one DC side: resistor, capacitor, impressed voltage or choke. The DC side sets the commutation loop (Section~\ref{sec:commutation}). A separate current source per bridge is not compatible with the units.
+
+\subsection{Start from zero, not from a computed steady state}
+\label{sec:steadystate}
+
+The Solver Configuration block of Simscape has the option \emph{Start simulation from steady state} (parameter \code{DoDC}) \cite{mw_solverconfig}. With the option on, Simscape starts from the DC operating point of the network with the sources at their values at $t = 0$, where every inductance is a short circuit. In the LIT this is wrong in a way that lasts:
+\begin{itemize}
+	\item at the DC operating point the coils are resistances, and the line currents split among the bridges in proportion to the conductances of the coil sections, not to the turns: the shortest path, X2--X3 to bridge 3, takes most of the current. The ampere-turns of the cores do not balance;
+	\item the difference is stored as a DC flux in the cores. The cores are linear and their magnetizing inductance is large against the resistances in the loop, so the DC currents decay over seconds, and while they last they shift the conduction of the diodes.
+\end{itemize}
+Figure~\ref{fig:start} shows it on a resistive DC side, \SI{\litPbR}{\ohm} with \SI{\litPbL}{\milli\henry} on each bridge, at the rated voltage, after \SI{0.12}{\second}. At the DC operating point bridge 3 takes \SI{\litDcZeroIthree}{\ampere} in its terminal of line $a$ and bridges 1 and 2 \SI{\litDcZeroIone}{\ampere}. After \SI{0.12}{\second} the terminal of line $a$ of bridge 3 still carries a mean current of \SI{\litDcIthree}{\ampere} and that of bridge 1 \SI{\litDcIone}{\ampere}; the DC voltage averages \SI{\litDcVout}{\kilo\volt} and swings between \SI{\litDcVoutMin}{\kilo\volt} and \SI{\litDcVoutMax}{\kilo\volt}. Started from zero, the same model gives \SI{\litZeroVout}{\kilo\volt}, between \SI{\litZeroVoutMin}{\kilo\volt} and \SI{\litZeroVoutMax}{\kilo\volt}, with mean currents below \SI{\litZeroMeanMax}{\ampere}. The mean current of the terminal of bridge 3 decays to \SI{\litDecayOne}{\ampere} after \SI{1}{\second} and to \SI{\litDecayFive}{\ampere} after \SI{5}{\second}, with a time constant of about \SI{\litDecayTau}{\second} at the end (Figure~\ref{fig:decay}).
+
+\textbf{Rule:} switch the option off, \code{set\_param('<model>/<path>/Solver Configuration', 'DoDC', 'off')}, and start from zero currents and fluxes, which are the initial values of the block. A start from zero with the sources at full voltage gives a short transient of the DC side and leaves DC currents of tens of milliamperes in the LIT (next section).
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}
+		\begin{axis}[
+			width=0.88\linewidth, height=5.2cm,
+			ylabel={$V\ped{dc}$ [\si{\kilo\volt}]}, xmin=86.67, xmax=120, xticklabels={},
+			grid=major, grid style={gray!25},
+			legend columns=2, legend style={at={(0.5,1.02)}, anchor=south, font=\footnotesize, fill=white},
+			tick label style={font=\footnotesize}, label style={font=\small}]
+			\addplot[thick, red!70!black] table[x=t, y=vdc] {figures/start_waveforms.dat};
+			\addlegendentry{start from the DC operating point}
+			\addplot[thick, blue!70!black] table[x=t, y=vzero] {figures/start_waveforms.dat};
+			\addlegendentry{start from zero}
+		\end{axis}
+	\end{tikzpicture}
+
+	\begin{tikzpicture}
+		\begin{axis}[
+			width=0.88\linewidth, height=5.2cm,
+			xlabel={$t$ [\si{\milli\second}]}, ylabel={$i_{3a}$, $i_{1a}$ [\si{\ampere}]}, xmin=86.67, xmax=120,
+			grid=major, grid style={gray!25},
+			legend columns=2, legend style={at={(0.5,1.02)}, anchor=south, font=\footnotesize, fill=white},
+			tick label style={font=\footnotesize}, label style={font=\small}]
+			\addplot[thick, red!70!black] table[x=t, y=i3dc] {figures/start_waveforms.dat};
+			\addlegendentry{$i_{3a}$, DC operating point}
+			\addplot[thick, blue!70!black] table[x=t, y=i3zero] {figures/start_waveforms.dat};
+			\addlegendentry{$i_{3a}$, zero}
+			\addplot[thick, red!70!black, dashed] table[x=t, y=i1dc] {figures/start_waveforms.dat};
+			\addlegendentry{$i_{1a}$, DC operating point}
+			\addplot[thick, blue!70!black, dashed] table[x=t, y=i1zero] {figures/start_waveforms.dat};
+			\addlegendentry{$i_{1a}$, zero}
+		\end{axis}
+	\end{tikzpicture}
+	\caption[Start from the DC operating point against start from zero]{Resistive DC side (\SI{\litPbR}{\ohm}, \SI{\litPbL}{\milli\henry} per bridge), rated voltage, last two periods of \SI{0.12}{\second}: DC voltage (top) and terminal currents of line $a$ of bridges 3 and 1 (bottom), with the simulation started from the DC operating point (\emph{Start simulation from steady state} on) and from zero.}
+	\label{fig:start}
+\end{figure}
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}
+		\begin{axis}[
+			width=0.88\linewidth, height=5.4cm,
+			xlabel={$t$ [\si{\second}]}, ylabel={mean over a period [\si{\ampere}]}, xmin=0, xmax=5,
+			grid=major, grid style={gray!25},
+			legend style={at={(0.98,0.95)}, anchor=north east, font=\footnotesize, fill=white},
+			tick label style={font=\footnotesize}, label style={font=\small}]
+			\addplot[thick, red!70!black] table[x=t, y=i3a] {figures/start_decay.dat};
+			\addlegendentry{terminal $a_3$}
+			\addplot[thick, blue!70!black] table[x=t, y=i1a] {figures/start_decay.dat};
+			\addlegendentry{terminal $a_1$}
+		\end{axis}
+	\end{tikzpicture}
+	\caption[Decay of the DC currents after a start from the DC operating point]{Mean currents of the terminals of line $a$ of bridges 3 and 1, per period, after a start from the DC operating point; same model as Figure~\ref{fig:start}.}
+	\label{fig:decay}
+\end{figure}
+
+\subsection{Phase of the sources at the start}
+
+Even from zero, sources switched on at full voltage leave small DC currents in the LIT, which decay over seconds for the same reason. With the sources started as cosines (line $a$ at its peak at $t = 0$), as in the reference and in the MATLAB test, they are tens of milliamperes. Started as sines (line $a$ at zero), the DC current of bridge 1 differs by \SI{\litSinDevOne}{\percent} from the cosine start after 12 periods in the case of Figure~\ref{fig:rated}, and the largest difference among the bridges is \SI{\litSinDevMax}{\percent}. For a comparison at the level of \SI{0.1}{\percent}, fix the phase of the sources, or ramp them up over a few periods.
+
+\subsection{Solver}
+\label{sec:solver}
+
+With near-ideal diodes (on-resistance \si{\milli\ohm}, off-conductance \si{\nano\siemens}) and the global variable-step solver \code{ode23t} with zero-crossing detection, the simulation can stop after a few microseconds: the diodes chatter around the zero of their voltage and the solver finds a thousand zero crossings in a row. The test of the block avoids it with the local solver of Simscape:
+\begin{itemize}
+	\item Solver Configuration block of the Simscape network:
+	\begin{itemize}
+		\item \code{UseLocalSolver}: on;
+		\item \code{LocalSolverChoice}: \code{NE\_BACKWARD\_EULER\_ADVANCER};
+		\item \code{LocalSolverSampleTime}: $h = 1/(16000 f\ped{r})$, about \SI{1.04}{\micro\second} at \SI{60}{\hertz};
+	\end{itemize}
+	\item model configuration: fixed-step global solver \code{FixedStepDiscrete}, step $h$.
+\end{itemize}
+A smaller step resolves the turn-off of the diodes better, at the cost of run time. Logging the whole simulation at a step of about a microsecond fills the memory: limit the Simscape log to the last periods (\code{SimscapeLogLimitData} on, \code{SimscapeLogDataHistory} a number of points, as a number and not as a string).
+
+% =============================================================
+\section{Limits of the model}
+\label{sec:limits}
+
+\begin{itemize}
+	\item \textbf{Linear cores.} No saturation, no hysteresis, no remanence: inrush currents are not modelled, and DC fluxes, which would saturate a real core and be damped by it, are kept for seconds (Section~\ref{sec:steadystate}).
+	\item \textbf{Core losses} as a constant resistance per core, referred to the reference coil.
+	\item \textbf{Leakage} lumped: the short-circuit impedance in the lines and a self leakage per coil section, with no mutual leakage between the sections of a unit.
+	\item \textbf{No winding capacitances}: the model is not meant for fast transients beyond the commutation of the diodes.
+	\item \textbf{No thermal port.}
+	\item \textbf{Turns as parameters}: any ratio is accepted, so designs with other ratios, or tolerances on the turns, can be studied; only the defaults give equal sharing and \ang{\pm 20}.
+	\item \textbf{Per unit on the fundamental}: the base inductance uses the rated frequency.
+\end{itemize}
+
+% =============================================================
+\section{Files}
+\label{sec:files}
+
+\begin{table}[H]
+	\centering
+	\caption{Files of the block and of this note}
+	\label{tab:files}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{\linewidth}{@{} >{\raggedright\arraybackslash}p{0.44\linewidth} X @{}}
+		\toprule
+		File & Content \\
+		\midrule
+		\multicolumn{2}{@{}l}{Library, folder \path{library/foundation/electrical_machines/+lit_18_pulse/}:} \\
+		\path{lit_18_pulse.ssc} & the block: header with the connection list, equations, parameters \\
+		\path{check_lit_18_pulse.py} & reference: \code{.ssc} read and solved, independent netlist, 108 checks in about a minute \\
+		\path{check_lit_18_pulse_output.txt} & output of the reference \\
+		\path{test_lit_18_pulse.m} & MATLAB test, 16 checks against part D of the reference \\
+		\path{../lit_18_pulse_lib.slx} & block library, built with \code{ssc\_build lit\_18\_pulse} in \path{electrical_machines}; build it again after changing the \code{.ssc} \\
+		\multicolumn{2}{@{}l}{This repository, folder \path{repos_doc/lit_18_pulse/}:} \\
+		\path{lit_18_pulse.tex}, \path{values.tex} & this note and its numbers \\
+		\path{py/lit_18_pulse_note.py} & the script of Appendix~\ref{app:script}: writes \path{values.tex}, \path{figures/*.dat} and \path{py/results.txt} \\
+		\path{figures/*.dat} & data of Figures~\ref{fig:rated} to~\ref{fig:decay} \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+% =============================================================
+\appendix
+\section{Reproducing the numbers}
+\label{app:script}
+
+The script \path{py/lit_18_pulse_note.py} needs Python 3 with numpy, and a clone of the repository \path{pwr-control/library}:
+\begin{verbatim}
+python lit_18_pulse_note.py --library <root of the library clone>
+\end{verbatim}
+By default it looks for a folder \code{library} next to this repository. It loads the reference \path{check_lit_18_pulse.py} from the clone, which reads the block source \path{lit_18_pulse.ssc}, and computes:
+\begin{itemize}
+	\item the closed forms of Section~\ref{sec:turns} and the bases of Section~\ref{sec:parameters};
+	\item the phasor solutions with resistive stars (Sections~\ref{sec:verification} and~\ref{sec:threeports});
+	\item 12 periods at rated power with one smoothed DC current, with the sources started as cosines and as sines (Section~\ref{sec:verification} and Figure~\ref{fig:rated});
+	\item 7.2 periods on a resistive DC side started from zero and from the DC operating point, and 300 periods from the DC operating point for the decay (Figures~\ref{fig:start} and~\ref{fig:decay}).
+\end{itemize}
+The time-domain runs use backward Euler at 16000 steps per period with the diodes as switched conductances (\SI{1}{\milli\ohm}, \SI{1}{\nano\siemens}). The DC operating point is found as Simscape does with \emph{Start simulation from steady state}: all derivatives set to zero, the sources at their values at $t = 0$, the diode states iterated. The script writes \path{values.tex}, the data of the figures in \path{figures/} and \path{py/results.txt}; it takes about two minutes.
+
+% =============================================================
+\begin{thebibliography}{99}\raggedright
+	\bibitem{paice1996} D.~A.~Paice, \textit{Power Electronic Converter Harmonics: Multipulse Methods for Clean Power}, IEEE Press, New York, 1996.
+	\bibitem{singh2008} B.~Singh, S.~Gairola, B.~N.~Singh, A.~Chandra, K.~Al-Haddad, ``Multipulse AC--DC converters for improving power quality: a review,'' \textit{IEEE Transactions on Power Electronics}, vol.~23, no.~1, pp.~260--281, January 2008.
+	\bibitem{mysiak2011} P.~Mysiak, R.~Strzelecki, ``A robust 18-pulse diode rectifier with coupled reactors,'' \textit{Bulletin of the Polish Academy of Sciences: Technical Sciences}, vol.~59, no.~4, pp.~541--550, 2011, doi:10.2478/v10175-011-0066-2.
+	\bibitem{library} \code{pwr-control/library}, \path{library/foundation/electrical_machines/+lit_18_pulse}, \url{https://github.com/pwr-control/library}.
+	\bibitem{mw_solverconfig} The MathWorks, \textit{Solver Configuration} (Simscape block reference), \url{https://www.mathworks.com/help/simscape/ref/solverconfiguration.html}.
+\end{thebibliography}
+
+\end{onehalfspace}
+\end{document}

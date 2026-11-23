@@ -1,0 +1,35 @@
+=== closed forms (ideal cores and turns) and bases at the defaults ===
+  c = 0.959795, n_x23 = 1.879385, n_y23 = 2.879385, coil currents 0.6527 / 0.3473 of the line, Cu 0.4260 / 0.1206
+  core voltages / phase voltage: X 0.0214, Y 0.1380; coil voltages 170, 320, 1099, 2066, 3165 V; rating X 1.40 %, Y 15.90 %, LIT 17.30 %
+  Zb 63.480 Ohm, Lb 168.39 mH, Ls 6.735 mH, Lm 16.84 H, Rfe 63.5 kOhm, rated line current 125.51 A
+  loop factors 1.5 n^2 = 12.4363, 2 (n^2 - n + 1) = 12.8229; at the defaults 83.76 / 86.37 mH
+
+=== phasors, rated star loads R* = 3 c^2 Zb on the bridge terminals ===
+  R* 175.43 Ohm: bridge currents 43.41 A rms (spread 0.157 %), 13.192 kV (0.9559 of V1), phases +20.031 / -19.960 deg, line 125.00 A
+  loaded ports (1,): current of port 1 0.170 A rms, its line-to-line voltage 0.052 kV, line current 0.170 A
+  loaded ports (2,): current of port 2 0.170 A rms, its line-to-line voltage 0.052 kV, line current 0.170 A
+  loaded ports (3,): current of port 3 0.357 A rms, its line-to-line voltage 0.108 kV, line current 0.357 A
+  loaded ports (1, 2): current of port 1 0.669 A rms, its line-to-line voltage 0.203 kV, line current 1.259 A
+  loaded ports (1, 3): current of port 1 0.301 A rms, its line-to-line voltage 0.091 kV, line current 0.818 A
+  loaded ports (1, 2, 3): current of port 1 43.378 A rms, its line-to-line voltage 13.181 kV, line current 125.005 A
+
+=== time domain: rated power, one smoothed DC current (L 0.5 H + R 95.0 Ohm), 12 periods ===
+  run 2.5 s: Vdc 16895.5 V (ripple 3.06 % p-p), Id 177.85 A, bridges 59.20 / 59.34 / 59.31 A, Pdc 3.0048 MW
+  line I1 126.96 A rms, PF 0.9902, THD(<50) 6.17 %, D3a+ conduction 169.2 deg, shifts +20.027 / -19.958 deg
+  line harmonics, % of I1: 2: 0.021, 4: 0.032, 5: 0.028, 6: 0.035, 17: 4.624, 19: 3.877, 35: 0.995, 37: 0.844
+
+=== same case with the sources started as sines (line a at zero at t = 0) ===
+  bridge DC currents 59.249 / 59.330 / 59.268 A, against the cosine start +0.087 / -0.024 / -0.063 %
+
+=== resistive DC side, 5 mH per bridge, start from zero and from the DC operating point ===
+  zero start (1.6 s): vout 16902.5 V mean, 16710.4 .. 17030.4 V, iout 169.03 A; port means (A): 1a +0.03, 1b -0.06, 1c -0.05, 2a -0.04, 2b +0.04, 2c +0.04, 3a +0.01, 3b +0.05, 3c -0.02
+  dc start (1.7 s): vout 18946.8 V mean, 16673.2 .. 21808.1 V, iout 189.47 A; port means (A): 1a -25.12, 1b -2.69, 1c +26.20, 2a -24.39, 2b +27.48, 2c -3.55, 3a +59.04, 3b -27.56, 3c -29.40
+  DC operating point at t = 0: vout 16857.8 V; port currents (A): 1a +24.3, 1b -12.2, 1c -12.2, 2a +24.3, 2b -12.2, 2c -12.2, 3a +119.9, 3b -59.9, 3c -59.9
+
+=== decay of the DC components after the start from the DC operating point, 300 periods ===
+  t 0.100 s: port 3 a mean +59.71 A, port 1 a mean -25.37 A, vout 18.959 kV mean, 5.132 kV p-p
+  t 0.500 s: port 3 a mean +39.03 A, port 1 a mean -16.89 A, vout 17.961 kV mean, 5.221 kV p-p
+  t 1.000 s: port 3 a mean +23.26 A, port 1 a mean -8.82 A, vout 17.291 kV mean, 2.551 kV p-p
+  t 2.000 s: port 3 a mean +14.00 A, port 1 a mean -5.30 A, vout 16.903 kV mean, 0.544 kV p-p
+  t 5.000 s: port 3 a mean +8.40 A, port 1 a mean -4.48 A, vout 16.903 kV mean, 0.475 kV p-p
+  time constant of the port 3 mean between 2 s and 5 s: 5.88 s (run 73 s)
