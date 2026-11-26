@@ -6,8 +6,10 @@ research/power_semiconductor_devices/diode/lauritzen_ma_datasheet_conversion.
 What is added here:
   - the output capacitance C_oss(v) as a power law, its charge Q_oss(V) and two ways to fit it to a datasheet;
   - the turn-off ramp that starts from a base charged for a finite time only (dead time shorter than the lifetime);
-  - the charge injected by the body diode while the channel conducts in the third quadrant;
-  - a simulated commutation cell with the complete device: diffusion current, C_oss(v), channel, series resistance.
+  - the charge injected by the body diode while the channel conducts in the third quadrant, cold and hot;
+  - the recovery test at the terminals in the two driver limits, and its inversion from two datasheet figures;
+  - the simulated test with the complete device (diffusion current, C_oss(v), series resistance) under the two
+    drivers, and the same device in a cell whose slope is set by a series inductance.
 Notation as in lm_conversion.py: a = -di/dt > 0, IF forward current, Irr peak reverse current (> 0), Qrr recovered
 charge, tau lifetime, TM transit time, tau_rr = tau*TM/(tau + TM). SI units. Needs numpy and scipy only.
 Run:  python body_diode_lm.py      (self-test: the dead-time ramp against a step-by-step integration)"""
@@ -37,6 +39,14 @@ def qoss(V, C0, Vj, m):
     if abs(m - 1) < 1e-12:
         return C0*Vj*np.log1p(np.maximum(V, 0.0)/Vj)
     return C0*Vj/(1 - m)*(np.power(1 + np.maximum(V, 0.0)/Vj, 1 - m) - 1)
+
+
+def voltage_of_qoss(Q, C0, Vj, m):
+    """Reverse voltage at which C_oss(v) holds the charge Q: the inverse of qoss."""
+    Q = np.maximum(np.asarray(Q, float), 0.0)
+    if abs(m - 1) < 1e-12:
+        return Vj*np.expm1(Q/(C0*Vj))
+    return Vj*(np.power(1 + Q*(1 - m)/(C0*Vj), 1/(1 - m)) - 1)
 
 
 def eoss(V, C0, Vj, m):
@@ -168,6 +178,14 @@ def channel_injection(I, Rds, IS, n, VT, RS=0.0):
     return i_d, Rds*(I - i_d)
 
 
+def saturation_current_factor(T, T0, n, EG=1.11, XTI=3.0):
+    """Factor by which the saturation current of a junction with the emission coefficient n grows from T0 to T
+    (degrees Celsius): (T/T0)^(XTI/n) * exp(EG/(n*k/q) * (1/T0 - 1/T)), the law of the SPICE diode, with EG in eV.
+    For n = 2 it is the temperature dependence of the intrinsic concentration."""
+    Tk, T0k = T + 273.15, T0 + 273.15
+    return (Tk/T0k)**(XTI/n)*math.exp(EG/(n*lm.K_BOLTZMANN/lm.Q_ELECTRON)*(1/T0k - 1/Tk))
+
+
 # ====================================================================== commutation cell with the complete device
 def simulate_body_cell(dev, IF, VR, L, td=None, q_start=None, t_end=None, points=20001, rtol=1e-9):
     """Commutation cell of the datasheet test: the device carries IF (source to drain, channel off) and at t = 0 a
@@ -193,18 +211,16 @@ def simulate_body_cell(dev, IF, VR, L, td=None, q_start=None, t_end=None, points
         idif = (qE - qM)/TM
         C = float(coss(vr, C0, Vj, m))
         ic = iD - idif - vj*g_ch - vj/Rr                    # current left for C_oss
-        return [(VR - vj + RS*iD)/L, idif - qM/tau, -ic/C]
+        return [(VR + vj + RS*iD)/L, idif - qM/tau, -ic/C]  # the inductance sees VR less the reverse voltage of the device
 
     # --- initial state
     vj0 = nVT*math.log1p(IF/IS)
     if td is None:
         y0, segs = [0.0, tau*IF, -vj0], []
     else:
-        g_on = 1/Rds
         if q_start is None:
-            i_d, v = channel_injection(IF, Rds, IS, n, VT, RS)
-            q_start = tau*i_d
-        y0 = [0.0, q_start, -(nVT*math.log1p(max(i_d, 1e-30)/IS))]
+            q_start = tau*channel_injection(IF, Rds, IS, n, VT, RS)[0]
+        y0 = [0.0, q_start, -(nVT*math.log1p(max(q_start/tau, 1e-30)/IS))]
         segs = [(-td, 0.0, 0.0)]                            # dead time: channel off, no ramp yet (switch open)
     r = lm.ramp_recovery(VR/L, IF, tau, TM)
     if t_end is None:
@@ -486,4 +502,13 @@ if __name__ == "__main__":
           f"check Q = {float(qoss(50.0, C0, 1.0, m))*1e9:.1f} nC, C = {float(coss(50.0, C0, 1.0, m))*1e9:.3f} nF")
     i_d, v = channel_injection(50.0, 1.5e-3, 1e-9, 1.3, lm.thermal_voltage(25.0))
     print(f"  channel on, 50 A through 1.5 mOhm: diode current {i_d*1e6:.3f} uA, v = {v*1e3:.1f} mV")
+    v_back = float(voltage_of_qoss(qoss(37.0, C0, 1.0, m), C0, 1.0, m))
+    worst = max(worst, abs(v_back/37.0 - 1))
+    print(f"  voltage_of_qoss(qoss(37 V)) = {v_back:.6f} V")
+    dev = dict(tau=tau, TM=TM, IS=1e-5, n=2.0, VT=lm.thermal_voltage(25.0), RS=0.5e-3, C0=C0, Vj=1.0, m=m)
+    s = simulate_body_cell(dev, IF, 50.0, 50.0/a)           # slope set by the inductance: the peak falls where v = VR
+    k = int(np.argmin(s["i"]))
+    worst = max(worst, abs(s["vr"][k]/50.0 - 1)/10)         # one tenth of the deviation: the grid resolves a percent
+    print(f"  inductance cell, L = VR/a: peak reverse current {-s['i'][k]:.2f} A where the reverse voltage is {s['vr'][k]:.1f} V "
+          f"(VR = 50 V)")
     print(f"largest relative deviation: {worst:.2e}")

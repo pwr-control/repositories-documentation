@@ -9,11 +9,13 @@ The body diode of a power MOSFET as a Lauritzen-Ma diode: worked examples
    IRFB4110 at 125 C: Qrr = 140 nC, Q_oss(85 V) = 78.5 nC (56 %), stored at most 61.5 nC
    IRFB4110: terminal triangle Irrm^2/(2a) = 61 nC against a stored charge of 15 nC at 25 C: the three typical values are not consistent with the capacitance; stored charge 125 C over 25 C: 4.0 (lifetime ratio about 2.0 on a long ramp)
    STP30N10F7 at 150 C: Qrr = 47 nC, Q_oss(80 V) estimated 33 nC (71 %), triangle Irrm^2/(2a) = 26 nC > stored charge 14 nC
+   STP30N10F7 with the shape of the IPT015N10N5 law (Vj = 5 V, m = 0.91) through the same C_oss(50 V): Q_oss(80 V) = 41.4 nC, stored charge 5.6 nC
 
 2. IPT015N10N5: from the datasheet to tau and T_M
    stored charge Q_dif = Qrr - Q_oss(VR) = 316 - 213 = 103 nC
    plateau model with (Q_dif, trr = 103 ns): Irr = 3.75 A, ta = 37.5 ns, tau_rr = 8.71 ns, flat top Tc = 65.5 ns, residual tail 0.002 A; conventions 25 %, 10 %, line differ by 0.00 %
    exact conversion (2 iterations): tau = 46.2 ns, TM = 10.7 ns; long-ramp closed form tau = 46.2, TM = 10.7 ns; T1/tau = 22.4, IF/(a tau) = 21.6, softness s = 0.46, rho = 0.188
+   the same Irr, tau_rr under the driver that keeps the slope: Irrm = 7.95 A, voltage rise Tc = 42.0 ns, trr = 79.5 ns
    ramp model with (Q_dif, trr): no solution (trr and Qrr - Q_oss(VR) have no solution under this model); it would need a terminal triangle of 530 nC (Irrm = a trr = 10.3 A) against Qrr = 316 nC
    softness assumed instead of trr (charge alone):
      s     Irr [A]  tau_rr [ns]  tau [ns]  TM [ns]  | plateau: Irrm, trr25 | ramp: Irrm, trr25
@@ -28,17 +30,22 @@ The body diode of a power MOSFET as a Lauritzen-Ma diode: worked examples
    plausibility with D = 18 cm2/s: diffusion length sqrt(D tau) = 9 um; base width from TM (parabolic profile) 15.2 um; a base of 6-10 um stores for W^2/(2D) = 10-28 ns (tau found: 46 ns); W from tau as W^2/(2D): 13 um
    forward: n = 2, RS = 0.4 mOhm assumed, VSD = 0.85 V at 100 A: IS = 1.43e-05 A, IS* = 1.76e-05 A; model gives 0.696 V at 10 A and 0.986 V at 300 A
    forward: n = 1, RS = 0.4 mOhm assumed, VSD = 0.85 V at 100 A: IS = 2.03e-12 A, IS* = 2.51e-12 A; model gives 0.755 V at 10 A and 0.958 V at 300 A
-   channel on, 100 A: v = 150 mV, diode current 0.00025 A, stored charge 1.15e-11 C
-   channel on, 300 A: v = 450 mV, diode current 0.0903 A, stored charge 4.17e-09 C
+   channel on, 100 A, 25 C: v = 150 mV, diode current 0.00025 A (2.5e-06 of the total), stored charge 1.15e-11 C (the diode alone would store 4.6 uC)
+   channel on, 300 A, 25 C: v = 450 mV, diode current 0.0903 A (3.0e-04 of the total), stored charge 4.17e-09 C (the diode alone would store 13.9 uC)
+   hot junction, 125 C: IS x 350 = 5.00e-03 A (n = 2), R_DS(on) x 1.7 = 2.55 mOhm; forward voltage of the diode alone at 100 A: 0.72 V
+   channel on, 100 A, 125 C: channel alone 255 mV; with the diode v = 254 mV, diode current 0.199 A (0.2 % of the total)
+   channel on, 300 A, 125 C: channel alone 765 mV; with the diode v = 646 mV, diode current 46.7 A (15.6 % of the total)
    local exponents of the set at the datasheet point: Irr ~ a^1.00, Qrr ~ a^1.00
 
 3. Simulated recovery test (complete device)
    closed-form set, plateau driver (0.2 s): junction blocks at 43.4 ns after the zero (closed form 37.5 ns), voltage reaches VR at 96.6 ns; terminals: Irrm = 4.34 A, Qrr to the zero = 339 nC (to 2 %: 339 nC), trr 25 % = 101 ns, 10 % = 102 ns, line = 102 ns; peak voltage 58 V
    closed-form set, ramp driver (0.2 s): junction blocks at 43.4 ns after the zero (closed form 37.5 ns), voltage reaches VR at 80.6 ns; terminals: Irrm = 8.06 A, Qrr to the zero = 350 nC (to 2 %: 350 nC), trr 25 % = 85 ns, 10 % = 86 ns, line = 86 ns; peak voltage 65 V
    extra charge of the simulation: C_oss from the forward voltage 0.81 V to zero about 13 nC, overshoot to 58 V about 13 nC
-   refined on the simulated test, plateau driver (4 s, 6 simulations): tau = 41.7 ns (-10 %), TM = 13.2 ns (+23 %); check Qrr = 316 nC, trr = 103 ns, Irrm = 3.83 A, s = 0.52
+   refined on the simulated test, plateau driver (4 s, 6 simulations): tau = 41.7 ns (-10 %), TM = 13.2 ns (+23 %); check Qrr = 316 nC, trr = 103 ns, Irrm = 3.83 A, softness of the set 0.63
+   refined set in the simulated test: diffusion current peaks at 2.78 A, 31 ns after the zero (ideal peak with the current imposed 3.17 A at 32 ns); the junction voltage reverses at 38 ns with 3.83 A at the terminals; voltage at VR at 99 ns
    refined with the steeper law (Vj = 1 V, C0 = 29 nF, m = 0.70; 4 s): tau = 40.9 ns, TM = 19.0 ns
    refined set on the ramp driver: Irrm = 7.79 A, Qrr = 328 nC, trr 25 % = 82 ns
+   refined set in a cell with the slope set by L = VR/a = 500 nH: Irrm = 6.83 A, 79 ns after the zero, where the reverse voltage is 50 V; without a clamp the model then overshoots to 238 V (no avalanche in the model)
    set converted without subtracting Q_oss (tau = 88 ns, TM = 68 ns) with C_oss in parallel: Irrm = 5.81 A, Qrr = 523 nC (+65 %), trr = 121 ns
    capacitance alone (tau = 0.5 ns), ramp driver: Irrm = 6.64 A (closed form 6.53), Qrr = 241 nC, trr 25 % = 71 ns (closed form 65 ns)
 
@@ -65,8 +72,9 @@ The body diode of a power MOSFET as a Lauritzen-Ma diode: worked examples
    STP30N10F7 150 C: datasheet Irrm 2.3 A, trr 41 ns, Qrr 47 nC; capacitance alone (estimate): 2.6 A, 26 ns, 33 nC
    STP30N10F7, plateau from (Qrr, trr): Irr = 1.38 A, tau_rr = 3.2 ns, tau = 17 ns, TM = 3.9 ns
    STP30N10F7, ramp from (Qrr, trr): no solution (trr and Qrr - Q_oss(VR) have no solution under this model)
-   IPT015N10N5: Qrr*Rds(on) = 474.00 nC mOhm, Q_oss(VR)*Rds(on) = 319.50 nC mOhm
-   IRFB4110: Qrr*Rds(on) = 423.00 nC mOhm, Q_oss(VR)*Rds(on) = 353.25 nC mOhm
-   STP30N10F7: Qrr*Rds(on) = 1128.00 nC mOhm, Q_oss(VR)*Rds(on) = 795.27 nC mOhm
+   IRFB4110 25 C: Irrm trr/2 = 87.5 nC against the printed Qrr of 94 nC
+   IPT015N10N5: Qrr*Rds(on) = 474 nC mOhm, Q_oss(VR)*Rds(on) = 320 nC mOhm, Q_oss(50 V) = 213 nC, Q_oss(50 V)*Rds(on) = 320 nC mOhm
+   IRFB4110: Qrr*Rds(on) = 423 nC mOhm, Q_oss(VR)*Rds(on) = 353 nC mOhm, Q_oss(50 V) = 59 nC, Q_oss(50 V)*Rds(on) = 264 nC mOhm
+   STP30N10F7: Qrr*Rds(on) = 1128 nC mOhm, Q_oss(VR)*Rds(on) = 795 nC mOhm, Q_oss(50 V) = 25 nC, Q_oss(50 V)*Rds(on) = 611 nC mOhm
 
-315 macros written to body_diode_values.tex, figures in figures/, 17 s
+359 macros written to body_diode_values.tex, figures in figures/, 18 s

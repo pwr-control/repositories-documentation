@@ -11,13 +11,13 @@ every number quoted in the note:
      Q_oss is not subtracted, maximum values, forward characteristic, plausibility of the time constants;
   3. simulated recovery test with the complete device (diffusion charge, C_oss(v), series resistance, driver with
      Miller plateau or with constant slope, clamp with stray inductance), refinement of the set on the simulated
-     test, sensitivity to the capacitance at low voltage;
-  4. the channel in parallel: injection with the channel on, dead time shorter than the lifetime, the set at the
-     slopes of an application;
+     test, sensitivity to the capacitance at low voltage, the same device with the slope set by an inductance;
+  4. the channel in parallel: injection with the channel on (at 25 C and at a hot junction), dead time shorter
+     than the lifetime, the set at the slopes of an application;
   5. the two other devices, IRFB4110 (two temperatures, peak current given) and STP30N10F7 (150 C).
 The device data are typical values read from the datasheets quoted in the note (November 2026); the assumed
 quantities are marked below. Outputs, next to the script: body_diode_results.txt (log), body_diode_values.tex
-(macros \\bd... of the note), figures/*.pdf. Needs numpy, scipy, matplotlib. About one minute.
+(macros \\bd... of the note), figures/*.pdf. Needs numpy, scipy, matplotlib. About twenty seconds.
 Run:  python body_diode_calc.py"""
 import math, os, sys, time
 from decimal import Decimal, ROUND_HALF_UP
@@ -53,6 +53,8 @@ IPT = dict(
     VJ_ALT=1.0,                  # V: alternative, steeper law, for the sensitivity check
     N=2.0,                       # emission coefficient of the body diode (high injection), alternative 1
     RS=0.4e-3,                   # Ohm: series resistance of the diode (substrate, metal, package), assumed
+    T_HOT=125.0,                 # C: hot junction of the check of the channel in parallel
+    RDSON_HOT=1.7,               # R_DS(on) at T_HOT over R_DS(on) at 25 C, assumed (read the curve of the datasheet)
     LS=10e-9, RSER=1.0,          # H, Ohm: stray inductance and damping of the clamp in the simulated test
     D=18e-4,                     # m2/s: ambipolar diffusion constant of silicon at 25 C, for the plausibility check
     W_EPI=(6e-6, 10e-6))         # m: plausible range of the drift region of a 100 V device [M]
@@ -167,6 +169,12 @@ def section_floor():
     put("StpTri", 0.5*STP["IRRM"]**2/STP["A"]*1e9, 0); put("StpMassumed", STP["M_ASSUMED"], 1)
     line(f"   STP30N10F7 at 150 C: Qrr = {STP['QRR']*1e9:.0f} nC, Q_oss(80 V) estimated {Q*1e9:.0f} nC ({Q/STP['QRR']*100:.0f} %), "
          f"triangle Irrm^2/(2a) = {0.5*STP['IRRM']**2/STP['A']*1e9:.0f} nC > stored charge {(STP['QRR'] - Q)*1e9:.0f} nC")
+    # the same capacitance value with the shape of the law fitted for IPT015N10N5: what the assumed shape is worth
+    C0i, mi, Vji, _ = IPT["LAW"]
+    Qs = float(bd.qoss(STP["VR"], STP["COSS"]*(1 + 50.0/Vji)**mi, Vji, mi))
+    put("StpQossSteep", Qs*1e9, 0); put("StpQdifSteep", STP["QRR"]*1e9 - round(Qs*1e9), 0)
+    line(f"   STP30N10F7 with the shape of the IPT015N10N5 law (Vj = {Vji:g} V, m = {mi:.2f}) through the same C_oss(50 V): "
+         f"Q_oss(80 V) = {Qs*1e9:.1f} nC, stored charge {(STP['QRR'] - Qs)*1e9:.1f} nC")
     return rows
 
 
@@ -201,7 +209,14 @@ def convert_ipt():
     put("IptTauL", tauL*1e9, 1); put("IptTmL", TML*1e9, 1); put("IptIter", str(it))
     put("IptX", r["x"], 0); put("IptLam", r["lam"], 0); put("IptS", r["s"], 2); put("IptRho", r["rho"], 2)
     put("IptQtri", 0.5*Irr**2/a*1e9, 0); put("IptQtail", Irr*tau_rr*1e9, 0); put("IptConvSpread", spread*100, 2)
+    put("IptConvSpreadText", "by less than \\SI{0.01}{\\percent}" if spread*100 < 0.005
+        else "by \\SI{%.2f}{\\percent}" % (spread*100))
     put("IptIres", info["i_res"]*1e3, 1); put("IptTzero", IF/a*1e6, 0)
+    tr_cf = bd.terminal_ramp(a, Irr, tau_rr, Qoss)          # the same stored-charge recovery under the other driver limit
+    line(f"   the same Irr, tau_rr under the driver that keeps the slope: Irrm = {tr_cf['Irrm']:.2f} A, voltage rise "
+         f"Tc = {tr_cf['Tc']*1e9:.1f} ns, trr = {tr_cf['trr_line']*1e9:.1f} ns")
+    put("IptCfRIrrm", tr_cf["Irrm"], 1); put("IptCfRTc", tr_cf["Tc"]*1e9, 0); put("IptCfRTrr", tr_cf["trr_line"]*1e9, 0)
+    put("IptCfTrr", (Irr/a + info["Tc"])*1e9, 0)
     # --- ramp model has no solution: what it would need
     try:
         bd.invert_terminal(a, Qoss, Qrr=Qrr, trr=trr, driver="ramp", convention="p25")
@@ -249,7 +264,8 @@ def convert_ipt():
     line(f"   maximum values (Qrr {IPT['QRR_MAX']*1e9:.0f} nC, trr {IPT['TRR_MAX']*1e9:.0f} ns, Q_oss {Qoss_max*1e9:.0f} nC): Irr = {Irr_x:.2f} A, "
          f"tau_rr = {trr_x*1e9:.1f} ns, tau = {tau_x*1e9:.0f} ns, TM = {TM_x*1e9:.0f} ns, softness {2*trr_x/(Irr_x/a):.2f}")
     put("IptXIrr", Irr_x, 1); put("IptXTaurr", trr_x*1e9, 0); put("IptXTau", tau_x*1e9, 0); put("IptXTm", TM_x*1e9, 0)
-    put("IptXS", 2*trr_x/(Irr_x/a), 2); put("IptXTauRatio", tau_x/tau, 1)
+    put("IptXS", 2*trr_x/(Irr_x/a), 1); put("IptXTauRatio", tau_x/tau, 1)
+    put("IptQossMaxRatio", Qoss_max/Qoss, 2); put("IptQrrMaxRatio", IPT["QRR_MAX"]/Qrr, 1)
     out["max"] = (Irr_x, trr_x, tau_x, TM_x)
     # --- plausibility: width of the base
     D = d["D"]
@@ -281,9 +297,25 @@ def convert_ipt():
     # --- channel in parallel
     for I, tag in ((100.0, "Hundred"), (300.0, "Three")):
         i_d, v = bd.channel_injection(I, d["RDSON"], out["IS"], out["n"], VT, d["RS"])
-        line(f"   channel on, {I:.0f} A: v = {v*1e3:.0f} mV, diode current {i_d:.3g} A, stored charge {tau*i_d:.3g} C")
+        line(f"   channel on, {I:.0f} A, {d['T']:.0f} C: v = {v*1e3:.0f} mV, diode current {i_d:.3g} A ({i_d/I:.1e} of the total), "
+             f"stored charge {tau*i_d:.3g} C (the diode alone would store {tau*I*1e6:.1f} uC)")
         put("IptChV" + tag, v*1e3, 0); put("IptChI" + tag, sci(i_d, 1) if i_d > 0 else "0")
         put("IptChQ" + tag, sci(tau*i_d, 1) if i_d > 0 else "0")
+        put("IptChFrac" + tag, sci(i_d/I, 0) if i_d > 0 else "0"); put("IptChQalone" + tag, tau*I*1e6, 0)
+    # the same at a hot junction: saturation current by the junction law, on-resistance by the assumed factor
+    fT = bd.saturation_current_factor(d["T_HOT"], d["T"], out["n"])
+    VT_hot, IS_hot, R_hot = lm.thermal_voltage(d["T_HOT"]), out["IS"]*fT, d["RDSON"]*d["RDSON_HOT"]
+    v_hot = float(lm.forward_voltage(d["IVSD"], IS_hot, out["n"], VT_hot, d["RS"]))
+    line(f"   hot junction, {d['T_HOT']:.0f} C: IS x {fT:.0f} = {IS_hot:.2e} A (n = {out['n']:g}), R_DS(on) x {d['RDSON_HOT']:g} = "
+         f"{R_hot*1e3:.2f} mOhm; forward voltage of the diode alone at {d['IVSD']:.0f} A: {v_hot:.2f} V")
+    put("IptChHotT", d["T_HOT"], 0); put("IptChHotIsFactor", fT, 0); put("IptChHotRdsFactor", d["RDSON_HOT"], 1)
+    put("IptChHotRds", R_hot*1e3, 2); put("IptChHotVsd", v_hot, 2)
+    for I, tag in ((100.0, "Hundred"), (300.0, "Three")):
+        i_d, v = bd.channel_injection(I, R_hot, IS_hot, out["n"], VT_hot, d["RS"])
+        line(f"   channel on, {I:.0f} A, {d['T_HOT']:.0f} C: channel alone {R_hot*I*1e3:.0f} mV; with the diode v = {v*1e3:.0f} mV, "
+             f"diode current {i_d:.3g} A ({i_d/I*100:.1f} % of the total)")
+        put("IptChHotValone" + tag, R_hot*I*1e3, 0); put("IptChHotV" + tag, v*1e3, 0)
+        put("IptChHotI" + tag, i_d, 1 if i_d < 10 else 0); put("IptChHotPct" + tag, i_d/I*100, 1 if i_d/I < 0.1 else 0)
     # --- exponents at the datasheet point
     mI, mQ = lm.ramp_exponents(a, IF, tau, TM)
     put("IptExpIa", mI, 2); put("IptExpQa", mQ, 2)
@@ -355,11 +387,21 @@ def section_sim(c):
     s_r, mm_r = run_test(dev_r, "plateau")
     line(f"   refined on the simulated test, plateau driver ({time.time() - t0_:.0f} s, {sol.nfev} simulations): tau = {tau_r*1e9:.1f} ns "
          f"({(tau_r/tau - 1)*100:+.0f} %), TM = {TM_r*1e9:.1f} ns ({(TM_r/TM - 1)*100:+.0f} %); check Qrr = {mm_r['Qrr_zero']*1e9:.0f} nC, "
-         f"trr = {mm_r['trr_25']*1e9:.0f} ns, Irrm = {mm_r['Irr']:.2f} A, s = {2*lm.tail_time(tau_r, TM_r)/(mm_r['Irr']/d['A']):.2f}")
+         f"trr = {mm_r['trr_25']*1e9:.0f} ns, Irrm = {mm_r['Irr']:.2f} A, softness of the set {lm.ramp_recovery(d['A'], d['IF'], tau_r, TM_r)['s']:.2f}")
     put("IptRefTau", tau_r*1e9, 0); put("IptRefTm", TM_r*1e9, 0); put("IptRefTauErr", pct(tau_r/tau - 1, 0)); put("IptRefTmErr", pct(TM_r/TM - 1, 0))
     put("IptRefQrr", mm_r["Qrr_zero"]*1e9, 0); put("IptRefTrr", mm_r["trr_25"]*1e9, 0); put("IptRefIrrm", mm_r["Irr"], 1)
     put("IptRefTaurr", lm.tail_time(tau_r, TM_r)*1e9, 1); put("IptRefNsim", str(sol.nfev))
-    put("IptRefS", 2*lm.tail_time(tau_r, TM_r)/(mm_r["Irr"]/d["A"]), 2)
+    put("IptRefS", lm.ramp_recovery(d["A"], d["IF"], tau_r, TM_r)["s"], 2)
+    # the diffusion current of the refined set in the simulated test, against the ideal peak a (tau - tau_rr)
+    kd = int(np.argmin(s_r["i_dif"]))
+    r_id = lm.ramp_recovery(d["A"], d["IF"], tau_r, TM_r)
+    line(f"   refined set in the simulated test: diffusion current peaks at {-s_r['i_dif'][kd]:.2f} A, {(s_r['t'][kd] - s_r['t0'])*1e9:.0f} ns "
+         f"after the zero (ideal peak with the current imposed {r_id['Irr']:.2f} A at {r_id['ta']*1e9:.0f} ns); the junction voltage "
+         f"reverses at {(s_r['T1'] - s_r['t0'])*1e9:.0f} ns with {mm_r['Irr']:.2f} A at the terminals; voltage at VR at "
+         f"{(s_r['T2'] - s_r['t0'])*1e9:.0f} ns")
+    put("IptRefDifPk", -s_r["i_dif"][kd], 1); put("IptRefDifPkT", (s_r["t"][kd] - s_r["t0"])*1e9, 0)
+    put("IptRefTone", (s_r["T1"] - s_r["t0"])*1e9, 0); put("IptRefTtwo", (s_r["T2"] - s_r["t0"])*1e9, 0)
+    put("IptRefIrrIdeal", r_id["Irr"], 1); put("IptRefTaIdeal", r_id["ta"]*1e9, 0)
     put("IptXScale", math.sqrt((d["QRR_MAX"] - d["QOSS_MAX"])/(d["QRR"] - d["QOSS"])), 1)
     sims["refined"] = (s_r, mm_r)
     # the same with the steeper capacitance law (sensitivity to C_oss at low voltage)
@@ -370,11 +412,20 @@ def section_sim(c):
          f"tau = {tau_a*1e9:.1f} ns, TM = {TM_a*1e9:.1f} ns")
     put("IptAltCzero", C0a*1e9, 0); put("IptAltM", ma, 2); put("IptAltTau", tau_a*1e9, 0); put("IptAltTm", TM_a*1e9, 0)
     put("IptAltTauErr", pct(tau_a/tau_r - 1, 0)); put("IptAltTmErr", pct(TM_a/TM_r - 1, 0))
+    put("IptAltS", lm.ramp_recovery(d["A"], d["IF"], tau_a, TM_a)["s"], 2)
     # ramp driver with the refined set: what another test circuit would have printed
     s_rr, mm_rr = run_test(dev_r, "ramp")
     line(f"   refined set on the ramp driver: Irrm = {mm_rr['Irr']:.2f} A, Qrr = {mm_rr['Qrr_zero']*1e9:.0f} nC, trr 25 % = {mm_rr['trr_25']*1e9:.0f} ns")
     put("IptRefRIrrm", mm_rr["Irr"], 1); put("IptRefRQrr", mm_rr["Qrr_zero"]*1e9, 0); put("IptRefRTrr", mm_rr["trr_25"]*1e9, 0)
     sims["refined_ramp"] = (s_rr, mm_rr)
+    # a cell in which the slope is set by a series inductance, L = VR/a, with the refined set (no driver model)
+    L_ind = d["VR"]/d["A"]
+    s_i = bd.simulate_body_cell(dev_r, d["IF"], d["VR"], L_ind)
+    k0, kp = int(np.argmax(s_i["i"] < 0)), int(np.argmin(s_i["i"]))
+    line(f"   refined set in a cell with the slope set by L = VR/a = {L_ind*1e9:.0f} nH: Irrm = {-s_i['i'][kp]:.2f} A, "
+         f"{(s_i['t'][kp] - s_i['t'][k0])*1e9:.0f} ns after the zero, where the reverse voltage is {s_i['vr'][kp]:.0f} V; without a clamp "
+         f"the model then overshoots to {s_i['vr'].max():.0f} V (no avalanche in the model)")
+    put("IptIndL", L_ind*1e9, 0); put("IptIndIrrm", -s_i["i"][kp], 1); put("IptIndTpk", (s_i["t"][kp] - s_i["t"][k0])*1e9, 0)
     # the set without the subtraction of Q_oss, in the same simulation: double counting
     Irr_n, trr_n, tau_n, TM_n = c["naive"]
     dev_n = device_dict(c, tau_n, TM_n)
@@ -383,6 +434,7 @@ def section_sim(c):
          f"Qrr = {mm_n['Qrr_zero']*1e9:.0f} nC ({(mm_n['Qrr_zero']/d['QRR'] - 1)*100:+.0f} %), trr = {mm_n['trr_25']*1e9:.0f} ns")
     put("IptNSimQrr", mm_n["Qrr_zero"]*1e9, 0); put("IptNSimQrrErr", pct(mm_n["Qrr_zero"]/d["QRR"] - 1, 0))
     put("IptNSimTrr", mm_n["trr_25"]*1e9, 0); put("IptNSimIrrm", mm_n["Irr"], 1)
+    put("IptNS", lm.ramp_recovery(d["A"], d["IF"], tau_n, TM_n)["s"], 2)
     sims["naive"] = (s_n, mm_n)
     # the capacitance alone (a very short lifetime)
     dev_c = device_dict(c, 0.5e-9, 0.1e-9)
@@ -494,50 +546,152 @@ def section_others():
             line(f"   STP30N10F7, {drv} from (Qrr, trr): no solution ({e})")
             if drv == "plateau":
                 put("StpIrr", "--"); put("StpTau", "--"); put("StpTm", "--")
-    # Q_rr * R_DS(on) of the three (die-area scaling)
+    # the triple of IRFB4110 at 25 C read as a triangle
+    put("IrfTriTrr", 0.5*IRF["IRRM"]*IRF["TRR"][0]*1e9, 1)
+    line(f"   IRFB4110 25 C: Irrm trr/2 = {0.5*IRF['IRRM']*IRF['TRR'][0]*1e9:.1f} nC against the printed Qrr of {IRF['QRR'][0]*1e9:.0f} nC")
+    # charges times R_DS(on): the output charge scales with the die area (compared at one voltage), the stored charge does not
     for key, d, Qrr in (("Ipt", IPT, IPT["QRR"]), ("Irf", IRF, IRF["QRR"][0]), ("Stp", STP, STP["QRR"])):
-        put(key + "QrrR", Qrr*d["RDSON"]*1e12, 2); put(key + "QossR", d["LAW"][3]*d["RDSON"]*1e12, 2)
-        line(f"   {d['name']}: Qrr*Rds(on) = {Qrr*d['RDSON']*1e12:.2f} nC mOhm, Q_oss(VR)*Rds(on) = {d['LAW'][3]*d['RDSON']*1e12:.2f} nC mOhm")
+        C0, m, Vj, Q = d["LAW"]
+        Q50 = float(bd.qoss(50.0, C0, Vj, m))
+        put(key + "QrrR", Qrr*d["RDSON"]*1e12, 0); put(key + "QossR", Q*d["RDSON"]*1e12, 0)
+        put(key + "QossFifty", Q50*1e9, 0); put(key + "QossFiftyR", Q50*d["RDSON"]*1e12, 0)
+        line(f"   {d['name']}: Qrr*Rds(on) = {Qrr*d['RDSON']*1e12:.0f} nC mOhm, Q_oss(VR)*Rds(on) = {Q*d['RDSON']*1e12:.0f} nC mOhm, "
+             f"Q_oss(50 V) = {Q50*1e9:.0f} nC, Q_oss(50 V)*Rds(on) = {Q50*d['RDSON']*1e12:.0f} nC mOhm")
 
 
 # ---------------------------------------------------------------- figures
+def vmark(b, x, label, y=0.985, va="top", ha="center", dx=0.0):
+    """vertical dotted line at x, with a label at the height y of the axes (fraction)."""
+    b.axvline(x, color=MUTED, lw=0.6, ls=":")
+    if label:
+        b.text(x + dx, y, label, transform=b.get_xaxis_transform(), ha=ha, va=va, fontsize=7.5, color=INK,
+               bbox=dict(boxstyle="square,pad=0.12", fc="white", ec="none"))
+
+
+def span(b, x1, x2, y, label):
+    """double arrow from x1 to x2 at the height y, with its label above."""
+    b.annotate("", (x1, y), (x2, y), arrowprops=dict(arrowstyle="<->", color=INK2, lw=0.6, shrinkA=0, shrinkB=0))
+    b.annotate(label, ((x1 + x2)/2, y), xytext=(0, 2), textcoords="offset points", ha="center", va="bottom",
+               fontsize=7.5, color=INK)
+
+
 def fig_floor(rows):
-    """The datasheet charge of the three devices and the part of it that is the output charge."""
-    fig, ax = plt.subplots(1, 2, figsize=(6.5, 2.5), gridspec_kw=dict(width_ratios=[1.35, 1], wspace=0.32))
+    """(a) The datasheet charge of the three devices and the part of it that is the output charge; (b) the recovery
+    of the capacitance alone against the peak and the time of the datasheets."""
+    fig, ax = plt.subplots(1, 2, figsize=(6.5, 2.7), gridspec_kw=dict(width_ratios=[1.3, 1], wspace=0.34))
     items = [("IPT015N10N5\ntyp., 25 °C", IPT["QRR"], IPT["QOSS"]), ("IPT015N10N5\nmax., 25 °C", IPT["QRR_MAX"], IPT["QOSS_MAX"]),
              ("IRFB4110\ntyp., 25 °C", IRF["QRR"][0], IRF["LAW"][3]), ("IRFB4110\ntyp., 125 °C", IRF["QRR"][1], IRF["LAW"][3]),
              ("STP30N10F7\ntyp., 150 °C", STP["QRR"], STP["LAW"][3])]
-    x = np.arange(len(items))*1.25
+    y = np.arange(len(items))[::-1]
     b = ax[0]
-    b.bar(x, [q*1e9 for _, _, q in items], width=0.6, color=C_WEAK, label="$Q_\\mathrm{oss}(V_\\mathrm{R})$")
-    b.bar(x, [(Qrr - q)*1e9 for _, Qrr, q in items], bottom=[q*1e9 for _, _, q in items], width=0.6, color=C_NOM,
-          label="$Q_\\mathrm{rr}-Q_\\mathrm{oss}$: stored charge")
-    for k, (lab, Qrr, q) in enumerate(items):
-        b.annotate(f"{q/Qrr*100:.0f} %", (k, q*1e9/2), ha="center", va="center", fontsize=7, color="white")
-    b.set_xticks(x); b.set_xticklabels([it[0] for it in items], fontsize=6)
-    b.set_ylabel("charge (nC)")
-    b.set_title("(a) datasheet $Q_\\mathrm{rr}$ and the output charge", loc="left")
-    b.legend(loc="upper right", fontsize=7)
-    b.grid(axis="x", visible=False)
+    b.barh(y, [q*1e9 for _, _, q in items], height=0.56, color=C_WEAK, label="output charge $Q_\\mathrm{oss}(V_\\mathrm{R})$")
+    b.barh(y, [(Qrr - q)*1e9 for _, Qrr, q in items], left=[q*1e9 for _, _, q in items], height=0.56, color=C_NOM,
+           label="stored charge $Q_\\mathrm{rr}-Q_\\mathrm{oss}(V_\\mathrm{R})$")
+    for yk, (lab, Qrr, q) in zip(y, items):
+        b.annotate(f"$Q_\\mathrm{{oss}}$: {q/Qrr*100:.0f} %", (Qrr*1e9, yk), xytext=(4, 0), textcoords="offset points",
+                   ha="left", va="center", fontsize=7, color=INK)
+    b.set_yticks(y); b.set_yticklabels([it[0] for it in items], fontsize=6.5)
+    b.set_xlabel("charge (nC)")
+    b.set_xlim(0, 880)
+    b.set_title("(a) datasheet $Q_\\mathrm{rr}$: output charge and stored charge", loc="left")
+    b.legend(loc="lower right", fontsize=6.5)
+    b.grid(axis="y", visible=False)
     # (b) capacitive floor against the datasheet peak and time
     b = ax[1]
     devs = [("IPT015N10N5", rows["Ipt"]["cap"], None, IPT["TRR"]), ("IRFB4110", rows["Irf"]["cap"], IRF["IRRM"], IRF["TRR"][0]),
             ("STP30N10F7", rows["Stp"]["cap"], STP["IRRM"], STP["TRR"])]
-    for k, (name, cap, Irrm, trr) in enumerate(devs):
-        b.plot(cap["trr"]*1e9, cap["Irrm"], "o", color=C_WEAK, ms=5, mfc="white", mew=1.2)
-        if Irrm is not None:
-            b.plot(trr*1e9, Irrm, "s", color=C_NOM, ms=4.5)
-            b.annotate("", (trr*1e9, Irrm), (cap["trr"]*1e9, cap["Irrm"]), arrowprops=dict(arrowstyle="-", color=MUTED, lw=0.5))
-        else:
-            b.axvline(trr*1e9, color=C_NOM, lw=0.8, ls=(0, (3, 2)))
-        b.annotate(name, (cap["trr"]*1e9, cap["Irrm"]), xytext=(5, 6 if k != 2 else -9), textcoords="offset points", fontsize=6.5)
+    for name, cap, Irrm, trr in devs:
+        b.plot(cap["trr"]*1e9, cap["Irrm"], "o", color=C_WEAK, ms=5, mfc="white", mew=1.2, zorder=3)
+        if Irrm is None:                                    # no peak in the datasheet: the name goes under the circle
+            b.annotate(name, (cap["trr"]*1e9, cap["Irrm"]), xytext=(0, -7), textcoords="offset points", ha="center", va="top", fontsize=6.5)
+            continue
+        b.plot([cap["trr"]*1e9, trr*1e9], [cap["Irrm"], Irrm], color=MUTED, lw=0.6, zorder=2)
+        b.plot(trr*1e9, Irrm, "s", color=C_NOM, ms=4.5, zorder=3)
+        b.annotate(name, (trr*1e9, Irrm), xytext=(7, 0), textcoords="offset points", ha="left", va="center", fontsize=6.5)
+    b.axvline(IPT["TRR"]*1e9, color=C_NOM, lw=0.8, ls=(0, (3, 2)))
+    b.plot([], [], "o", color=C_WEAK, ms=5, mfc="white", mew=1.2, label="capacitance alone")
+    b.plot([], [], "s", color=C_NOM, ms=4.5, label="datasheet")
+    b.legend(loc="upper left", fontsize=6.5, handletextpad=0.2, borderaxespad=0.2)
     b.set_xlabel("$t_\\mathrm{rr}$ (ns)")
     b.set_ylabel("$I_\\mathrm{rrm}$ (A)")
-    b.set_xlim(0, 120); b.set_ylim(0, 8)
-    b.set_title("(b) capacitance alone (circles) and datasheet (squares)", loc="left", fontsize=7.5)
+    b.set_xlim(0, 125); b.set_ylim(0, 8)
+    b.set_title("(b) capacitance alone against the datasheet", loc="left")
     b.annotate("datasheet $t_\\mathrm{rr}$ of\nIPT015N10N5\n(no $I_\\mathrm{rrm}$ given)", (IPT["TRR"]*1e9, 1.2), xytext=(-4, 0), textcoords="offset points",
                ha="right", va="center", fontsize=6.5, color=INK2)
     save(fig, "fig_floor")
+
+
+def fig_terminals(c):
+    """The recovery test at the terminals in the two driver limits: the closed forms of the note, drawn with the
+    stored-charge recovery of the worked example (Irr, tau_rr of the closed-form set) and the power law of C_oss."""
+    d = IPT
+    a, VR = d["A"], d["VR"]
+    C0, m, Vj, Qoss = d["LAW"]
+    Irr, trr_ = c["Irr"], c["tau_rr"]
+    ta = Irr/a
+    t = np.linspace(-24e-9, 150e-9, 6001)
+    x = t*1e9
+    fig, ax = plt.subplots(2, 2, figsize=(6.5, 4.7), sharex=True, sharey="row",
+                           gridspec_kw=dict(hspace=0.08, wspace=0.07, height_ratios=[1.9, 1]))
+    for col, (drv, title) in enumerate((("ramp", "(a) driver that keeps the slope"), ("plateau", "(b) driver held at the Miller plateau"))):
+        r = (bd.terminal_ramp if drv == "ramp" else bd.terminal_plateau)(a, Irr, trr_, Qoss)
+        T2 = ta + r["Tc"]
+        dt = np.maximum(t - ta, 0.0)
+        tail = Irr*np.exp(-dt/trr_)
+        idif = np.where(t <= ta, a*t, tail)                             # reverse current counted positive
+        if drv == "ramp":
+            iterm = np.where(t <= T2, a*t, tail)
+            qc = 0.5*a*(np.minimum(t, T2)**2 - ta**2) - Irr*trr_*(1 - np.exp(-np.minimum(dt, r["Tc"])/trr_))
+        else:
+            iterm = np.where(t <= ta, a*t, np.where(t <= T2, Irr, tail))
+            qc = Irr*np.minimum(dt, r["Tc"]) - Irr*trr_*(1 - np.exp(-np.minimum(dt, r["Tc"])/trr_))
+        v = bd.voltage_of_qoss(np.where(t <= ta, 0.0, qc), C0, Vj, m)   # charge taken by C_oss since the blocking
+        b = ax[0, col]
+        b.axhline(0, color=AXIS, lw=0.6)
+        pos, mid = t >= 0, (t >= ta) & (t <= T2)
+        b.fill_between(x[pos], -idif[pos], 0, color=C_WEAK, alpha=0.30, lw=0)
+        b.fill_between(x[mid], -iterm[mid], -idif[mid], color=C_3, alpha=0.30, lw=0)
+        b.plot(x, -idif, color=C_WEAK, lw=1.1, label="diffusion current $i_\\mathrm{dif}$")
+        b.plot(x, -iterm, color=C_NOM, lw=1.7, label="terminal current $i$")
+        for xx, lab in ((0.0, "$t_0$"), (ta*1e9, "$T_1$"), (T2*1e9, "$T_2$")):
+            vmark(b, xx, lab)
+            vmark(ax[1, col], xx, "")
+        span(b, 0.0, ta*1e9, 1.0, "$t_\\mathrm{a}$")
+        span(b, ta*1e9, T2*1e9, 1.0, "$T_\\mathrm{c}$")
+        span(b, 0.0, T2*1e9, 2.5, "$t_\\mathrm{rr}$")
+        b.plot([ta*1e9, 150], [-Irr, -Irr], color=MUTED, lw=0.6, ls=":")
+        if drv == "ramp":
+            b.plot([T2*1e9, 150], [-r["Irrm"], -r["Irrm"]], color=MUTED, lw=0.6, ls=":")
+            b.text(148, -Irr + 0.15, "$-I_\\mathrm{rr}$", ha="right", va="bottom", fontsize=7.5)
+            b.text(148, -r["Irrm"] + 0.15, "$-I_\\mathrm{rrm}$", ha="right", va="bottom", fontsize=7.5)
+            b.text(27, -1.25, "$Q_\\mathrm{dif}$", ha="center", va="center", fontsize=7.5)
+            b.text(59.8, -3.3, "$Q_\\mathrm{oss}(V_\\mathrm{R})$", ha="center", va="center", fontsize=7.5)
+            b.annotate("step: $C_\\mathrm{oss}$\nis charged", (T2*1e9, -5.6), xytext=(9, 0), textcoords="offset points",
+                       ha="left", va="center", fontsize=7, color=INK2,
+                       arrowprops=dict(arrowstyle="-", color=MUTED, lw=0.5, shrinkA=1, shrinkB=1))
+            b.annotate("slope $-a$", (-11.0, 1.1), xytext=(-22.5, -1.5), textcoords="data", ha="left", va="center", fontsize=7,
+                       color=INK2, arrowprops=dict(arrowstyle="-", color=MUTED, lw=0.5, shrinkA=1, shrinkB=2))
+            b.legend(loc="lower left", fontsize=7, borderaxespad=0.3)
+        else:
+            b.text(148, -Irr + 0.15, "$-I_\\mathrm{rr} = -I_\\mathrm{rrm}$", ha="right", va="bottom", fontsize=7.5)
+            b.text(27, -1.25, "$Q_\\mathrm{dif}$", ha="center", va="center", fontsize=7.5)
+            b.text(76, -2.1, "$Q_\\mathrm{oss}(V_\\mathrm{R})$", ha="center", va="center", fontsize=7.5)
+            b.annotate("step: $C_\\mathrm{oss}$\nis charged", (T2*1e9, -1.9), xytext=(9, 0), textcoords="offset points",
+                       ha="left", va="center", fontsize=7, color=INK2,
+                       arrowprops=dict(arrowstyle="-", color=MUTED, lw=0.5, shrinkA=1, shrinkB=1))
+        b.set_ylim(-9.6, 4.6)
+        b.set_title(title, loc="left")
+        if col == 0:
+            b.set_ylabel("current (A)")
+        b = ax[1, col]
+        b.axhline(VR, color=MUTED, lw=0.7, ls=(0, (4, 3)))
+        b.plot(x, v, color=C_NOM, lw=1.5)
+        b.set_ylim(-4, 62); b.set_xlim(-24, 150)
+        b.set_xlabel("time from the current zero, $t - t_0$ (ns)")
+        b.text(-21, VR + 2, "$V_\\mathrm{R}$", ha="left", va="bottom", fontsize=7.5)
+        if col == 0:
+            b.set_ylabel("reverse voltage (V)")
+    save(fig, "fig_terminals")
 
 
 def fig_coss(c):
@@ -548,7 +702,7 @@ def fig_coss(c):
     b = ax[0]
     b.plot(v, bd.coss(v, C0, Vj, m)*1e9, color=C_NOM, label=f"$V_\\mathrm{{j}} = {Vj:g}$ V, $m = {m:.2f}$")
     b.plot(v, bd.coss(v, C0a, IPT["VJ_ALT"], ma)*1e9, color=C_WEAK, ls=(0, (4, 2)), label=f"$V_\\mathrm{{j}} = {IPT['VJ_ALT']:g}$ V, $m = {ma:.2f}$")
-    b.plot([IPT["VR"]], [IPT["COSS"]*1e9], "s", color=INK, ms=4.5)
+    b.plot([IPT["VR"]], [IPT["COSS"]*1e9], "s", color=INK, ms=4.5, zorder=3)
     note(b, "$C_\\mathrm{oss}$ of the table\n(50 V, 1 MHz)", (IPT["VR"], IPT["COSS"]*1e9), (10, 14))
     b.set_yscale("log"); b.set_ylim(0.8, 40)
     b.yaxis.set_major_formatter(mticker.FuncFormatter(lambda y, p: f"{y:g}"))
@@ -558,13 +712,14 @@ def fig_coss(c):
     b = ax[1]
     b.plot(v, bd.qoss(v, C0, Vj, m)*1e9, color=C_NOM)
     b.plot(v, bd.qoss(v, C0a, IPT["VJ_ALT"], ma)*1e9, color=C_WEAK, ls=(0, (4, 2)))
-    b.plot([IPT["VR"]], [IPT["QOSS"]*1e9], "s", color=INK, ms=4.5)
+    b.plot([IPT["VR"]], [IPT["QOSS"]*1e9], "s", color=INK, ms=4.5, zorder=3)
     b.axhline(IPT["QRR"]*1e9, color=MUTED, lw=0.8, ls=(0, (3, 2)))
-    b.annotate("$Q_\\mathrm{rr}$ of the datasheet", (2, IPT["QRR"]*1e9), xytext=(0, 3), textcoords="offset points", fontsize=7, color=INK2)
-    b.annotate("$Q_\\mathrm{rr}-Q_\\mathrm{oss}(V_\\mathrm{R})$:\nstored charge", (IPT["VR"], (IPT["QOSS"] + c["Qdif"]/2)*1e9), xytext=(8, 0),
-               textcoords="offset points", fontsize=7, va="center")
+    b.annotate("$Q_\\mathrm{rr}$ of the datasheet", (98, IPT["QRR"]*1e9), xytext=(0, 3), textcoords="offset points", fontsize=7,
+               color=INK2, ha="right")
     b.annotate("", (IPT["VR"], IPT["QRR"]*1e9), (IPT["VR"], IPT["QOSS"]*1e9), arrowprops=dict(arrowstyle="<->", color=INK, lw=0.7))
-    note(b, "$Q_\\mathrm{oss}$ of the table", (IPT["VR"], IPT["QOSS"]*1e9), (8, -16))
+    b.annotate("stored charge\n$Q_\\mathrm{rr}-Q_\\mathrm{oss}(V_\\mathrm{R})$", (IPT["VR"], (IPT["QOSS"] + c["Qdif"]/2)*1e9), xytext=(-7, 0),
+               textcoords="offset points", fontsize=7, va="center", ha="right")
+    note(b, "$Q_\\mathrm{oss}$ of the table", (IPT["VR"], IPT["QOSS"]*1e9), (10, -18))
     b.set_xlabel("$V_\\mathrm{DS}$ (V)"); b.set_ylabel("$Q_\\mathrm{oss}$ (nC)")
     b.set_ylim(0, 380)
     b.set_title("(b) output charge and the datasheet $Q_\\mathrm{rr}$", loc="left")
@@ -572,37 +727,71 @@ def fig_coss(c):
 
 
 def fig_test(c, sims):
+    """Simulated test with the refined set under the two drivers: terminal current and its two parts, voltage."""
     d = IPT
-    fig, ax = plt.subplots(2, 2, figsize=(6.5, 4.3), sharex="col", gridspec_kw=dict(hspace=0.12, wspace=0.26, height_ratios=[1.3, 1]))
-    for col, (key, title) in enumerate((("refined", "(a) driver with Miller plateau"), ("refined_ramp", "(b) driver that keeps the slope"))):
+    fig, ax = plt.subplots(2, 2, figsize=(6.5, 4.6), sharex="col", gridspec_kw=dict(hspace=0.08, wspace=0.26, height_ratios=[1.45, 1]))
+    for col, (key, title) in enumerate((("refined_ramp", "(a) driver that keeps the slope"), ("refined", "(b) driver held at the Miller plateau"))):
         s, mm = sims[key]
         t0 = s["t0"]
         x = (s["t"] - t0)*1e9
         sel = (x > -25) & (x < 170)
+        x1, x2 = (s["T1"] - t0)*1e9, (s["T2"] - t0)*1e9
         b = ax[0, col]
         b.axhline(0, color=AXIS, lw=0.6)
-        b.plot(x[sel], s["i"][sel], color=C_NOM, label="terminals")
-        b.plot(x[sel], s["i_dif"][sel], color=C_WEAK, lw=1.0, label="diffusion")
-        b.plot(x[sel], s["i_c"][sel], color=C_3, lw=0.9, ls=(0, (3, 2)), label="$C_\\mathrm{oss}$")
-        if col == 0:
-            sn, mn = sims["naive"]
-            xn = (sn["t"] - sn["t0"])*1e9
-            seln = (xn > -25) & (xn < 170)
-            b.plot(xn[seln], sn["i"][seln], color=INK, lw=0.8, ls=(0, (1.5, 1.5)), label="$Q_\\mathrm{oss}$ not subtracted")
-            b.legend(loc="lower right", fontsize=6.5, ncol=2)
-        b.axvline(d["TRR"]*1e9, color=MUTED, lw=0.7, ls=(0, (4, 3)))
-        b.annotate("$t_\\mathrm{rr}$ of the\ndatasheet", (d["TRR"]*1e9, 2.0), xytext=(3, 0), textcoords="offset points", fontsize=6.5, color=INK2)
-        b.set_ylim(-11.5, 4.5)
+        b.plot(x[sel], s["i_c"][sel], color=C_3, lw=3.4, alpha=0.45, solid_capstyle="butt", label="current of $C_\\mathrm{oss}$")
+        b.plot(x[sel], s["i_dif"][sel], color=C_WEAK, lw=1.1, label="diffusion current")
+        b.plot(x[sel], s["i"][sel], color=C_NOM, lw=1.3, label="terminal current")
+        for xx in (x1, x2):
+            b.axvline(xx, color=MUTED, lw=0.6, ls=":")
+        b.plot([d["TRR"]*1e9]*2, [-12.4, -10.1], color=INK, lw=0.9)
+        b.text(d["TRR"]*1e9 + 2.5, -11.15, "$t_\\mathrm{rr}$ of the\ndatasheet", ha="left", va="center", fontsize=6.5, color=INK2)
+        b.set_ylim(-12.4, 5.2)
         b.set_ylabel("current (A)")
         b.set_title(title, loc="left")
+        if col == 0:
+            b.legend(loc="lower left", fontsize=6.5, borderaxespad=0.3)
         b = ax[1, col]
         b.axhline(d["VR"], color=MUTED, lw=0.7, ls=(0, (4, 3)))
         b.plot(x[sel], s["v"][sel], color=C_NOM)
+        for xx, lab, ha, dx in ((x1, "$T_1$", "right", -2.0), (x2, "$T_2$", "left", 2.0)):
+            b.axvline(xx, color=MUTED, lw=0.6, ls=":")
+            b.text(xx + dx, 0.30, lab, transform=b.get_xaxis_transform(), ha=ha, va="center", fontsize=7.5)
         b.set_ylabel("reverse voltage (V)")
         b.set_xlabel("time from the current zero (ns)")
-        b.set_xlim(-25, 170)
-        b.annotate("$V_\\mathrm{R}$", (168, d["VR"]), xytext=(-2, 3), textcoords="offset points", fontsize=7, ha="right", color=INK2)
+        b.set_xlim(-25, 170); b.set_ylim(-4, 70)
+        b.text(-22, d["VR"] + 2, "$V_\\mathrm{R}$", ha="left", va="bottom", fontsize=7.5)
     save(fig, "fig_test")
+
+
+def fig_naive(c, sims):
+    """The set converted without subtracting Q_oss against the refined set, in the same simulated test."""
+    d = IPT
+    (s, mm), (sn, mn) = sims["refined"], sims["naive"]
+    fig, ax = plt.subplots(1, 2, figsize=(6.5, 2.6), gridspec_kw=dict(wspace=0.27))
+    x, xn = (s["t"] - s["t0"])*1e9, (sn["t"] - sn["t0"])*1e9
+    sel, seln = (x > -25) & (x < 190), (xn > -25) & (xn < 190)
+    b = ax[0]
+    b.axhline(0, color=AXIS, lw=0.6)
+    for xx, ss, m_, col in ((xn, sn, mn, C_WEAK), (x, s, mm, C_NOM)):          # recovered charge: zero to the first return
+        w = (xx >= 0) & (xx <= m_["t_zero"]*1e9)
+        b.fill_between(xx[w], ss["i"][w], 0, color=col, alpha=0.22, lw=0)
+    b.plot(x[sel], s["i"][sel], color=C_NOM, lw=1.4, zorder=3,
+           label=f"refined set: $Q_\\mathrm{{rr}}$ = {mm['Qrr_zero']*1e9:.0f} nC")
+    b.plot(xn[seln], sn["i"][seln], color=C_WEAK, lw=1.2, ls=(0, (4, 2)), zorder=2,
+           label=f"$Q_\\mathrm{{oss}}$ not subtracted: $Q_\\mathrm{{rr}}$ = {mn['Qrr_zero']*1e9:.0f} nC")
+    b.legend(loc="lower left", fontsize=6.5, borderaxespad=0.3, handlelength=1.6)
+    b.set_ylim(-9.6, 4.2); b.set_xlim(-25, 190)
+    b.set_xlabel("time from the current zero (ns)"); b.set_ylabel("terminal current (A)")
+    b.set_title("(a) terminal current and recovered charge", loc="left")
+    b = ax[1]
+    b.axhline(d["VR"], color=MUTED, lw=0.7, ls=(0, (4, 3)))
+    b.plot(xn[seln], sn["v"][seln], color=C_WEAK, lw=1.2, ls=(0, (4, 2)))
+    b.plot(x[sel], s["v"][sel], color=C_NOM, lw=1.4)
+    b.text(-22, d["VR"] + 2, "$V_\\mathrm{R}$", ha="left", va="bottom", fontsize=7.5)
+    b.set_ylim(-4, 70); b.set_xlim(-25, 190)
+    b.set_xlabel("time from the current zero (ns)"); b.set_ylabel("reverse voltage (V)")
+    b.set_title("(b) voltage", loc="left")
+    save(fig, "fig_naive")
 
 
 def fig_bracket(c):
@@ -618,19 +807,20 @@ def fig_bracket(c):
         IrrP.append(tp["Irrm"]); IrrR.append(trm["Irrm"])
     fig, ax = plt.subplots(1, 2, figsize=(6.5, 2.5), gridspec_kw=dict(wspace=0.3))
     b = ax[0]
-    b.plot(ss, taus, color=C_NOM, label="$\\tau$")
-    b.plot(ss, TMs, color=C_WEAK, label="$T_\\mathrm{M}$")
+    b.plot(ss, taus, color=C_NOM, label="lifetime $\\tau$")
+    b.plot(ss, TMs, color=C_WEAK, label="transit time $T_\\mathrm{M}$")
     b.axvline(c["rec"]["s"], color=MUTED, lw=0.7, ls=(0, (4, 3)))
     b.annotate("softness that returns\nthe datasheet $t_\\mathrm{rr}$", (c["rec"]["s"], 95), xytext=(4, 0), textcoords="offset points", fontsize=6.5, color=INK2)
     b.set_xlabel("assumed softness $s = 2\\tau_\\mathrm{rr}/t_\\mathrm{a}$"); b.set_ylabel("time constant (ns)")
     b.set_ylim(0, 110); b.set_xlim(0, 3)
-    b.set_title("(a) the two parameters from the stored charge alone", loc="left")
+    b.set_title("(a) lifetime and transit time of the set", loc="left")
     b.legend(loc="lower right", fontsize=7)
     b = ax[1]
-    b.plot(ss, trrP, color=C_NOM, label="plateau driver")
+    b.plot(ss, trrP, color=C_NOM, label="driver held at the plateau")
     b.plot(ss, trrR, color=C_WEAK, label="driver that keeps the slope")
     b.axhline(trr*1e9, color=MUTED, lw=0.7, ls=(0, (4, 3)))
-    b.annotate("datasheet $t_\\mathrm{rr}$", (0.08, trr*1e9), xytext=(0, 3), textcoords="offset points", fontsize=7, color=INK2)
+    b.annotate("datasheet $t_\\mathrm{rr}$", (2.95, trr*1e9), xytext=(0, -3), textcoords="offset points", fontsize=7, color=INK2,
+               ha="right", va="top")
     b.set_xlabel("assumed softness $s$"); b.set_ylabel("$t_\\mathrm{rr}$ at the terminals (ns)")
     b.set_xlim(0, 3); b.set_ylim(40, 170)
     b.set_title("(b) recovery time the test would show", loc="left")
@@ -645,28 +835,30 @@ def fig_deadtime(c):
     fig, ax = plt.subplots(1, 2, figsize=(6.5, 2.6), gridspec_kw=dict(wspace=0.3))
     b = ax[0]
     tds = np.linspace(0, 4, 200)
-    for k, lam in enumerate((0.3, 1.0, 3.0, 10.0)):
+    lams = (10.0, 3.0, 1.0, 0.3)                                        # from the long ramp to the short one
+    tags = {10.0: " (long ramp)", 0.3: " (short ramp)"}
+    for k, lam in enumerate(lams):
         a = IF/(lam*tau)
         r_inf = lm.ramp_recovery(a, IF, tau, TM)
         q = [bd.ramp_recovery_dead_time(a, IF, tau, TM, td*tau)["Qrr"]/r_inf["Qrr"] for td in tds]
-        b.plot(tds, q, color=RAMP[1 + k], label=f"$I_\\mathrm{{F}}/(a\\tau) = {lam:g}$")
+        b.plot(tds, q, color=RAMP[4 - k], label=f"$I_\\mathrm{{F}}/(a\\tau) = {lam:g}$" + tags.get(lam, ""))
     b.set_xlabel("dead time $t_\\mathrm{d}/\\tau$"); b.set_ylabel("$Q_\\mathrm{dif}(t_\\mathrm{d})\\,/\\,Q_\\mathrm{dif}(\\infty)$")
     b.set_ylim(0, 1.05); b.set_xlim(0, 4)
-    b.set_title(f"(a) stored charge against the dead time ($\\rho = {rho:.2f}$)", loc="left")
+    b.set_title(f"(a) effect of the dead time ($\\rho = {rho:.2f}$)", loc="left")
     b.legend(loc="lower right", fontsize=7)
     b = ax[1]
     aa = np.logspace(np.log10(0.05e9), np.log10(5e9), 150)
     C0_, m_, Vj_, _ = IPT["LAW"]
     Qoss_app = float(bd.qoss(V_APP, C0_, Vj_, m_))
     q_inf = [lm.ramp_recovery(a, IF, tau, TM)["Qrr"]*1e9 for a in aa]
-    b.plot(aa/1e9, q_inf, color=C_NOM, label="steady state")
-    for k, td in enumerate(TD_APP):
+    b.plot(aa/1e9, q_inf, color=C_NOM, label="full base")
+    for k, td in enumerate(TD_APP[::-1]):
         q = [bd.ramp_recovery_dead_time(a, IF, tau, TM, td)["Qrr"]*1e9 for a in aa]
-        b.plot(aa/1e9, q, color=RAMP[4 - k], lw=1.0, ls=(0, (4, 2)), label=f"$t_\\mathrm{{d}} = {td*1e9:.0f}$ ns")
+        b.plot(aa/1e9, q, color=RAMP[2 + k], lw=1.0, ls=(0, (4, 2)), label=f"$t_\\mathrm{{d}} = {td*1e9:.0f}$ ns")
     b.axhline(Qoss_app*1e9, color=C_WEAK, lw=0.9)
     b.annotate(f"$Q_\\mathrm{{oss}}({V_APP:.0f}$ V$)$", (0.055, Qoss_app*1e9), xytext=(0, 3), textcoords="offset points", fontsize=7, color=C_WEAK)
-    b.plot([IPT["A"]/1e9], [lm.ramp_recovery(IPT["A"], IF, tau, TM)["Qrr"]*1e9], "s", color=INK, ms=4.5)
-    note(b, "datasheet point", (IPT["A"]/1e9, lm.ramp_recovery(IPT["A"], IF, tau, TM)["Qrr"]*1e9), (8, -10))
+    b.plot([IPT["A"]/1e9], [lm.ramp_recovery(IPT["A"], IF, tau, TM)["Qrr"]*1e9], "s", color=INK, ms=4.5, zorder=3)
+    note(b, "datasheet slope", (IPT["A"]/1e9, lm.ramp_recovery(IPT["A"], IF, tau, TM)["Qrr"]*1e9), (8, -10))
     b.set_xscale("log"); b.set_yscale("log")
     b.xaxis.set_major_formatter(mticker.FuncFormatter(lambda y, p: f"{y:g}"))
     b.yaxis.set_major_formatter(mticker.FuncFormatter(lambda y, p: f"{y:g}"))
@@ -688,7 +880,7 @@ def main():
     section_app(c)
     section_others()
     put("PEndPct", P_END*100, 0)
-    fig_floor(rows); fig_coss(c); fig_test(c, sims); fig_bracket(c); fig_deadtime(c)
+    fig_floor(rows); fig_terminals(c); fig_coss(c); fig_test(c, sims); fig_naive(c, sims); fig_bracket(c); fig_deadtime(c)
     with open(os.path.join(HERE, "body_diode_values.tex"), "w", encoding="utf-8") as f:
         f.write("% generated by body_diode_calc.py: do not edit by hand\n")
         for k, v in MAC.items():
