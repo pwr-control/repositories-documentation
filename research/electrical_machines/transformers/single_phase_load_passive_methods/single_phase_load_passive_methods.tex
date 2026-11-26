@@ -1,0 +1,849 @@
+% single_phase_load_passive_methods.tex
+% Carico monofase alimentato da una sorgente trifase attraverso un trasformatore: compendio dei metodi passivi.
+% Collegamenti che mantengono lo squilibrio (carico tra due fasi, ripartizione 2:1:1, Scott, neutro), metodi che
+% equilibrano senza L e C (carico diviso, alimentazione in continua), bilanciamento con inserzione di L e C (rete di
+% Steinmetz e varianti), carico resistivo variabile fino a 400 kW a 400 V, casi a 50/3 Hz, 50 Hz e 60 Hz, conversione
+% elettronica quando potenza e frequenza variano con continuita'.
+% Template pwr-control (AAA_template_latex_settings); numeri: single_phase_load_passive_methods_check.py (python3,
+% sola libreria standard).
+% Compilazione: pdflatex single_phase_load_passive_methods.tex (tre volte, per i riferimenti).
+% Rev. 00 - novembre 2026 - prima emissione
+\documentclass[10pt,a4paper]{scrartcl}
+\PassOptionsToPackage{main=italian}{babel}   % settings.tex carica babel con [british]: l'italiano diventa la lingua principale
+\input{../../../../AAA_template_latex_settings/settings}
+% il documento sta quattro livelli sotto la radice del repository: percorso del logo di settings.tex corretto qui
+\rhead{\includegraphics[height=0.75cm]{../../../../AAA_template_latex_settings/pwr-control_logo_doc.png}}
+\rfoot{\small Rev.~00}
+\geometry{left=2.0cm, right=2.0cm}
+\newcolumntype{R}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\usetikzlibrary{babel}
+\usepackage[european,straightvoltages]{circuitikz}
+\ctikzset{voltage dir=EF}
+
+\sisetup{output-decimal-marker={,}, per-mode=symbol, range-phrase={--}, range-units=single, list-final-separator={ e },
+         exponent-product=\cdot}
+\DeclareSIUnit{\VA}{VA}
+\setlist{nosep}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\allowdisplaybreaks
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.9}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.8}
+
+% --- abbreviazioni (non si usano \dd, \abs, \norm, \vec, \grad, \tr, \var, \order, \dv, \wr: occupate da physics/LaTeX) ---
+\newcommand{\jj}{\mathrm{j}}
+\newcommand{\ee}{\mathrm{e}}
+\newcommand{\ph}[1]{\underline{#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\ftre}{$50/3$~Hz}
+\newcommand{\IL}[1]{I_{L#1}}
+\newcommand{\Ieq}{I_{eq}}
+\newcommand{\Ipos}{I_{+}}
+\newcommand{\Ineg}{I_{-}}
+
+% =============================================================
+%  DATI DEL DOCUMENTO (frontespizio: AAA_template_latex_settings/titlepage.tex)
+% =============================================================
+\newcommand{\DocCategory}{Nota tecnica}
+\newcommand{\DocField}{Elettronica di potenza e sistemi di controllo}
+\newcommand{\DocTitle}{%
+	{\fontsize{19}{23}\selectfont\bfseries Carico monofase da sorgente trifase:} \\[12pt]
+	{\fontsize{15}{20}\selectfont\bfseries compendio dei metodi passivi \\[6pt] e del bilanciamento con inserzione di $L$ e $C$}
+}
+\newcommand{\DocSubtitle}{Collegamenti del trasformatore che mantengono lo squilibrio, rete di Steinmetz e varianti; \\[6pt] carico resistivo variabile fino a \SI{400}{kW} a \SI{400}{V}, a \ftre, \SI{50}{Hz} e \SI{60}{Hz}; \\[6pt] conversione elettronica quando potenza e frequenza variano con continuità}
+\newcommand{\DocAuthor}{Davide Bagnara}
+\newcommand{\DocRevision}{00}
+\newcommand{\DocDate}{Novembre 2026}
+\newcommand{\DocAbstract}{%
+Un carico monofase assorbe potenza pulsante a frequenza doppia, e una sorgente trifase può fornirla solo con una corrente di sequenza inversa pari a quella di sequenza diretta: $\Ineg = \Ipos = S/(\sqrt3\,U)$, qualunque sia il collegamento del trasformatore. La nota è un compendio dei metodi passivi per gestire questo carico. La prima parte cataloga i collegamenti che mantengono lo squilibrio: carico visto tra due fasi (due correnti uguali in opposizione, terza linea scarica), ripartizione 2:1:1, casi intermedi come il trasformatore Scott con i secondari in serie, collegamenti con il neutro. Per ciascuno dà correnti di linea, realizzazioni e potenza installata, e mostra che la corrente minima nella linea più carica, $S/U$, si ha con un trasformatore monofase tra due fasi. La seconda parte tratta i metodi che equilibrano: divisione del carico (Scott con due carichi uguali), alimentazione in continua con ponte a diodi, inserzione di $L$ e $C$ con la rete di Steinmetz, estesa agli altri collegamenti, alle varianti con soli condensatori e al bilanciamento parziale con un solo elemento. Il caso di riferimento è un carico resistivo variabile fino a \SI{400}{kW} a \SI{400}{V} con trasformatore \SI{400}{V}/\SI{400}{V}: \SI{1000}{A} su due linee senza bilanciamento, \SI{577}{A} equilibrati con la rete di Steinmetz (\SI{231}{k\var} per ramo). La rete è esatta per una sola potenza e una sola frequenza: sono riportati i valori di $L$ e $C$ a \ftre, \SI{50}{Hz} e \SI{60}{Hz} e l'effetto di componenti fissi usati a frequenza diversa. Quando potenza e frequenza variano con continuità i metodi passivi non bastano e resta la conversione elettronica, di cui si danno i dimensionamenti essenziali. Uno script Python riproduce ogni numero.
+}
+\newcommand{\RevisionHistory}{%
+	00 & Novembre 2026 & Prima emissione. & \DocAuthor \\
+}
+\newcommand{\MetaLabelA}{Repository}
+\newcommand{\MetaValueAUrl}{https://github.com/pwr-control/repositories-documentation.git}
+\newcommand{\MetaValueALabel}{repositories-documentation.git (research/electrical\_machines/transformers)}
+\newcommand{\MetaLabelB}{Strumenti}
+\newcommand{\MetaValueB}{Python 3 (\code{single\_phase\_load\_passive\_methods\_check.py}: sola libreria standard)}
+
+\begin{document}
+\input{../../../../AAA_template_latex_settings/titlepage}
+\tableofcontents
+\newpage
+\begin{onehalfspace}
+
+% =====================================================================================================
+\section{Scopo e ipotesi}
+\label{sec:scopo}
+
+La nota raccoglie i modi di alimentare un carico monofase da una sorgente trifase con mezzi passivi: il solo trasformatore, nei suoi diversi collegamenti, e l'inserzione di reattori e condensatori. L'obiettivo è ridurre al minimo la corrente assorbita sul lato trifase e, dove serve, eliminare lo squilibrio. Il caso di riferimento è un carico resistivo che può assumere valori diversi fino a \SI{400}{kW}, alimentato a \SI{400}{V} da una sorgente trifase a \SI{400}{V} attraverso un trasformatore, a tre frequenze di lavoro: \ftre{} (\SI{16.67}{Hz}), \SI{50}{Hz} e \SI{60}{Hz}. Ogni numero è calcolato dallo script \code{single\_phase\_load\_passive\_methods\_check.py} (Sez.~\ref{sec:script}).
+
+La nota è organizzata così: la Sez.~\ref{sec:limite} spiega perché il trasformatore non può equilibrare il carico; la Sez.~\ref{sec:collegamenti} cataloga i collegamenti che mantengono lo squilibrio; la Sez.~\ref{sec:senzaLC} descrive i metodi che equilibrano senza $L$ e $C$; la Sez.~\ref{sec:trafo} dimensiona il trasformatore di isolamento; le Sez.~\ref{sec:steinmetz}--\ref{sec:frequenza} trattano il bilanciamento con $L$ e $C$, il carico variabile e la frequenza; la Sez.~\ref{sec:elettronica} riguarda il caso in cui potenza e frequenza variano con continuità.
+
+Le ipotesi sono le seguenti.
+\begin{itemize}
+\item Sorgente trifase a tre fili, terna simmetrica di sequenza diretta L1--L2--L3, tensione concatenata $U = \SI{400}{V}$ e tensione di fase $V = U/\sqrt3 = \SI{231}{V}$.
+\item Carico monofase resistivo ($\cos\varphi = 1$) con tensione nominale \SI{400}{V} e potenza $P \le P_{max} = \SI{400}{kW}$, cioè $R \ge \SI{0.4}{\ohm}$.
+\item Trasformatore \SI{400}{V}/\SI{400}{V}: con rapporto 1:1 serve solo all'isolamento galvanico e non cambia le correnti.
+\item Sorgente e carico lavorano alla stessa frequenza $f$, perché né il trasformatore né la rete passiva di bilanciamento cambiano la frequenza. A \ftre{} e a \SI{60}{Hz} la sorgente trifase può essere una rete o un convertitore: le relazioni non cambiano.
+\item Componenti ideali, salvo dove indicato.
+\end{itemize}
+
+I fasori sono sottolineati e in valore efficace; $a = \ee^{\jj 2\pi/3}$ e $\omega = 2\pi f$. Le componenti di sequenza diretta, inversa e omopolare delle correnti di linea sono $\ph{I}_+$, $\ph{I}_-$ e $\ph{I}_0$. La corrente di riferimento è
+\begin{equation}
+\Ieq = \frac{S}{\sqrt3\,U} ,
+\label{eq:Ieq}
+\end{equation}
+cioè la corrente di linea di un carico trifase equilibrato di pari potenza: per $S = \SI{400}{k\VA}$ vale \SI{577}{A}.
+
+% =====================================================================================================
+\section{Perché il trasformatore non equilibra il carico}
+\label{sec:limite}
+
+\subsection{Sequenza diretta e sequenza inversa}
+
+La potenza istantanea di un carico monofase di potenza apparente $S$ e fattore di potenza $\cos\varphi$ è
+\begin{equation}
+p(t) = S\left[\cos\varphi + \cos(2\omega t - \varphi)\right] ,
+\label{eq:pmono}
+\end{equation}
+quindi pulsa a frequenza $2f$; per il carico resistivo oscilla tra $0$ e $2P$. Sul lato trifase, con tensioni simmetriche, la sequenza diretta delle correnti trasporta potenza costante e la sequenza inversa trasporta potenza pulsante a $2f$:
+\begin{equation}
+p(t) = 3\,V \Ipos\cos\varphi_{+} + 3\,V \Ineg\cos\!\left(2\omega t + \vartheta_{-}\right) .
+\label{eq:ptri}
+\end{equation}
+Un trasformatore ideale non accumula energia e conserva la potenza complessa. Uguagliando i termini si ottiene, per qualsiasi collegamento a tre fili e a qualsiasi frequenza,
+\begin{equation}
+\Ipos = \Ineg = \Ieq = \frac{S}{\sqrt3\,U} .
+\label{eq:seq}
+\end{equation}
+Il collegamento del trasformatore non può quindi equilibrare il carico: la sequenza inversa è sempre pari al \SI{100}{\percent} della diretta, cioè \SI{577}{A} più \SI{577}{A} per \SI{400}{k\VA}. Lo stesso risultato è ricavato in~\cite{pwrtrimono} per il trasformatore trifase--monofase con due primari a stella. Per equilibrare la sorgente serve un elemento che accumuli energia e scambi la potenza pulsante: i reattori e i condensatori della Sez.~\ref{sec:steinmetz}, oppure il DC link di un convertitore (Sez.~\ref{sec:elettronica}).
+
+\subsection{Correnti di linea e collegamento}
+\label{sec:alpha}
+
+Le tre correnti di linea sono proporzionali all'unica corrente secondaria, quindi sono in fase o in opposizione tra loro. Sia $\alpha$ la fase della tensione di uscita a vuoto rispetto a $\ph{V}_1$, fissata dal collegamento. Allora $\ph{I}_+ = \Ieq\,\ee^{-\jj\varphi}$, $\ph{I}_- = \Ieq\,\ee^{\jj(2\alpha-\varphi)}$ e
+\begin{equation}
+\ph{I}_{L1} = 2\,\Ieq\cos\alpha\;\ee^{\jj(\alpha-\varphi)} , \qquad
+\ph{I}_{L2} = 2\,\Ieq\cos(\alpha + \ang{120})\;\ee^{\jj(\alpha-\varphi)} , \qquad
+\ph{I}_{L3} = 2\,\Ieq\cos(\alpha - \ang{120})\;\ee^{\jj(\alpha-\varphi)} .
+\label{eq:linee}
+\end{equation}
+I tre coseni danno ampiezza e segno di ciascuna corrente lungo la direzione comune; la loro somma è nulla. La somma dei quadrati dei moduli è costante, $\IL{1}^2 + \IL{2}^2 + \IL{3}^2 = 6\,\Ieq^2 = 2\,(S/U)^2$, quindi le perdite complessive in linea non dipendono dal collegamento. Il collegamento decide solo come le stesse componenti di sequenza si ripartiscono sulle tre linee: la linea più carica porta al minimo $\sqrt3\,\Ieq = S/U$, per $\alpha = \ang{30} + n\cdot\ang{60}$, e al massimo $2\,\Ieq$, per $\alpha = n\cdot\ang{60}$.
+
+% =====================================================================================================
+\section{Collegamenti che mantengono lo squilibrio}
+\label{sec:collegamenti}
+
+\subsection{Collegamenti a tre fili}
+\label{sec:trefili}
+
+Per la~\eqref{eq:linee} i collegamenti a tre fili formano una famiglia a un parametro, compresa tra due casi estremi (Tab.~\ref{tab:ripartizioni} e Fig.~\ref{fig:ripartizioni}).
+
+\textbf{Carico visto tra due fasi, ripartizione 1:1:0.} Due linee portano correnti uguali e in opposizione, cioè sfasate di \ang{180}, e la terza è scarica. Le due correnti valgono $\sqrt3\,\Ieq = S/U$ e, con carico resistivo, sono in fase con la tensione concatenata tra le due linee. È il caso del trasformatore monofase collegato tra due fasi (Fig.~\ref{fig:schemi}a) e di tutti i collegamenti equivalenti della Tab.~\ref{tab:realizzazioni}. È la ripartizione con la corrente minima nella linea più carica.
+
+\textbf{Ripartizione 2:1:1.} Una linea porta $2\,\Ieq$ e le altre due portano $\Ieq$ ciascuna, in fase tra loro e in opposizione alla prima; la tensione di uscita è in fase con la tensione di fase della linea più carica. Si ottiene per esempio con due trasformatori monofase a V con i secondari in serie in opposizione (Fig.~\ref{fig:schemi}b, dove la corrente doppia è su L2: ripartizione 1:2:1), con un trifase Yd caricato su un lato del triangolo o con la distribuzione del secondario $[1,-\tfrac12,-\tfrac12]$ di~\cite{pwrtrimono}. La linea più carica porta il \SI{15}{\percent} in più del caso precedente.
+
+\textbf{Ripartizioni intermedie.} Per gli altri valori di $\alpha$ le tre correnti sono tutte diverse. L'esempio tipico è il trasformatore Scott~\cite{pwrscott} con i due secondari in serie (Fig.~\ref{fig:schemi}c), che dà $\alpha = \ang{-45}$.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Ripartizioni delle correnti di linea a tre fili. Le ampiezze, in unità di $\Ieq$, hanno il segno lungo la direzione comune delle tre correnti; le correnti in ampere valgono per $S = \SI{400}{k\VA}$ e $U = \SI{400}{V}$.}
+\label{tab:ripartizioni}
+\begin{tabular}{@{}R{6.2cm}ccccR{3.4cm}@{}}
+\toprule
+\textbf{Ripartizione} & $\alpha$ & $\IL{1}/\Ieq$ & $\IL{2}/\Ieq$ & $\IL{3}/\Ieq$ & \textbf{Correnti [A]} \\
+\midrule
+1:1:0, carico visto tra L1 e L2 & \ang{30} & $+\sqrt3$ & $-\sqrt3$ & $0$ & 1000, 1000, 0 \\
+2:1:1, corrente doppia su L1 & \ang{0} & $+2$ & $-1$ & $-1$ & 1155, 577, 577 \\
+Intermedia, Scott con i secondari in serie & \ang{-45} & $+\num{1.41}$ & $+\num{0.52}$ & $-\num{1.93}$ & 816, 299, 1115 \\
+\midrule
+Carico trifase equilibrato (riferimento) & -- & \multicolumn{3}{c}{$1$, $1$, $1$ a \ang{120}} & 577, 577, 577 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[>=Stealth, x=0.85cm, y=0.85cm,
+    volt/.style={dashed, line width=0.4pt, black!40},
+    curr/.style={->, line width=1.1pt, black},
+    lab/.style={font=\footnotesize, inner sep=1.5pt},
+    ttl/.style={font=\footnotesize, anchor=north, align=center}]
+\newcommand{\refvolt}{\draw[volt] (0,0) -- (0:1.3); \draw[volt] (0,0) -- (-120:1.3); \draw[volt] (0,0) -- (120:1.3);}
+% (a) 1:1:0
+\begin{scope}[shift={(0,0)}]
+\refvolt
+\node[lab, right, black!60] at (0:1.3) {$\ph{V}_1$};
+\node[lab, below, black!60] at (-120:1.3) {$\ph{V}_2$};
+\node[lab, above, black!60] at (120:1.3) {$\ph{V}_3$};
+\draw[curr] (0,0) -- (30:1.732)   node[lab, above right] {$\ph{I}_{L1}$};
+\draw[curr] (0,0) -- (-150:1.732) node[lab, below left]  {$\ph{I}_{L2}$};
+\node[lab] at (1.7,-1.3) {$\ph{I}_{L3} = 0$};
+\node[ttl] at (0,-2.5) {(a) Tra due fasi, 1:1:0\\ $\sqrt3\,\Ieq$, $\sqrt3\,\Ieq$, $0$};
+\end{scope}
+% (b) 2:1:1
+\begin{scope}[shift={(6.4,0)}]
+\refvolt
+\draw[curr] (0,0) -- (0:2.0) node[lab, above=1.5pt, pos=0.5] {$\ph{I}_{L1}$};
+\draw[curr, yshift=2.6pt]  (0,0) -- (180:1.0) node[lab, above left]  {$\ph{I}_{L2}$};
+\draw[curr, yshift=-2.6pt] (0,0) -- (180:1.0) node[lab, below left] {$\ph{I}_{L3}$};
+\node[ttl] at (0.3,-2.5) {(b) Ripartizione 2:1:1\\ $2\,\Ieq$, $\Ieq$, $\Ieq$};
+\end{scope}
+% (c) Scott serie
+\begin{scope}[shift={(12.8,0)}]
+\refvolt
+\draw[curr, xshift=1.8pt, yshift=1.8pt]   (0,0) -- (-45:1.414) node[lab, right] {$\ph{I}_{L1}$};
+\draw[curr, xshift=-1.8pt, yshift=-1.8pt] (0,0) -- (-45:0.518) node[lab, below, xshift=-5pt] {$\ph{I}_{L2}$};
+\draw[curr] (0,0) -- (135:1.932) node[lab, above left] {$\ph{I}_{L3}$};
+\node[ttl] at (0,-2.5) {(c) Scott, secondari in serie\\ $\num{1.41}\,\Ieq$, $\num{0.52}\,\Ieq$, $\num{1.93}\,\Ieq$};
+\end{scope}
+% (d) fase-neutro
+\begin{scope}[shift={(-0.9,-5.9)}]
+\refvolt
+\draw[curr] (0,0) -- (0:3.0) node[lab, above=1.5pt, pos=0.5] {$\ph{I}_{L1}$};
+\node[lab] at (1.9,-1.3) {$\ph{I}_{L2} = \ph{I}_{L3} = 0$};
+\node[ttl] at (0.9,-2.5) {(d) Tra fase e neutro\\ $3\,\Ieq$ su fase e neutro};
+\end{scope}
+% (e) [1,-1,-1]
+\begin{scope}[shift={(6.4,-5.9)}]
+\refvolt
+\draw[curr] (0,0) -- (0:1.5) node[lab, above=1.5pt, pos=0.45] {$\ph{I}_{L1}$};
+\draw[curr, yshift=2.6pt]  (0,0) -- (180:1.5) node[lab, above left]  {$\ph{I}_{L2}$};
+\draw[curr, yshift=-2.6pt] (0,0) -- (180:1.5) node[lab, below left] {$\ph{I}_{L3}$};
+\node[ttl] at (0,-2.5) {(e) Tre monofase con neutro\\ $\num{1.5}\,\Ieq$ su fasi e neutro};
+\end{scope}
+% (f) equilibrato
+\begin{scope}[shift={(12.8,-5.9)}]
+\refvolt
+\draw[curr] (0,0) -- (0:1.0)    node[lab, above=2.5pt, pos=0.5] {$\ph{I}_{L1}$};
+\draw[curr] (0,0) -- (-120:1.0) node[lab, left, pos=0.9] {$\ph{I}_{L2}$};
+\draw[curr] (0,0) -- (120:1.0)  node[lab, left, pos=0.9] {$\ph{I}_{L3}$};
+\node[ttl] at (0,-2.5) {(f) Carico equilibrato\\ $\Ieq$, $\Ieq$, $\Ieq$};
+\end{scope}
+\end{tikzpicture}
+\caption{Correnti di linea a primario per un carico resistivo, in scala e in unità di $\Ieq$; le linee tratteggiate sono le direzioni delle tensioni di fase $\ph{V}_1$, $\ph{V}_2$, $\ph{V}_3$. (a)--(c)~Collegamenti a tre fili della Tab.~\ref{tab:ripartizioni}: le correnti sono allineate, perché proporzionali all'unica corrente secondaria. (d)--(e)~Collegamenti con il neutro della Tab.~\ref{tab:neutro}. (f)~Carico trifase equilibrato di pari potenza.}
+\label{fig:ripartizioni}
+\end{figure}
+
+La Tab.~\ref{tab:realizzazioni} elenca le realizzazioni e la potenza installata, cioè la potenza nominale complessiva dei trasformatori divisa per la potenza del carico monofase, a pari corrente nominale degli avvolgimenti. Un trasformatore trifase caricato in monofase non migliora le correnti e va sovradimensionato da \num{1.7} a \num{3} volte.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Realizzazioni dei collegamenti a tre fili, in ordine di potenza installata $S_{inst}/S$.}
+\label{tab:realizzazioni}
+\begin{tabular}{@{}R{8.4cm}R{5.4cm}S[table-format=1.2]@{}}
+\toprule
+\textbf{Realizzazione} & \textbf{Ripartizione} & {$S_{inst}/S$} \\
+\midrule
+Trasformatore monofase tra due fasi & 1:1:0 & 1.00 \\
+Due monofase a V, secondari in serie in opposizione & 2:1:1 & 1.15 \\
+Scott, due secondari in serie & intermedia, $\alpha = \ang{-45}$ & 1.41 \\
+Trifase Yy, carico tra due morsetti & 1:1:0 & 1.73 \\
+Trifase Dyn, carico tra due fasi & 2:1:1 & 1.73 \\
+Trifase Dd, carico tra due morsetti & 1:1:0 & 2.00 \\
+Trifase Yd, carico su un lato del triangolo & 2:1:1 & 2.00 \\
+Scott, un solo secondario & 1:1:0 (principale), 2:1:1 (\emph{teaser}) & 2.00 \\
+Due monofase a V, secondari in serie concordi & 1:1:0 sulla terza coppia di linee & 2.00 \\
+Trifase Dyn, carico tra fase e neutro secondario & 1:1:0 & 3.00 \\
+\midrule
+Nucleo a tre colonne con secondario distribuito $[w_a, w_b, w_c]$~\cite{pwrtrimono} & secondo $w$: $[1,-1,0]$ dà 1:1:0, $[1,-\tfrac12,-\tfrac12]$ dà 2:1:1 & {di progetto} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\begin{circuitikz}[font=\footnotesize, >=Latex]
+\ctikzset{bipoles/length=0.9cm}
+\tikzset{ttl/.style={font=\footnotesize, anchor=north, align=center}}
+% ---------- (a) monofase tra due fasi
+\begin{scope}[shift={(0,0)}]
+\node[transformer core, scale=0.8, anchor=A1] (Ta) at (3.2,0) {};
+\coordinate (a3) at ($(Ta.A2)+(0,-0.7)$);
+\draw (0,0) node[ocirc] {} node[left] {L1} -- (Ta.A1);
+\draw (0,0 |- Ta.A2) node[ocirc] {} node[left] {L2} -- (Ta.A2);
+\draw (0,0 |- a3) node[ocirc] {} node[left] {L3} -- ++(1.4,0);
+\draw (Ta.B1) -- ++(1.3,0) coordinate (Ra) to[R, l=$R$] (Ra |- Ta.B2) -- (Ta.B2);
+\node[ttl] at (3.0,-3.0) {(a) Monofase tra due fasi: 1:1:0};
+\end{scope}
+% ---------- (b) due monofase a V in opposizione
+\begin{scope}[shift={(8.8,0)}]
+\node[transformer core, scale=0.8, anchor=A1] (T1) at (3.2,0.9) {};
+\node[transformer core, scale=0.8, anchor=A1] (T2) at (3.2,-1.2) {};
+\coordinate (m) at ($(T1.A2)!0.5!(T2.A1)$);
+\draw (0,0 |- T1.A1) node[ocirc] {} node[left] {L1} -- (T1.A1);
+\draw (0,0 |- m) node[ocirc] {} node[left] {L2} -- (2.3,0 |- m) coordinate (j) node[circ] {};
+\draw (j) |- (T1.A2);
+\draw (j) |- (T2.A1);
+\draw (0,0 |- T2.A2) node[ocirc] {} node[left] {L3} -- (T2.A2);
+\draw (T1.B2) -- (T2.B1);
+\draw (T1.B1) -- ++(1.3,0) coordinate (Rb) to[R, l=$R$] (Rb |- T2.B2) -- (T2.B2);
+\fill ($(T1.A1)+(-0.42,-0.16)$) circle (1.7pt); \fill ($(T1.B1)+(0.42,-0.16)$) circle (1.7pt);
+\fill ($(T2.A1)+(-0.42,-0.16)$) circle (1.7pt); \fill ($(T2.B2)+(0.42,0.16)$) circle (1.7pt);
+\node[ttl] at (3.0,-3.0) {(b) Due monofase a V, secondari in opposizione: 1:2:1};
+\end{scope}
+% ---------- (c) Scott
+\begin{scope}[shift={(0,-6.6)}]
+\draw (1.6,0) coordinate (B) to[L] (3.6,0) coordinate (M) to[L] (5.6,0) coordinate (C);
+\draw (M) node[circ] {} to[L] (3.6,2.2) coordinate (At);
+\draw (0,2.2) node[ocirc] {} node[left] {L1} -- (At);
+\draw (0,1.1) node[ocirc] {} node[left] {L2} -- (0.9,1.1) |- (B);
+\draw (0,-2.2) node[ocirc] {} node[left] {L3} -- (6.3,-2.2) |- (C);
+% secondario teaser
+\draw (5.9,1.9) node[ocirc] {} -- (4.8,1.9) to[L] (4.8,0.6) -- (5.9,0.6) node[ocirc] {};
+\node[right] at (6.0,1.25) {$u_T$};
+\draw[thick] (4.14,0.6) -- (4.14,1.9); \draw[thick] (4.26,0.6) -- (4.26,1.9);
+% secondario principale
+\draw (2.7,-1.75) node[ocirc] {} -- (2.7,-1.15) to[L] (4.5,-1.15) -- (4.5,-1.75) node[ocirc] {};
+\node at (3.6,-1.7) {$u_M$};
+\draw[thick] (2.7,-0.52) -- (4.5,-0.52); \draw[thick] (2.7,-0.64) -- (4.5,-0.64);
+\node[left] at (3.35,1.25) {\emph{teaser}};
+\node[anchor=north] at (1.95,-0.2) {principale};
+\node[ttl] at (3.0,-2.6) {(c) Scott: carico su $u_M$ (1:1:0), su $u_T$ (2:1:1)\\ o sui due secondari in serie};
+\end{scope}
+% ---------- (d) fase-neutro
+\begin{scope}[shift={(8.8,-6.6)}]
+\node[transformer core, scale=0.8, anchor=A1] (Td) at (3.2,1.6) {};
+\coordinate (d2) at ($(Td.A1)!0.3333!(Td.A2)$);
+\coordinate (d3) at ($(Td.A1)!0.6667!(Td.A2)$);
+\draw (0,0 |- Td.A1) node[ocirc] {} node[left] {L1} -- (Td.A1);
+\draw (0,0 |- d2) node[ocirc] {} node[left] {L2} -- ++(1.4,0);
+\draw (0,0 |- d3) node[ocirc] {} node[left] {L3} -- ++(1.4,0);
+\draw (0,0 |- Td.A2) node[ocirc] {} node[left] {N} -- (Td.A2);
+\draw (Td.B1) -- ++(1.3,0) coordinate (Rd) to[R, l=$R$] (Rd |- Td.B2) -- (Td.B2);
+\node[ttl] at (3.0,-2.6) {(d) Monofase tra fase e neutro};
+\end{scope}
+\end{circuitikz}
+\caption{Schemi dei collegamenti principali. (a)~Trasformatore monofase tra due fasi. (b)~Due trasformatori monofase a V con i secondari in serie in opposizione; i punti indicano i morsetti omologhi e la tensione di uscita vale $\sqrt3$ volte quella di un secondario. (c)~Trasformatore Scott: il primario principale è tra L2 e L3 con presa centrale, il \emph{teaser} ha $\sqrt3/2$ delle spire del principale ed è tra L1 e la presa centrale; $u_T$ e $u_M$ sono uguali in modulo e in quadratura. (d)~Trasformatore monofase tra fase e neutro.}
+\label{fig:schemi}
+\end{figure}
+
+\subsection{Collegamenti con il neutro}
+\label{sec:neutro}
+
+Se la sorgente ha il neutro, alle sequenze diretta e inversa, che restano pari a $\Ieq$, si aggiunge una componente omopolare che ritorna sul neutro (Tab.~\ref{tab:neutro}, Fig.~\ref{fig:ripartizioni}d--e).
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Collegamenti con il neutro, per $S = \SI{400}{k\VA}$ e $U = \SI{400}{V}$.}
+\label{tab:neutro}
+\begin{tabular}{@{}R{6.1cm}R{2.8cm}ccR{2.6cm}S[table-format=1.2]@{}}
+\toprule
+\textbf{Collegamento} & \textbf{Linee} & \textbf{Neutro} & $I_0$ & \textbf{Correnti [A]} & {$S_{inst}/S$} \\
+\midrule
+Monofase tra fase e neutro (\SI{230}{V}) & $3\,\Ieq$, $0$, $0$ & $3\,\Ieq$ & $\Ieq$ & 1732 su fase e neutro & 1.00 \\
+Tre monofase tra fase e neutro, secondari in serie (uno diretto, due invertiti) & $\num{1.5}\,\Ieq$ su tre linee & $\num{1.5}\,\Ieq$ & $\Ieq/2$ & 866 su fasi e neutro & 1.50 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Il carico tra fase e neutro è il caso peggiore: \SI{1732}{A} su una fase e sul neutro a \SI{400}{kW}. Con tre monofase tra fase e neutro e i secondari in serie le correnti di fase scendono a $\num{0.866}\,S/U$, il \SI{13}{\percent} in meno del carico tra due fasi, ma la stessa corrente percorre il neutro e la sorgente riceve anche una componente omopolare: non è un vantaggio reale. Un trasformatore trifase a tre colonne con il primario a stella senza neutro non può alimentare un carico tra fase e neutro secondario, perché le amperspire omopolari non sono compensate e il flusso omopolare sposta il centro stella~\cite{pwrtrimono}.
+
+\subsection{Scelta del collegamento}
+
+\begin{itemize}
+\item Su tre fili la corrente minima nella linea più carica è $S/U$ e si ottiene quando il carico è visto tra due fasi. La soluzione è un trasformatore monofase collegato tra due fasi, con due correnti uguali in opposizione e la terza linea scarica: \SI{1000}{A} su due linee a \SI{400}{kW}. È anche la soluzione con la minima potenza installata.
+\item Le altre ripartizioni hanno la stessa sequenza inversa e le stesse perdite complessive in linea, con una linea più carica: servono solo se la tensione di uscita o il trasformatore disponibile le impongono.
+\item Con rapporto 1:1, se l'isolamento galvanico non serve il carico si collega direttamente tra due fasi, con le stesse correnti.
+\end{itemize}
+
+% =====================================================================================================
+\section{Metodi passivi che equilibrano senza \texorpdfstring{$L$ e $C$}{L e C}}
+\label{sec:senzaLC}
+
+\subsection{Carico divisibile}
+\label{sec:divisibile}
+
+Se il carico è formato da due metà uguali, per esempio due banchi di resistenze, un trasformatore Scott~\cite{pwrscott} o Le~Blanc le alimenta con due tensioni in quadratura (Fig.~\ref{fig:schemi}c) e la sorgente vede un carico equilibrato a qualsiasi potenza e frequenza, senza $L$ e $C$. Con potenze $P_T$ e $P_M$ sui due secondari si ha
+\begin{equation}
+\Ipos = \frac{P_T + P_M}{\sqrt3\,U} , \qquad \Ineg = \frac{\left|P_T - P_M\right|}{\sqrt3\,U} ,
+\label{eq:scott}
+\end{equation}
+quindi lo squilibrio dipende solo dalla differenza tra le due metà. Con $2\times\SI{200}{kW}$ le correnti di linea sono \SI{577}{A} equilibrati; con \SI{300}{kW} e \SI{100}{kW} sono \SI{866}{A}, \SI{500}{A} e \SI{500}{A}, con \SI{289}{A} di sequenza inversa. Con tre parti uguali basta un collegamento trifase.
+
+\subsection{Carico resistivo alimentato in continua}
+\label{sec:continua}
+
+Un carico puramente resistivo può essere alimentato in continua. Un trasformatore trifase con secondario a circa \SI{300}{V} e un ponte a diodi a sei impulsi danno \SI{400}{V} sul carico, con correnti di linea equilibrate per qualsiasi valore di $R$ e senza alcun controllo. A \SI{400}{kW} la corrente di linea è circa \SI{604}{A} (fattore di potenza \num{0.955}), con distorsione armonica del \SIrange{25}{30}{\percent}; con un ponte a dodici impulsi la distorsione scende al \SIrange{10}{15}{\percent}~\cite{mohan2003}. Il trasformatore è da \SIrange{450}{500}{k\VA} e segue per la frequenza le regole della Sez.~\ref{sec:trafo-f}. La manovra del carico avviene in corrente continua e richiede apparecchi adatti.
+
+% =====================================================================================================
+\section{Trasformatore di isolamento}
+\label{sec:trafo}
+
+\subsection{Dimensionamento a 400 kW}
+
+\begin{itemize}
+\item \textbf{Tipo.} Monofase \SI{400}{V}/\SI{400}{V}, primario tra L1 e L2.
+\item \textbf{Potenza.} $S_n \ge P_{max} = \SI{400}{k\VA}$, quindi $I_{1n} = I_{2n} = S_n/U = \SI{1000}{A}$; \SI{500}{k\VA} se si vuole margine.
+\item \textbf{Caduta di tensione.} A $\cos\varphi = 1$ vale $\Delta u \approx u_r + u_x^2/200$ (valori in percento), circa \SI{1.5}{\percent} a pieno carico. Per avere \SI{400}{V} sul carico serve un secondario a vuoto intorno a \SI{406}{V}, oppure prese $\pm 2\times\SI{2.5}{\percent}$.
+\item \textbf{Cortocircuito al secondario.} $I_{cc} \approx I_n/u_k$, cioè \SIrange{17}{25}{kA} per $u_k$ tra \SI{6}{\percent} e \SI{4}{\percent}.
+\item \textbf{Inserzione.} Corrente di inserzione dell'ordine di $10\,I_n$ di picco su due sole fasi, da considerare nella scelta delle protezioni.
+\item \textbf{Potenza reattiva.} Dispersione più magnetizzazione assorbono indicativamente \SIrange{20}{30}{k\var} a pieno carico.
+\end{itemize}
+
+\subsection{Effetto della frequenza}
+\label{sec:trafo-f}
+
+A tensione fissa il flusso nel nucleo è inversamente proporzionale alla frequenza, $\hat\Phi = U/(\num{4.44}\,f\,N)$, mentre la reattanza di dispersione è proporzionale a $f$ (Tab.~\ref{tab:trafo-f}).
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Trasformatore a \SI{400}{V}: flusso e reattanza di dispersione di una stessa unità alle tre frequenze, riferiti a \SI{50}{Hz}.}
+\label{tab:trafo-f}
+\begin{tabular}{@{}lS[table-format=2.2]S[table-format=1.2]S[table-format=1.2]@{}}
+\toprule
+\textbf{Frequenza} & {$U/f$ [\si{\volt\per\hertz}]} & {\textbf{Flusso relativo}} & {$u_x$ \textbf{relativa}} \\
+\midrule
+\ftre          & 24.00 & 3.00 & 0.33 \\
+\SI{50}{Hz}    &  8.00 & 1.00 & 1.00 \\
+\SI{60}{Hz}    &  6.67 & 0.83 & 1.20 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item Un trasformatore progettato per \SI{50}{Hz} funziona anche a \SI{60}{Hz}. A \ftre{} con \SI{400}{V} avrebbe invece un flusso triplo e andrebbe in saturazione: a quella frequenza sopporta al massimo \SI{133}{V}.
+\item Un trasformatore progettato per \SI{60}{Hz} a \SI{50}{Hz} lavora con il \SI{20}{\percent} di flusso in più: va verificato il margine rispetto alla saturazione.
+\item Per coprire i tre casi con una sola unità il nucleo va dimensionato a \ftre. A pari induzione e densità di corrente il prodotto delle aree $A_{Fe}A_{Cu} \propto S/(f\,\hat B\,J)$ triplica rispetto a \SI{50}{Hz} e la massa cresce di circa $3^{3/4} \approx \num{2.3}$ volte.
+\item In quell'unità la reattanza di dispersione a \SI{50}{Hz} e a \SI{60}{Hz} vale $3$ e $\num{3.6}$ volte il valore a \ftre: caduta di tensione e potenza reattiva crescono, la corrente di cortocircuito si riduce.
+\end{itemize}
+
+% =====================================================================================================
+\section{Bilanciamento con inserzione di \texorpdfstring{$L$ e $C$}{L e C}}
+\label{sec:steinmetz}
+
+\subsection{Rete di Steinmetz}
+\label{sec:rete}
+
+La rete di Steinmetz~\cite{miller,gyugyi1978} aggiunge due elementi reattivi sulle due coppie di linee non occupate dal carico (Fig.~\ref{fig:schema}): un condensatore $C$ tra L2 e L3 e un reattore $L$ tra L3 e L1. I tre lati formano un triangolo di ammettenze $\ph{Y}_{12} = G = 1/R$ (carico visto dal primario), $\ph{Y}_{23} = \jj\omega C$ e $\ph{Y}_{31} = 1/(\jj\omega L)$. Per un triangolo qualsiasi alimentato da una terna simmetrica diretta le componenti di sequenza delle correnti di linea sono
+\begin{align}
+\ph{I}_+ &= \left(\ph{Y}_{12} + \ph{Y}_{23} + \ph{Y}_{31}\right)\ph{V}_1 , \label{eq:ipos}\\
+\ph{I}_- &= -\left(a^2\,\ph{Y}_{12} + \ph{Y}_{23} + a\,\ph{Y}_{31}\right)\ph{V}_1 . \label{eq:ineg}
+\end{align}
+
+\begin{figure}[!htbp]
+\centering
+\begin{circuitikz}[font=\small, >=Latex]
+\ctikzset{bipoles/length=1.2cm}
+% trasformatore: fissa le quote delle linee L1 e L2
+\node[transformer core, anchor=A1] (T) at (10.6,0) {};
+\coordinate (A3) at ($(T.A1)!2!(T.A2)$);
+\node[jump crossing] (X) at (4.6,0 |- T.A2) {};
+% linee
+\draw (0,0) node[ocirc] {} node[left] {L1} to[short, i=$\ph{I}_{L1}$] (2.8,0) -- (7.4,0) to[short, i=$\ph{I}_{12}$] (T.A1);
+\draw (0,0 |- T.A2) node[ocirc] {} node[left] {L2} to[short, i=$\ph{I}_{L2}$] (2.8,0 |- T.A2) -- (X.west) (X.east) -- (T.A2);
+\draw (0,0 |- A3) node[ocirc] {} node[left] {L3} to[short, i=$\ph{I}_{L3}$] (2.8,0 |- A3) -- (7.4,0 |- A3);
+% reattore tra L3 e L1
+\draw (4.6,0 |- A3) node[circ] {} -- (X.south) (X.north) to[L, l=$L$, i^>=$\ph{I}_{31}$] (4.6,0) node[circ] {};
+% condensatore tra L2 e L3
+\draw (7.4,0 |- T.A2) node[circ] {} to[C, l=$C$, i>^=$\ph{I}_{23}$] (7.4,0 |- A3);
+% secondario e carico
+\draw (T.B1) -- ++(2.4,0) coordinate (R1) to[R, l=$R$, v=$\ph{U}_R$] (R1 |- T.B2) -- (T.B2);
+\node[above=3pt] at (T.north) {T\quad\SI{400}{V}/\SI{400}{V}};
+\node[font=\footnotesize, anchor=north] at ($(4.6,0 |- A3)+(0,-0.25)$) {$Q_L = P/\sqrt3$};
+\node[font=\footnotesize, anchor=north] at ($(7.4,0 |- A3)+(0,-0.25)$) {$Q_C = P/\sqrt3$};
+\node[font=\footnotesize, anchor=north] at ($(R1 |- T.B2)+(0,-0.3)$) {$P \le \SI{400}{kW}$};
+\end{circuitikz}
+\caption{Rete di Steinmetz per un carico monofase tra L1 e L2 con terna diretta L1--L2--L3: reattore tra L3 e L1, condensatore tra L2 e L3.}
+\label{fig:schema}
+\end{figure}
+
+Imponendo $\ph{I}_- = 0$ si ottiene la condizione di equilibrio
+\begin{equation}
+\omega C = \frac{1}{\omega L} = \frac{G}{\sqrt3} = \frac{1}{\sqrt3\,R} ,
+\label{eq:cond}
+\end{equation}
+con la quale $\ph{I}_+ = G\,\ph{V}_1$: la sorgente vede un carico trifase equilibrato a $\cos\varphi = 1$. Le relazioni di progetto sono
+\begin{align}
+Q_C = Q_L &= \frac{P}{\sqrt3} , & X_C = X_L &= \frac{\sqrt3\,U^2}{P} = \sqrt3\,R , \label{eq:Q}\\[2pt]
+C &= \frac{P}{\sqrt3\,\omega\,U^2} , & L &= \frac{\sqrt3\,U^2}{\omega\,P} , \label{eq:LC}\\[2pt]
+I_C = I_L &= \frac{P}{\sqrt3\,U} , & \IL{1} = \IL{2} = \IL{3} &= \frac{P}{\sqrt3\,U} . \label{eq:I}
+\end{align}
+A \SI{400}{kW} servono \SI{231}{k\var} per ramo e le tre correnti di linea valgono \SI{577}{A}, come le correnti in $L$ e in $C$ (Fig.~\ref{fig:fasori}).
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[>=Stealth, scale=1.2,
+    volt/.style={->, dashed, line width=0.5pt, black!55},
+    curr/.style={->, line width=1.1pt, black},
+    lab/.style={font=\footnotesize, inner sep=1.5pt}]
+% (a) correnti di lato
+\begin{scope}[shift={(0,0)}]
+\draw[volt] (0,0) -- (30:2.15)  node[lab, right] {$\ph{U}_{12}$};
+\draw[volt] (0,0) -- (-90:2.15) node[lab, right=3pt, pos=0.92] {$\ph{U}_{23}$};
+\draw[volt] (0,0) -- (150:2.15) node[lab, above] {$\ph{U}_{31}$};
+\draw[curr] (0,0) -- (30:1.732) node[lab, above left, pos=0.82] {$\ph{I}_{12}$};
+\draw[curr] (0,0) -- (0:1.0)    node[lab, below right] {$\ph{I}_{23}$};
+\draw[curr] (0,0) -- (60:1.0)   node[lab, above] {$\ph{I}_{31}$};
+\node[lab, anchor=north] at (0,-2.45) {(a) correnti di lato};
+\end{scope}
+% (b) solo carico
+\begin{scope}[shift={(4.9,0)}]
+\draw[volt] (0,0) -- (0:1.25)    node[lab, right] {$\ph{V}_1$};
+\draw[volt] (0,0) -- (-120:1.25) node[lab, below] {$\ph{V}_2$};
+\draw[volt] (0,0) -- (120:1.25)  node[lab, above] {$\ph{V}_3$};
+\draw[curr] (0,0) -- (30:1.732)   node[lab, above] {$\ph{I}_{L1}$};
+\draw[curr] (0,0) -- (-150:1.732) node[lab, below] {$\ph{I}_{L2}$};
+\node[lab] at (0.95,-1.45) {$\ph{I}_{L3} = 0$};
+\node[lab, anchor=north] at (0,-2.45) {(b) correnti di linea, solo carico};
+\end{scope}
+% (c) con L e C
+\begin{scope}[shift={(9.8,0)}]
+\draw[volt] (0,0) -- (0:1.7)    node[lab, right] {$\ph{V}_1$};
+\draw[volt] (0,0) -- (-120:1.7) node[lab, below] {$\ph{V}_2$};
+\draw[volt] (0,0) -- (120:1.7)  node[lab, above] {$\ph{V}_3$};
+\draw[curr] (0,0) -- (0:1.0)    node[lab, above=2pt, pos=0.5] {$\ph{I}_{L1}$};
+\draw[curr] (0,0) -- (-120:1.0) node[lab, left=2pt, pos=0.75] {$\ph{I}_{L2}$};
+\draw[curr] (0,0) -- (120:1.0)  node[lab, left=2pt, pos=0.75] {$\ph{I}_{L3}$};
+\node[lab, anchor=north] at (0,-2.45) {(c) correnti di linea, con $L$ e $C$};
+\end{scope}
+\end{tikzpicture}
+\caption{Rete di Steinmetz: diagrammi fasoriali con correnti in unità di $\Ieq$ e tensioni (tratteggiate) non in scala. (a)~$\ph{I}_{12}$ è in fase con $\ph{U}_{12}$ e vale $\sqrt3\,\Ieq$; $\ph{I}_{23}$ anticipa $\ph{U}_{23}$ di \ang{90} e $\ph{I}_{31}$ ritarda di \ang{90} su $\ph{U}_{31}$, entrambe di modulo $\Ieq$. (b)~Solo carico: due linee a $\sqrt3\,\Ieq$ in opposizione, la terza scarica. (c)~Con $L$ e $C$: tre correnti $\Ieq$ in fase con le tensioni di fase.}
+\label{fig:fasori}
+\end{figure}
+
+La rete ha queste proprietà.
+\begin{itemize}
+\item $L$ e $C$ non dissipano: scambiano con la sorgente la potenza pulsante a $2f$ richiesta dal carico monofase. L'energia massima immagazzinata in ciascuno è $W = Q/\omega = P/(\sqrt3\,\omega)$.
+\item Vale sempre $\omega^2 L C = 1$ e $\sqrt{L/C} = \sqrt3\,R$: $L$ e $C$ sono accordati alla frequenza di lavoro.
+\item L'equilibrio non dipende dalla tensione, perché le potenze di $R$, $L$ e $C$ variano tutte con $U^2$.
+\item Dipende invece dal carico e dalla frequenza (Sez.~\ref{sec:variabile} e~\ref{sec:frequenza}).
+\end{itemize}
+
+\subsection{Rete di compensazione per gli altri collegamenti}
+\label{sec:generale}
+
+La rete si estende a qualsiasi collegamento della Sez.~\ref{sec:trefili}. Con carico resistivo e fase di uscita $\alpha$ la sequenza inversa da annullare è $\ph{I}_- = \Ieq\,\ee^{\jj 2\alpha}$, e la annulla un triangolo di sole suscettanze a somma nulla collegato alle linee del primario:
+\begin{equation}
+B_{12} = \frac{2G}{3}\cos(2\alpha + \ang{30}) , \qquad
+B_{23} = \frac{2G}{3}\sin 2\alpha , \qquad
+B_{31} = \frac{2G}{3}\cos(2\alpha + \ang{150}) , \qquad G = \frac{P}{U^2} ,
+\label{eq:Bgen}
+\end{equation}
+con $B > 0$ capacitiva e $B < 0$ induttiva; la potenza reattiva di ciascun elemento è $|B|\,U^2$. Per le ripartizioni 1:1:0 e 2:1:1 una delle tre suscettanze è nulla e bastano due elementi da $P/\sqrt3$: nel secondo caso condensatore e reattore vanno sulle due coppie di linee che comprendono la linea con corrente doppia. Per le ripartizioni intermedie servono tre elementi e più potenza reattiva installata, fino a $\tfrac43 P$ invece di $\num{1.15}\,P$ (Tab.~\ref{tab:Bgen}).
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Rete di compensazione per i collegamenti della Tab.~\ref{tab:ripartizioni}, a \SI{400}{kW}: potenza reattiva sulle tre coppie di linee, C~=~condensatore, L~=~reattore.}
+\label{tab:Bgen}
+\begin{tabular}{@{}R{6.2cm}clllS[table-format=3.0]@{}}
+\toprule
+\textbf{Collegamento} & $\alpha$ & \textbf{L1--L2} & \textbf{L2--L3} & \textbf{L3--L1} & {\textbf{Totale} [kvar]} \\
+\midrule
+1:1:0, carico visto tra L1 e L2 & \ang{30} & --- & C, \SI{231}{k\var} & L, \SI{231}{k\var} & 462 \\
+2:1:1, corrente doppia su L1 & \ang{0} & C, \SI{231}{k\var} & --- & L, \SI{231}{k\var} & 462 \\
+Scott con i secondari in serie & \ang{-45} & C, \SI{133}{k\var} & L, \SI{267}{k\var} & C, \SI{133}{k\var} & 533 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Soli condensatori o soli reattori}
+\label{sec:solic}
+
+La condizione $\ph{I}_- = 0$ lascia libero un parametro. Per il carico tra L1 e L2 tutte le terne di suscettanze
+\begin{equation}
+\left(B_{12},\,B_{23},\,B_{31}\right) = \left(b,\; b + \frac{G}{\sqrt3},\; b - \frac{G}{\sqrt3}\right)
+\label{eq:famiglia}
+\end{equation}
+equilibrano la sorgente, con $\ph{I}_+ = (G + \jj\,3b)\,\ph{V}_1$: la corrente di linea vale $\Ieq\sqrt{1 + 9\,b^2/G^2}$ e la sorgente scambia la potenza reattiva $3\,b\,U^2$. Il caso $b = 0$ è la rete di Steinmetz, l'unica a $\cos\varphi = 1$ e a corrente minima. Con $b = G/\sqrt3$ il reattore sparisce e bastano due condensatori, $P/\sqrt3$ in parallelo al carico e $2P/\sqrt3$ tra L2 e L3; la sorgente eroga però $\sqrt3\,P$ di potenza reattiva capacitiva e la corrente di linea raddoppia: \SI{1155}{A} equilibrati a \SI{400}{kW}, più dei \SI{1000}{A} del carico non bilanciato. Ha senso solo se sulla stessa sbarra ci sono carichi induttivi che assorbono quella potenza reattiva. Lo stesso vale, con segni opposti, per $b = -G/\sqrt3$ e soli reattori.
+
+\subsection{Bilanciamento parziale con un solo elemento}
+\label{sec:parziale}
+
+Un solo elemento riduce la sequenza inversa senza annullarla. Con un condensatore di potenza $Q$ tra L2 e L3, oppure con un reattore di potenza $Q$ tra L3 e L1, posto $x = Q/P$ si ha
+\begin{equation}
+\frac{\Ineg}{\Ieq} = \sqrt{1 - \sqrt3\,x + x^2} , \qquad \cos\varphi = \frac{1}{\sqrt{1 + x^2}} .
+\label{eq:parziale}
+\end{equation}
+Il minimo è il \SI{50}{\percent}, per $x = \sqrt3/2$; con il valore della rete di Steinmetz, $x = 1/\sqrt3$, resta il \SI{57.7}{\percent}. Il solo condensatore è la soluzione più economica, un gradino di rifasamento collegato tra due fasi, ed è utile quando basta rientrare in un limite di squilibrio; la corrente della linea non toccata dall'elemento non cambia. La Tab.~\ref{tab:inserzione} riassume i casi a \SI{400}{kW}.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Inserzione di $L$ e $C$ per il carico da \SI{400}{kW} tra L1 e L2: dal bilanciamento parziale a quello completo (c~=~capacitivo, i~=~induttivo).}
+\label{tab:inserzione}
+\begin{tabular}{@{}R{6.6cm}R{2.2cm}S[table-format=3.1]lR{3.3cm}@{}}
+\toprule
+\textbf{Elementi inseriti} & \textbf{Potenza [kvar]} & {$\Ineg/\Ieq$ [\si{\percent}]} & $\cos\varphi$ & \textbf{Correnti di linea [A]} \\
+\midrule
+Nessuno & 0 & 100.0 & 1,00 & 1000, 1000, 0 \\
+C tra L2 e L3 & 231 & 57.7 & 0,87 c & 1000, 577, 577 \\
+C tra L2 e L3, valore ottimo & 346 & 50.0 & 0,76 c & 1000, 500, 866 \\
+L tra L3 e L1 & 231 & 57.7 & 0,87 i & 577, 1000, 577 \\
+L tra L3 e L1, valore ottimo & 346 & 50.0 & 0,76 i & 500, 1000, 866 \\
+\midrule
+C tra L2 e L3 e L tra L3 e L1 (Steinmetz) & 231 + 231 & 0.0 & 1,00 & 577, 577, 577 \\
+Soli condensatori, tra L1 e L2 e tra L2 e L3 & 231 + 462 & 0.0 & 0,50 c & 1155, 1155, 1155 \\
+Soli reattori, tra L1 e L2 e tra L3 e L1 & 231 + 462 & 0.0 & 0,50 i & 1155, 1155, 1155 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Carico non resistivo}
+\label{sec:reattivo}
+
+Se il carico assorbe anche una potenza reattiva $Q_c$, la si compensa con un condensatore in parallelo al carico, $Q_{12} = Q_c$, e si applica la rete di Steinmetz alla sola potenza attiva: è il caso $b = 0$ della~\eqref{eq:famiglia} con il carico completo. Senza questa compensazione restano una sequenza inversa $Q_c/(\sqrt3\,U)$ e la potenza reattiva $Q_c$ a carico della sorgente. Lo stesso vale per la potenza reattiva del trasformatore.
+
+\subsection{Avvertenze di progetto}
+\label{sec:avvertenze}
+
+\begin{itemize}
+\item \textbf{Senso ciclico.} Per il carico tra L1 e L2 il condensatore va sulla coppia di linee che segue quella del carico nel senso ciclico, L2--L3, e il reattore sulla coppia rimanente. Con $L$ e $C$ scambiati la sequenza inversa raddoppia, $\Ineg = 2\,\Ieq$, e le correnti di linea diventano \SI{1528}{A}, \SI{1528}{A} e \SI{577}{A} a \SI{400}{kW}.
+\item \textbf{Funzionamento a vuoto.} $L$ e $C$ inseriti senza carico assorbono $\Ieq$ per fase di sola sequenza inversa, cioè \SI{577}{A} per la rete da \SI{400}{kW}: vanno inseriti e tolti insieme al carico.
+\item \textbf{Mancanza di una fase.} Se si interrompe L3, $L$ e $C$ restano in serie tra L1 e L2 in risonanza serie alla frequenza di lavoro, con corrente limitata solo dalle perdite. Servono interruzione tripolare e protezione di mancanza fase.
+\item \textbf{Potenza reattiva del trasformatore.} La condizione~\eqref{eq:cond} vale per un carico puramente resistivo visto dal primario. La potenza reattiva $Q_T$ del trasformatore va compensata come nella Sez.~\ref{sec:reattivo} (circa \SI{0.5}{mF} a \SI{50}{Hz} per \SI{25}{k\var}); altrimenti resta una sequenza inversa di \SI{36}{A} per \SI{25}{k\var}.
+\item \textbf{Risonanza con la sorgente.} Il condensatore risuona con l'induttanza della sorgente all'ordine armonico $h_r \approx \sqrt{S_{cc}/Q_C}$, circa 9 con $S_{cc} = \SI{20}{M\VA}$ e $Q_C = \SI{231}{k\var}$: da verificare se sulla stessa sbarra ci sono sorgenti di armoniche.
+\end{itemize}
+
+% =====================================================================================================
+\section{Carico variabile}
+\label{sec:variabile}
+
+La rete è esatta per un solo valore di potenza: per le~\eqref{eq:LC} $C$ è proporzionale a $P$ e $L$ è inversamente proporzionale a $P$. Con un carico che assume valori diversi la rete deve seguire il carico. Le suscettanze in parallelo si sommano, quindi non servono una $L$ e una $C$ diverse per ogni punto di lavoro: basta un insieme di moduli $L$--$C$ in parallelo, commutati insieme al carico.
+\begin{itemize}
+\item \textbf{Moduli uguali.} Quattro moduli da \SI{100}{kW} coprono \num{100}, \num{200}, \num{300} e \SI{400}{kW} (Tab.~\ref{tab:valori}).
+\item \textbf{Moduli pesati 1--2--4.} Tre moduli da \num{33}, \num{66} e \SI{132}{k\var} per ramo danno sette livelli a passi di \SI{57}{kW} fino a \SI{400}{kW}.
+\end{itemize}
+Se i valori del carico sono pochi e noti, i gradini si fanno coincidere con quei valori e l'equilibrio è esatto. Se il carico cade tra due gradini, con la rete dimensionata per $P_s$ e il carico a $P$ restano
+\begin{equation}
+\Ineg = \frac{\left|P - P_s\right|}{\sqrt3\,U} , \qquad
+I_{L,max} \le \frac{P + \left|P - P_s\right|}{\sqrt3\,U} ,
+\label{eq:scarto}
+\end{equation}
+cioè \SI{1.44}{A} di sequenza inversa per ogni kilowatt di scarto. Con gradini da \SI{100}{kW} lo scarto massimo è \SI{50}{kW}, pari a \SI{72}{A}.
+
+% =====================================================================================================
+\section{Effetto della frequenza sulla rete di Steinmetz}
+\label{sec:frequenza}
+
+\subsection{Valori alle tre frequenze}
+
+A pari carico $C$ e $L$ sono entrambi inversamente proporzionali alla frequenza: rispetto a \SI{50}{Hz}, a \ftre{} valgono il triplo e a \SI{60}{Hz} si riducono di un fattore \num{1.2}. La potenza reattiva per ramo e le correnti sono invece le stesse a tutte le frequenze. Le Tab.~\ref{tab:costanti} e~\ref{tab:valori} riportano le costanti di progetto e i valori per i quattro gradini da \SI{100}{kW}.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Costanti di progetto a $U = \SI{400}{V}$: $C = (C/P)\,P$ e $L = (L\,P)/P$; energia per elemento $W$ e flusso concatenato di picco del reattore $\hat\psi = \sqrt2\,U/\omega$ a \SI{400}{kW}.}
+\label{tab:costanti}
+\begin{tabular}{@{}lS[table-format=3.1]S[table-format=2.2]S[table-format=4.0]S[table-format=1.2]S[table-format=1.2]@{}}
+\toprule
+\textbf{Frequenza} & {$\omega$ [\si{\radian\per\second}]} & {$C/P$ [\si{\micro\farad\per\kilo\watt}]} & {$L\,P$ [\si{\milli\henry\kilo\watt}]} & {$W$ [\si{\kilo\joule}]} & {$\hat\psi$ [\si{\volt\second}]} \\
+\midrule
+\ftre          & 104.7 & 34.46 & 2646 & 2.21 & 5.40 \\
+\SI{50}{Hz}    & 314.2 & 11.49 &  882 & 0.74 & 1.80 \\
+\SI{60}{Hz}    & 377.0 &  9.57 &  735 & 0.61 & 1.50 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Rete di Steinmetz a $U = \SI{400}{V}$: potenza reattiva per ramo, corrente di linea e nei rami, valori di $C$ (tra L2 e L3) e di $L$ (tra L3 e L1) alle tre frequenze.}
+\label{tab:valori}
+\begin{tabular}{@{}S[table-format=3.0]S[table-format=3.1]S[table-format=3.0]S[table-format=2.2]S[table-format=2.2]S[table-format=1.2]S[table-format=1.2]S[table-format=1.2]S[table-format=1.2]@{}}
+\toprule
+& & & \multicolumn{2}{c}{\ftre} & \multicolumn{2}{c}{\SI{50}{Hz}} & \multicolumn{2}{c}{\SI{60}{Hz}} \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(l){8-9}
+{$P$ [kW]} & {$Q_C = Q_L$ [kvar]} & {$I$ [A]} & {$C$ [mF]} & {$L$ [mH]} & {$C$ [mF]} & {$L$ [mH]} & {$C$ [mF]} & {$L$ [mH]} \\
+\midrule
+100 &  57.7 & 144 &  3.45 & 26.46 & 1.15 & 8.82 & 0.96 & 7.35 \\
+200 & 115.5 & 289 &  6.89 & 13.23 & 2.30 & 4.41 & 1.91 & 3.68 \\
+300 & 173.2 & 433 & 10.34 &  8.82 & 3.45 & 2.94 & 2.87 & 2.45 \\
+400 & 230.9 & 577 & 13.78 &  6.62 & 4.59 & 2.21 & 3.83 & 1.84 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Costo e ingombro seguono l'energia immagazzinata $W = P/(\sqrt3\,\omega)$, cioè $C\,U^2$ per il condensatore e $L\,I^2$ per il reattore. A \ftre{} la rete da \SI{400}{kW} è circa tre volte quella a \SI{50}{Hz} (\SI{2.2}{kJ} contro \SI{0.74}{kJ} per elemento) e il reattore va dimensionato per un flusso concatenato triplo.
+
+\subsection{Componenti fissi a frequenza diversa}
+\label{sec:fissi}
+
+Se una rete dimensionata per la frequenza $f_0$ lavora a $f = k f_0$ con lo stesso carico, la suscettanza del condensatore cresce di $k$ volte e quella del reattore si riduce di $k$ volte. Dalle~\eqref{eq:ipos} e~\eqref{eq:ineg} restano una sequenza inversa e una potenza reattiva
+\begin{equation}
+\frac{\Ineg}{\Ieq} = \frac{|k-1|}{k}\sqrt{\frac{k^2-k+1}{3}} , \qquad
+\frac{Q}{P} = \frac{k^2-1}{\sqrt3\,k} ,
+\label{eq:k}
+\end{equation}
+con $Q > 0$ capacitiva. Per piccoli scostamenti $k = 1+\varepsilon$ si ha $\Ineg/\Ieq \approx \varepsilon/\sqrt3$ e $Q/P \approx 2\varepsilon/\sqrt3$: una variazione di frequenza dell'\SI{1}{\percent} lascia lo \SI{0.6}{\percent} di sequenza inversa e l'\SI{1.2}{\percent} di potenza reattiva, del tutto trascurabili. Il passaggio da una all'altra delle tre frequenze non è invece trascurabile (Tab.~\ref{tab:k} e Fig.~\ref{fig:k}).
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Rete dimensionata per $f_0$ e usata a $f$, a \SI{400}{kW}: sequenza inversa residua, potenza reattiva (c~=~capacitiva, i~=~induttiva) e corrente nella linea più carica. Senza bilanciamento la sequenza inversa è il \SI{100}{\percent} e la linea più carica porta \SI{1000}{A}.}
+\label{tab:k}
+\begin{tabular}{@{}llS[table-format=1.2]S[table-format=3.1]S[table-format=3.0]lS[table-format=4.0]@{}}
+\toprule
+\textbf{Progetto} $f_0$ & \textbf{Lavoro} $f$ & {$k$} & {$\Ineg/\Ieq$ [\si{\percent}]} & \multicolumn{2}{c}{$Q/P$ [\si{\percent}]} & {$I_{L,max}$ [A]} \\
+\midrule
+\SI{50}{Hz} & \SI{60}{Hz} & 1.20 &  10.7 &  21 & c &  631 \\
+\SI{60}{Hz} & \SI{50}{Hz} & 0.83 &  10.7 &  21 & i &  631 \\
+\SI{50}{Hz} & \ftre       & 0.33 & 101.8 & 154 & i & 1644 \\
+\ftre       & \SI{50}{Hz} & 3.00 & 101.8 & 154 & c & 1644 \\
+\SI{60}{Hz} & \ftre       & 0.28 & 134.2 & 192 & i & 2003 \\
+\ftre       & \SI{60}{Hz} & 3.60 & 134.2 & 192 & c & 2003 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.82\linewidth, height=6.6cm,
+    xmode=log,
+    xmin=0.25, xmax=4, ymin=0, ymax=225,
+    xtick={0.2778,0.3333,0.5,0.8333,1,1.2,2,3,3.6},
+    xticklabels={{$0{,}28$},{$0{,}33$},{$0{,}5$},{$0{,}83$},{$1$},{$1{,}2$},{$2$},{$3$},{$3{,}6$}},
+    xminorticks=false,
+    ytick={0,50,100,150,200},
+    xlabel={$k = f/f_0$},
+    ylabel={\si{\percent} di $\Ieq$ e di $P$},
+    grid=major,
+    major grid style={line width=0.2pt, draw=black!15},
+    axis line style={draw=black!60}, tick style={draw=black!60},
+    tick label style={font=\footnotesize}, label style={font=\small},
+    legend style={draw=none, fill=none, font=\footnotesize, at={(0.5,0.97)}, anchor=north},
+    legend cell align=left]
+\addplot[black, line width=1.1pt, domain=0.25:4, samples=301] {100*abs(x-1)/x*sqrt((x^2-x+1)/3)};
+\addlegendentry{$\Ineg/\Ieq$, sequenza inversa}
+\addplot[black!55, dashed, line width=1.1pt, domain=0.25:4, samples=301] {100*abs(x^2-1)/(sqrt(3)*x)};
+\addlegendentry{$|Q|/P$, potenza reattiva}
+\addplot[only marks, mark=*, mark size=2.2pt, black, forget plot]
+    coordinates {(0.2778,134.2) (0.3333,101.8) (0.8333,10.7) (1.2,10.7) (3,101.8) (3.6,134.2)};
+\addplot[only marks, mark=square*, mark size=2.0pt, black!55, forget plot]
+    coordinates {(0.2778,191.8) (0.3333,154.0) (0.8333,21.2) (1.2,21.2) (3,154.0) (3.6,191.8)};
+\node[font=\footnotesize, anchor=north west] at (axis cs:2.08,52) {$\Ineg/\Ieq$};
+\node[font=\footnotesize, anchor=south east] at (axis cs:1.92,112) {$|Q|/P$};
+\end{axis}
+\end{tikzpicture}
+\caption{Sequenza inversa residua e potenza reattiva di una rete di Steinmetz con componenti fissi in funzione del rapporto $k = f/f_0$ tra frequenza di lavoro e frequenza di progetto, secondo la~\eqref{eq:k}. I punti sono i sei casi della Tab.~\ref{tab:k}.}
+\label{fig:k}
+\end{figure}
+
+Tra \SI{50}{Hz} e \SI{60}{Hz} una rete fissa lascia circa l'\SI{11}{\percent} di sequenza inversa e il \SI{21}{\percent} di potenza reattiva. Tra \ftre{} e le altre due frequenze è inutilizzabile: la sequenza inversa supera il \SI{100}{\percent}, cioè è peggio che senza bilanciamento. Per lavorare alle tre frequenze servono quindi tre insiemi di valori, oppure un banco riconfigurabile che copra $C$ fino a \SI{13.8}{mF} e $L$ da \SI{1.84}{mH} in su, con i reattori dimensionati per il flusso a \ftre.
+
+% =====================================================================================================
+\section{Potenza e frequenza variabili con continuità: conversione elettronica}
+\label{sec:elettronica}
+
+\subsection{Limite dei metodi passivi}
+
+La rete di Steinmetz richiede $C \propto P/f$ e $L \propto 1/(P f)$, con $\omega^2 L C = 1$ a ogni frequenza. Tra \SI{100}{kW} a \SI{60}{Hz} e \SI{400}{kW} a \ftre{} $C$ va da \SI{0.96}{mF} a \SI{13.8}{mF} e $L$ da \SI{1.84}{mH} a \SI{26.5}{mH}, un rapporto 14:1 per entrambi. Una rete a gradini copre un insieme finito di punti del piano potenza--frequenza; tra un punto e l'altro restano lo scarto della~\eqref{eq:scarto} e quello della~\eqref{eq:k}. Se potenza e frequenza variano entrambe con continuità, il numero di moduli cresce come il prodotto dei gradini nelle due direzioni e i reattori vanno comunque dimensionati per il flusso alla frequenza minima. In questo caso il metodo passivo non è più praticabile e resta la conversione elettronica. Fanno eccezione i due metodi della Sez.~\ref{sec:senzaLC}, che equilibrano a qualsiasi potenza e frequenza ma richiedono un carico divisibile o alimentabile in continua.
+
+\subsection{Compensatore statico a tiristori}
+
+A frequenza fissa la potenza si può seguire con continuità sostituendo il reattore con un reattore controllato a tiristori e il condensatore con gradini commutati, cioè usando un compensatore statico come rete di Steinmetz variabile~\cite{gyugyi1978,miller}. Il reattore controllato in fase introduce armoniche da filtrare e il dimensionamento resta legato a una frequenza: non risolve il caso a frequenza variabile.
+
+\subsection{Bilanciatore attivo in parallelo}
+
+Un inverter trifase collegato in parallelo inietta la sequenza inversa richiesta dal carico e lascia alla sorgente la sola sequenza diretta~\cite{akagi2017}. Il carico resta alimentato dal trasformatore monofase tra due fasi e l'inverter non è nel percorso della potenza attiva. È la soluzione quando sorgente e carico hanno la stessa frequenza, anche variabile: il controllo segue la frequenza e non ci sono elementi accordati. Va dimensionato per $\Ieq = \SI{577}{A}$ per fase, cioè $S = P_{max} = \SI{400}{k\VA}$, e il suo DC link deve scambiare la potenza pulsante $P\cos 2\omega t$:
+\begin{equation}
+\Delta E = \frac{P}{\omega} , \qquad
+C_{dc} = \frac{\Delta E}{U_{dc}\,\Delta U_{dc}} ,
+\label{eq:dclink}
+\end{equation}
+dove $\Delta E$ e $\Delta U_{dc}$ sono valori picco--picco. Il DC link va dimensionato alla frequenza più bassa (Tab.~\ref{tab:dclink}). Una soluzione ibrida, con pochi gradini passivi e un inverter più piccolo per il residuo, riduce la taglia della parte attiva.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{DC link a \SI{400}{kW}: energia scambiata e capacità per $U_{dc} = \SI{750}{V}$ con ondulazione di $\pm\SI{5}{\percent}$.}
+\label{tab:dclink}
+\begin{tabular}{@{}lS[table-format=3.1]S[table-format=1.2]S[table-format=2.1]@{}}
+\toprule
+\textbf{Frequenza} & {$2f$ [Hz]} & {$\Delta E$ [kJ]} & {$C_{dc}$ [mF]} \\
+\midrule
+\ftre          &  33.3 & 3.82 & 67.9 \\
+\SI{50}{Hz}    & 100.0 & 1.27 & 22.6 \\
+\SI{60}{Hz}    & 120.0 & 1.06 & 18.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Conversione completa}
+
+Un \emph{active front end} (AFE) trifase seguito da un inverter monofase equilibra la sorgente per costruzione e regola tensione e frequenza di uscita. È l'unica soluzione quando il carico richiede una frequenza diversa da quella della sorgente o regolabile con continuità, per esempio sorgente a \SI{50}{Hz} e carico tra \ftre{} e \SI{60}{Hz}; regolando la tensione si regola anche la potenza su un carico resistivo fisso. I due stadi sono entrambi da \SI{400}{kW} e sono nel percorso di potenza: l'inverter monofase porta \SI{1000}{A} a \SI{400}{V}, la sorgente circa \SI{600}{A} equilibrati, perdite incluse. Il DC link assorbe la pulsazione al doppio della frequenza di uscita, con i valori della Tab.~\ref{tab:dclink}, e va dimensionato alla frequenza di uscita minima; a bassa frequenza la capacità si riduce con un disaccoppiamento attivo della potenza pulsante~\cite{pwrapd}. Se serve l'isolamento galvanico, il trasformatore sul lato del carico va dimensionato alla frequenza minima (Sez.~\ref{sec:trafo-f}).
+
+% =====================================================================================================
+\section{Confronto delle soluzioni}
+\label{sec:confronto}
+
+La Tab.~\ref{tab:confronto} riassume le soluzioni per il caso di riferimento, dalla più semplice alla più flessibile.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Confronto delle soluzioni a \SI{400}{kW} e \SI{400}{V}.}
+\label{tab:confronto}
+\begin{tabular}{@{}R{4.2cm}R{3.6cm}R{3.6cm}R{4.0cm}@{}}
+\toprule
+\textbf{Soluzione} & \textbf{Corrente di linea} & \textbf{Carico variabile} & \textbf{Frequenza} \\
+\midrule
+Trasformatore monofase tra due fasi, senza bilanciamento & \SI{1000}{A} su due linee, terza scarica & Nessun adattamento & Trasformatore dimensionato alla frequenza minima \\
+\addlinespace
+Con un solo condensatore tra L2 e L3 & \SI{1000}{A}, \SI{577}{A}, \SI{577}{A}; sequenza inversa al \SI{58}{\percent} & A gradini & Un valore per ogni frequenza \\
+\addlinespace
+Con rete di Steinmetz fissa & \SI{577}{A} equilibrati & Esatta a una sola potenza & Esatta a una sola frequenza \\
+\addlinespace
+Con rete di Steinmetz a gradini & \SI{577}{A}, più il residuo di gradino & A gradini, commutati con il carico & Un insieme di valori per ogni frequenza \\
+\addlinespace
+Scott con il carico diviso in due metà uguali & \SI{577}{A} equilibrati & Qualsiasi, se le due metà restano uguali & Qualsiasi; trasformatore alla frequenza minima \\
+\addlinespace
+Trasformatore trifase e ponte a diodi, carico in continua & Circa \SI{604}{A} equilibrati, con armoniche & Qualsiasi $R$, senza controllo & Qualsiasi; trasformatore alla frequenza minima \\
+\addlinespace
+Con bilanciatore attivo da \SI{400}{k\VA} & \SI{577}{A} equilibrati & Regolazione continua & Qualsiasi; DC link dimensionato alla frequenza minima \\
+\addlinespace
+AFE trifase e inverter monofase, $2\times\SI{400}{kW}$ & Circa \SI{600}{A} equilibrati, perdite incluse & Regolazione continua & Uscita a frequenza qualsiasi, indipendente dalla sorgente \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================================================
+\section{Effetto sulla sorgente}
+\label{sec:sorgente}
+
+Il carico squilibrato produce nel punto di connessione uno squilibrio di tensione pari circa a
+\begin{equation}
+u_2 = \frac{U_{-}}{U_{+}} \approx \frac{S_{sq}}{S_{cc}} ,
+\label{eq:u2}
+\end{equation}
+dove $S_{sq} = \sqrt3\,U \Ineg$ è la potenza non bilanciata e $S_{cc}$ la potenza di cortocircuito. Per le reti pubbliche la norma EN~50160~\cite{en50160} ammette una componente inversa della tensione fino al \SI{2}{\percent} della diretta per il \SI{95}{\percent} dei valori medi a 10~minuti di ogni settimana. Con \SI{400}{k\VA} non bilanciati servono quindi almeno \SI{20}{M\VA} di cortocircuito; a valle di un trasformatore MT/BT da \SI{1000}{k\VA} con $u_k = \SI{6}{\percent}$, cioè $S_{cc} \approx \SI{16.7}{M\VA}$, lo squilibrio è già del \SI{2.4}{\percent}. Con il solo condensatore da \SI{231}{k\var} si scende all'\SI{1.2}{\percent} su \SI{20}{M\VA}; con la rete a gradini conta solo lo scarto residuo, e \SI{50}{kW} su \SI{20}{M\VA} danno lo \SI{0.25}{\percent}.
+
+Se la sorgente è un convertitore, il limite è la sua capacità di sequenza inversa: corrente di fase e pulsazione a $2f$ sul suo DC link.
+
+% =====================================================================================================
+\section{Conclusioni}
+\label{sec:conclusioni}
+
+\begin{enumerate}
+\item Con il solo trasformatore si ha sempre $\Ipos = \Ineg = S/(\sqrt3\,U)$, per qualsiasi collegamento e frequenza: il collegamento decide solo la ripartizione sulle tre linee, tra i casi estremi 1:1:0 e 2:1:1.
+\item La corrente minima nella linea più carica è $S/U$ e si ottiene con un trasformatore monofase tra due fasi: due correnti uguali in opposizione, \SI{1000}{A} a \SI{400}{kW}, terza linea scarica. È anche la soluzione con la minima potenza installata. I collegamenti con il neutro non danno vantaggi reali.
+\item Senza $L$ e $C$ si equilibra solo se il carico è divisibile in due metà uguali, con un trasformatore Scott, oppure se accetta la continua, con trasformatore trifase e ponte a diodi.
+\item La rete di Steinmetz, con $C$ tra L2 e L3 e $L$ tra L3 e L1 da $P/\sqrt3$ ciascuno, porta le correnti di linea a \SI{577}{A} equilibrati a $\cos\varphi = 1$. La~\eqref{eq:Bgen} la estende agli altri collegamenti.
+\item Un solo condensatore tra due fasi riduce la sequenza inversa al \SIrange{50}{58}{\percent}. Soli condensatori equilibrano ma raddoppiano la corrente di linea.
+\item La rete è esatta per una sola potenza e una sola frequenza: $C \propto P/f$ e $L \propto 1/(P f)$. Per il carico variabile servono moduli $L$--$C$ in parallelo commutati insieme al carico; ogni kilowatt di scarto lascia \SI{1.44}{A} di sequenza inversa.
+\item Alle tre frequenze servono tre insiemi di valori (Tab.~\ref{tab:valori}). A \ftre{} la rete è circa tre volte più grande che a \SI{50}{Hz} e il trasformatore pesa circa \num{2.3} volte. Componenti fissi lasciano l'\SI{11}{\percent} di sequenza inversa tra \SI{50}{Hz} e \SI{60}{Hz} e sono inutilizzabili tra \ftre{} e le altre due.
+\item Se potenza e frequenza variano con continuità resta la conversione elettronica: bilanciatore attivo in parallelo da \SI{400}{k\VA} se sorgente e carico hanno la stessa frequenza, AFE trifase e inverter monofase se il carico richiede una frequenza propria.
+\item Lo squilibrio di tensione sulla sorgente vale circa $S_{sq}/S_{cc}$ e va verificato in ogni caso.
+\end{enumerate}
+
+% =====================================================================================================
+\section{Script di accompagnamento}
+\label{sec:script}
+
+\code{single\_phase\_load\_passive\_methods\_check.py} (Python~3, sola libreria standard) stampa ogni numero della nota nell'ordine delle sezioni: correnti di linea in funzione del collegamento, ripartizioni e potenza installata (Tab.~\ref{tab:ripartizioni}--\ref{tab:neutro}), Scott con il carico diviso, ponte a diodi, dati del trasformatore, reti di compensazione e inserzione parziale (Tab.~\ref{tab:Bgen} e~\ref{tab:inserzione}), valori di $L$ e $C$ alle tre frequenze (Tab.~\ref{tab:costanti} e~\ref{tab:valori}), rete a frequenza diversa da quella di progetto (Tab.~\ref{tab:k}), DC link (Tab.~\ref{tab:dclink}) e squilibrio di tensione. Le relazioni~\eqref{eq:linee}, \eqref{eq:scott}, \eqref{eq:ipos}, \eqref{eq:ineg}, \eqref{eq:cond}, \eqref{eq:Bgen}, \eqref{eq:famiglia}, \eqref{eq:parziale}, \eqref{eq:scarto} e~\eqref{eq:k} sono verificate con un calcolo fasoriale indipendente. I dati di testa (tensione, potenza massima, frequenze) sono le variabili delle prime righe.
+
+\end{onehalfspace}
+
+\begin{thebibliography}{9}
+\small\RaggedRight
+\bibitem{miller} T.~J.~E. Miller, Ed., \emph{Reactive Power Control in Electric Systems}. New York, NY, USA: Wiley, 1982.
+\bibitem{gyugyi1978} L.~Gyugyi, R.~A. Otto, and T.~H. Putman, ``Principles and applications of static, thyristor-controlled shunt compensators,'' \emph{IEEE Trans. Power App. Syst.}, vol.~PAS-97, no.~5, pp.~1935--1945, Sep. 1978.
+\bibitem{akagi2017} H.~Akagi, E.~H. Watanabe, and M.~Aredes, \emph{Instantaneous Power Theory and Applications to Power Conditioning}, 2nd ed. Hoboken, NJ, USA: Wiley-IEEE Press, 2017.
+\bibitem{mohan2003} N.~Mohan, T.~M. Undeland, and W.~P. Robbins, \emph{Power Electronics: Converters, Applications, and Design}, 3rd ed. Hoboken, NJ, USA: Wiley, 2003.
+\bibitem{en50160} EN~50160:2022+A1:2025, \emph{Voltage characteristics of electricity supplied by public electricity networks}. CENELEC, Brussels.
+\bibitem{pwrtrimono} D.~Bagnara, \emph{Three-Phase to Single-Phase Transformer with two star-connected primaries}, nota \path{research/electrical_machines/transformers/tri_monophase_transformer} del repository repositories-documentation.
+\bibitem{pwrscott} D.~Bagnara, \emph{The Scott-T Transformer: Three-Phase to Two-Phase Conversion and its Simscape Implementation}, nota \path{research/electrical_machines/transformers/scott} del repository repositories-documentation.
+\bibitem{pwrapd} D.~Bagnara, \emph{Active power decoupling of a single-phase AFE: the ripple port and its control in the model} \code{single\_phase\_afe}, nota \mbox{\path{repos_doc/single_phase_afe_power_decoupling}} del repository repositories-documentation.
+\end{thebibliography}
+
+\end{document}

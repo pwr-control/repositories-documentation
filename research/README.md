@@ -244,6 +244,16 @@ Magnetics and thermal:
 - `transformers/transformer_sizing_theory` — single-phase HF high-power transformer sizing
   (800 V / 800 V, 10 kHz, 250 kW example).
 - `transformers/induttanza_dispersione` — leakage inductance from nameplate data (IT).
+- `transformers/single_phase_load_passive_methods` — *Carico monofase da sorgente trifase:
+  compendio dei metodi passivi e del bilanciamento con inserzione di L e C* (IT): why no
+  transformer connection balances a single-phase load (the negative-sequence current always
+  equals the positive-sequence one), catalogue of the connections that keep the unbalance
+  (line-to-line 1:1:0, 2:1:1, Scott, neutral) with line currents and installed power, methods
+  that balance without L and C (split load on a Scott transformer, diode bridge), the Steinmetz
+  L-C network and its variants (other connections, capacitors only, single-element partial
+  balancing), variable resistive load up to 400 kW at 400 V, values at 50/3, 50 and 60 Hz, and
+  the electronic conversion needed when power and frequency vary continuously; with the Python
+  check script that reproduces the numbers.
 - `polar_diagram` — MATLAB script drawing the polar diagram of a balanced three-phase set.
 
 ## `power_systems`
