@@ -5,14 +5,50 @@
 % research/power_semiconductor_devices/diode/lauritzen_ma_datasheet_conversion), which writes body_diode_values.tex
 % Compile: pdflatex body_diode_lauritzen_ma.tex  (twice, for references)
 % Rev. 00 - November 2026 - first issue
+% Rev. 01 - November 2026 - drawings redrawn (cell, equivalent circuit, test circuit), two figures added (the test at
+%                           the terminals, the double counting), plots relabelled; text corrected (title page)
 \documentclass[10pt,a4paper]{scrartcl}
 \input{../../../../AAA_template_latex_settings/settings}
 % the document sits four levels below the repository root: logo path of settings.tex corrected here
 \rhead{\includegraphics[height=0.75cm]{../../../../AAA_template_latex_settings/pwr-control_logo_doc.png}}
-\rfoot{\small Rev.~00}
+\rfoot{\small Rev.~01}
 \geometry{left=2.0cm, right=2.0cm}
 \usepackage[european resistors, american inductors]{circuitikz}
 \usetikzlibrary{patterns, arrows.meta, positioning}
+
+% --- drawing of the cell (Fig. 1): colours, the cell and the diode symbol ---
+\colorlet{bdNplus}{blue!32}
+\colorlet{bdNminus}{blue!8}
+\colorlet{bdPbody}{red!20}
+\colorlet{bdPplus}{red!42}
+\colorlet{bdOxide}{yellow!28}
+\colorlet{bdPoly}{gray!50}
+\colorlet{bdMetal}{black!62}
+\colorlet{bdPlasma}{orange!45}
+\newcommand{\bdcellfill}{%
+	\fill[bdNplus]  (0,0)      rectangle (5,0.8);
+	\fill[bdNminus] (0,0.8)    rectangle (5,3.2);
+	\fill[bdPbody]  (0,3.2)    rectangle (3.7,4.2);
+	\fill[bdPplus]  (0,3.85)   rectangle (1.3,4.2);
+	\fill[bdNplus]  (2.5,3.85) rectangle (3.7,4.2);
+	\fill[bdOxide]  (3.7,2.8)  rectangle (5,4.4);
+	\fill[bdPoly]   (3.9,3.0)  rectangle (5,4.2);
+	\fill[bdMetal]  (0,4.2) -- (3.7,4.2) -- (3.7,4.4) -- (5,4.4) -- (5,4.8) -- (0,4.8) -- cycle;
+	\fill[bdMetal]  (0,-0.4)   rectangle (5,0);
+}
+\newcommand{\bdcelllines}{%
+	\draw[line width=0.4pt] (0,-0.4) rectangle (5,4.8);
+	\draw[line width=0.4pt] (0,0) -- (5,0)  (0,0.8) -- (5,0.8)  (0,3.2) -- (3.7,3.2)
+		(5,4.4) -- (3.7,4.4) -- (3.7,2.8) -- (5,2.8)  (5,4.2) -- (3.9,4.2) -- (3.9,3.0) -- (5,3.0)
+		(0,4.2) -- (3.7,4.2)  (0,3.85) -- (1.3,3.85) -- (1.3,4.2)  (2.5,4.2) -- (2.5,3.85) -- (3.7,3.85);
+	\node[white] at (1.85,4.5) {\scriptsize source metal};
+	\node[white] at (2.5,-0.2) {\scriptsize drain metal};
+}
+\newcommand{\bddiode}[1]{%
+	\draw[line width=0.8pt] (#1,3.62) -- (#1,3.38)  (#1,3.02) -- (#1,2.78);
+	\fill (#1-0.2,3.38) -- (#1+0.2,3.38) -- (#1,3.02) -- cycle;
+	\draw[line width=0.9pt] (#1-0.2,3.02) -- (#1+0.2,3.02);
+}
 
 \sisetup{per-mode=symbol,range-phrase={\text{--}},range-units=single}
 \setlist{nosep}
@@ -20,6 +56,7 @@
 \setlength{\parskip}{3pt}
 \allowdisplaybreaks
 \captionsetup{font=small,labelfont=bf}
+\RedeclareSectionCommand[tocbeforeskip=0.55em plus 1pt]{section}   % the table of contents on one page
 \renewcommand{\topfraction}{0.9}
 \renewcommand{\bottomfraction}{0.9}
 \renewcommand{\textfraction}{0.05}
@@ -88,13 +125,14 @@
 }
 \newcommand{\DocSubtitle}{Parameter extraction from the datasheet of a low-voltage MOSFET: the output charge taken apart from the stored charge, the recovery test seen at the terminals, the channel in parallel}
 \newcommand{\DocAuthor}{Davide Bagnara}
-\newcommand{\DocRevision}{00}
+\newcommand{\DocRevision}{01}
 \newcommand{\DocDate}{November 2026}
 \newcommand{\DocAbstract}{%
-The body diode of a power MOSFET is a PIN diode: the p-body, the drift region and the substrate. In a converter it conducts during the dead time and recovers when the opposite switch turns on, and a circuit simulation needs a diode model that stores charge. The Lauritzen--Ma model does it with two parameters, the lifetime $\tau$ and the transit time $\TM$; the datasheet of a MOSFET gives a recovery time and a recovered charge at one test condition, sometimes a peak current, and nothing else. This note shows how to get from one to the other. The difference from a discrete diode is the output capacitance: for a low-voltage MOSFET the charge $\Qoss(\VR)$ that it takes during the test is one half to five sixths of the datasheet $\Qrr$, and the capacitance alone produces a recovery-like waveform with a peak of a few amperes. Only the difference $\Qrr - \Qoss(\VR)$ is stored charge, and what the peak current and the recovery time contain depends on the driver of the test, which the datasheet does not describe. The note derives the recovery test at the terminals for two driver models, gives the conversion from the stored charge and the recovery time, brackets the result when only the charge is known, and checks it in a simulated test with the complete device. Three real datasheets are worked through: a 100~V trench MOSFET in full, a planar one at two temperatures and a small trench one at \SI{150}{\celsius}. For the trench MOSFET the lifetime is about \SI{\bdIptRefTau}{\nano\second} and the transit time about \SI{\bdIptRefTm}{\nano\second}; the set obtained without subtracting the output charge counts it twice and returns a charge \SI{\bdIptNSimQrrErr}{\percent} too high. The note closes with the channel in parallel (no charge is stored while it conducts; a dead time shorter than the lifetime matters only on fast ramps), the temperature, the slope of the application, and the devices for which the model is not the right tool. The companion Python scripts reproduce every number and figure.
+The body diode of a power MOSFET is a PIN diode: the p-body, the drift region and the substrate. In a converter it conducts during the dead time and recovers when the opposite switch turns on, and a circuit simulation needs a diode model that stores charge. The Lauritzen--Ma model does it with two parameters, the lifetime $\tau$ and the transit time $\TM$; the datasheet of a MOSFET gives a recovery time and a recovered charge at one test condition, sometimes a peak current, and nothing else. This note shows how to get from one to the other. The difference from a discrete diode is the output capacitance: for a low-voltage MOSFET the charge $\Qoss(\VR)$ that it takes during the test is one half to five sixths of the datasheet $\Qrr$, and the capacitance alone produces a recovery-like waveform with a peak of a few amperes. Only the difference $\Qrr - \Qoss(\VR)$ is stored charge, and what the peak current and the recovery time contain depends on the driver of the test, which the datasheet does not describe. The note derives the recovery test at the terminals for two driver models, gives the conversion from the stored charge and the recovery time, brackets the result when only the charge is known, and checks it in a simulated test with the complete device. Three real datasheets are worked through: a 100~V trench MOSFET in full, a planar one at two temperatures and a small trench one at \SI{150}{\celsius}. For the trench MOSFET the lifetime is about \SI{\bdIptRefTau}{\nano\second} and the transit time about \SI{\bdIptRefTm}{\nano\second}; the set obtained without subtracting the output charge counts it twice and returns a charge \SI{\bdIptNSimQrrErr}{\percent} too high. The note closes with the channel in parallel (no charge is stored while it conducts, unless its voltage drop reaches the knee of the junction, as it can in a hot device at high current; a dead time shorter than the lifetime matters only on fast ramps), the temperature, the slope of the application, and the devices for which the model is not the right tool. The companion Python scripts reproduce every number and figure.
 }
 \newcommand{\RevisionHistory}{%
 	00 & November 2026 & First issue. & \DocAuthor \\
+	01 & November 2026 & Drawings redrawn, two figures added, plots relabelled. Corrected: scaling with the die area, flat top of the simulated test, softness of the refined set, channel at a hot junction. & \DocAuthor \\
 }
 \newcommand{\MetaLabelA}{Project Repository}
 \newcommand{\MetaValueAUrl}{https://github.com/pwr-control/repositories-documentation.git}
@@ -124,11 +162,11 @@ The note is written to stand alone: Sec.~\ref{sec:model} recalls the model and t
 \begin{enumerate}
 \item The reverse recovery test of a MOSFET charges $\Coss$ to $\VR$ while the current is reversed, so the datasheet charge is the stored charge plus the output charge: $\Qrr = \Qdif + \Qoss(\VR)$, \eqref{eq:balance}. For the three devices $\Qoss(\VR)$ is \SI{\bdIptQossPct}{\percent}, \SI{\bdIrfLoQossPct}{\percent} and \SI{\bdStpQossPct}{\percent} of the typical $\Qrr$ (Fig.~\ref{fig:floor}). The stored charge is the difference, and it is the only robust number of the datasheet.
 \item The capacitance alone, with no stored charge, produces a recovery-like waveform in the test: on a ramp of slope $a$ its peak is $\sqrt{2a\Qoss(\VR)}$ and its length $\sqrt{2\Qoss(\VR)/a}$, \eqref{eq:floor}. For \IRF{} at \SI{25}{\celsius} this capacitive floor (\SI{\bdIrfCapIrrm}{\ampere}, \SI{\bdIrfCapTrr}{\nano\second}, \SI{\bdIrfQoss}{\nano\coulomb}) is practically the datasheet triple (\SI{\bdIrfIrrm}{\ampere}, \SI{\bdIrfLoTrr}{\nano\second}, \SI{\bdIrfLoQrr}{\nano\coulomb}): the body diode of that device at room temperature is, within the resolution of the data, a capacitor.
-\item What the peak current and the recovery time of the datasheet contain depends on what the driver of the test does while the voltage rises. Two limits bound it, Sec.~\ref{sec:terminals}: a driver that keeps its current slope (the terminal current rises above the stored-charge peak by the capacitive current) and a driver held at its Miller plateau (flat top at the stored-charge peak until the voltage reaches $\VR$). The charge is the same in both; the peak current and the time are not. The data of \IPT{} are consistent with the plateau limit only.
+\item What the peak current and the recovery time of the datasheet contain depends on what the driver of the test does while the voltage rises. Two limits bound it, Sec.~\ref{sec:terminals} and Fig.~\ref{fig:terminals}: a driver that keeps its current slope (the terminal current rises above the stored-charge peak by the capacitive current) and a driver held at its Miller plateau (flat top at about the stored-charge peak until the voltage reaches $\VR$). The charge is the same in both; the peak current and the time are not. The data of \IPT{} are consistent with the plateau limit only.
 \item For \IPT{}, from $\Qrr - \Qoss(\VR) = \SI{\bdIptQdif}{\nano\coulomb}$ and $\trr = \SI{\bdIptTrr}{\nano\second}$: $\tau = \SI{\bdIptTau}{\nano\second}$ and $\TM = \SI{\bdIptTm}{\nano\second}$ by the closed forms, $\tau = \SI{\bdIptRefTau}{\nano\second}$ and $\TM = \SI{\bdIptRefTm}{\nano\second}$ after a refinement on the simulated test with the complete device (Table~\ref{tab:sets}). The lifetime is robust: with the softness assumed anywhere between 0.25 and 2 instead of using $\trr$, it stays within \SIrange{\bdIptSQuarterTau}{\bdIptSTwoTau}{\nano\second}; the transit time is not (\SIrange{\bdIptSQuarterTm}{\bdIptSTwoTm}{\nano\second}).
-\item A set converted from the datasheet $\Qrr$ without subtracting $\Qoss(\VR)$, as the fitting hints of the Simscape component \texttt{mos\_dyn} do \cite{mosdyn}, has $\tau = \SI{\bdIptNTau}{\nano\second}$ and $\TM = \SI{\bdIptNTm}{\nano\second}$; in a simulation with $\Coss$ in parallel it counts the output charge twice and returns $\Qrr = \SI{\bdIptNSimQrr}{\nano\coulomb}$ instead of \SI{\bdIptQrr}{\nano\coulomb}.
+\item A set converted from the datasheet $\Qrr$ without subtracting $\Qoss(\VR)$, as the fitting hints of the Simscape component \texttt{mos\_dyn} do \cite{mosdyn}, has $\tau = \SI{\bdIptNTau}{\nano\second}$ and $\TM = \SI{\bdIptNTm}{\nano\second}$; in a simulation with $\Coss$ in parallel it counts the output charge twice and returns $\Qrr = \SI{\bdIptNSimQrr}{\nano\coulomb}$ instead of \SI{\bdIptQrr}{\nano\coulomb} (Fig.~\ref{fig:naive}).
 \item The recovery test of a MOSFET is always a long ramp: the current falls from $\IF$ to zero in $\IF/a \approx \SI{1}{\micro\second}$, which is \num{\bdIptLam} lifetimes. So the forward current of the test has no influence, the long-ramp closed forms are exact, and the stored charge recovered in the test is $a\tau^2/2$ up to the softness factor, not $\tau\IF$: the base of the MOSFET holds much more charge than the datasheet $\Qrr$ shows.
-\item With the channel on, the body diode injects nothing: \SI{\bdIptChVHundred}{\milli\volt} across the junction at \SI{100}{\ampere} give a diode current of $\bdIptChIHundred$~A. After the channel turns off the base fills with the time constant $\tau$, and a dead time shorter than $\tau$ lowers the recovery only if the commutation ramp is itself short against $\tau$ (Fig.~\ref{fig:deadtime}a). At the datasheet slope it changes nothing.
+\item With the channel on, the body diode injects nothing as long as the drop of the channel stays below the knee of the junction: at \SI{25}{\celsius}, \SI{\bdIptChVHundred}{\milli\volt} at \SI{100}{\ampere} give a diode current of $\bdIptChIHundred$~A. A hot device at high current is the exception: at \SI{\bdIptChHotT}{\celsius} and \SI{300}{\ampere} the diode of the example is estimated to take \SI{\bdIptChHotPctThree}{\percent} of the current (Sec.~\ref{sec:channelon}). After the channel turns off the base fills with the time constant $\tau$, and a dead time shorter than $\tau$ lowers the recovery only if the commutation ramp is itself short against $\tau$ (Fig.~\ref{fig:deadtime}a). At the datasheet slope it changes nothing.
 \item The lifetime of a thin-base body diode is a storage time, $W^2/(2D)$ for a drift region of width $W$, of the order of tens of nanoseconds for \SI{100}{\volt}; this is why it recovers fast without lifetime control. The model is linear until the junction blocks, so on a long ramp its stored charge grows in proportion to the slope: the set of \IPT{} gives \SI{\bdAppTwoQ}{\nano\coulomb} at \SI{\bdAppTwoSlope}{\ampere\per\nano\second}, \num{\bdAppTwoQRatio} times the datasheet value. A real diode is flatter; a set is good near the slope at which it was converted.
 \end{enumerate}
 
@@ -138,7 +176,7 @@ The note is written to stand alone: Sec.~\ref{sec:model} recalls the model and t
 \begin{center}\small
 \begin{tabular}{@{}>{$}l<{$}>{\raggedright\arraybackslash}p{6.6cm}>{$}l<{$}>{\raggedright\arraybackslash}p{5.9cm}@{}}
 \toprule
-i,\ v & current and voltage of the body diode, positive in the forward direction (source to drain) & \tau,\ \TM & lifetime and transit time of the model \\
+i,\ v & current and voltage at the terminals, positive in the forward direction of the body diode (source to drain) & \tau,\ \TM & lifetime and transit time of the model \\
 \IF & forward current before the turn-off & \taurr & tail time constant, $\tau\TM/(\tau+\TM)$; $\rho = \taurr/\tau$ \\
 a & rate of fall of the current, $-\diff i/\diff t > 0$ & \qE,\ \qM & edge charge and middle charge of the model \\
 \VR & reverse voltage of the test ($V_\mathrm{DD}$ in some datasheets) & \idif,\ \ic,\ \ich & diffusion, capacitive and channel current \\
@@ -151,6 +189,7 @@ a & rate of fall of the current, $-\diff i/\diff t > 0$ & \qE,\ \qM & edge charg
 \VSD & forward voltage of the body diode, gate off & \IS,\ n,\ \RS & saturation current, emission coefficient, series resistance \\
 \Rds & on-resistance of the channel & \Rr & leakage resistance \\
 \td & dead time & \Ls,\ \Rser & stray inductance and damping of the clamp (simulated test) \\
+\vj,\ i_\mathrm{j} & voltage and current of the body junction, Fig.~\ref{fig:equivalent} & t_0 & instant of the current zero, $\IF/a$ after the start of the ramp \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -160,67 +199,124 @@ Recovery quantities are positive numbers. $\Irr$ and $\Qdif$ belong to the store
 \section{The body diode}
 \label{sec:body}
 \subsection{Structure}
-Figure~\ref{fig:structure}a shows half a cell of a trench MOSFET. The source metal contacts the n\textsuperscript{+} source and the p-body together; the p-body sits on the n\textsuperscript{--} drift region (the epitaxial layer, which holds the blocking voltage), and the drift region on the n\textsuperscript{+} substrate, which is the drain. The p-body, the drift region and the substrate form a p\textsuperscript{+}-n\textsuperscript{--}-n\textsuperscript{+} diode, in parallel with the channel at every cell and with the whole die area as its junction: this is the body diode. It is forward biased when the source is positive against the drain, which is the third quadrant of the MOSFET, and it carries the full current when the gate is off.
+Figure~\ref{fig:structure}a shows half a cell of a trench MOSFET. The source metal contacts the n\textsuperscript{+} source and, through a p\textsuperscript{+} contact, the p-body; the p-body sits on the n\textsuperscript{--} drift region (the epitaxial layer, which holds the blocking voltage), and the drift region on the n\textsuperscript{+} substrate, which is the drain. The gate is in a trench, insulated by the oxide: with the gate on, a channel forms in the p-body along the wall of the trench and connects the n\textsuperscript{+} source to the drift region. The p-body, the drift region and the substrate form a p-n\textsuperscript{--}-n\textsuperscript{+} diode, in parallel with the channel at every cell and with the whole die area as its junction: this is the body diode.
 
-The base of this diode is the drift region. For a \SI{100}{\volt} device the drift region is about \SIrange{\bdIptWlo}{\bdIptWhi}{\micro\metre} thick [M] \cite{baliga}, and the body diode is a thin-base PIN diode. The consequences are the ones of Sec.~\ref{sec:thinbase}: the stored charge is removed mostly by diffusion to the two end regions rather than by recombination in the base, so the effective lifetime is short, tens of nanoseconds, without any lifetime control, and it grows roughly with the square of the thickness, that is faster than with the voltage class. Standard MOSFETs have no lifetime control; ``fast body diode'' variants add it (platinum, electron irradiation) to shorten the storage further at the cost of the forward voltage and the leakage.
+The body diode is forward biased when the source is positive against the drain, which is the third quadrant of the MOSFET, and with the gate off it carries the full current (Fig.~\ref{fig:structure}b). The p-body injects holes into the drift region and the substrate injects electrons, and at high current the drift region holds both in a concentration above its doping: this is the stored charge, the $\qM$ of the model, and it has to leave before the junction can block. When the drain is positive (Fig.~\ref{fig:structure}c) the junction is reverse biased and a depletion layer spreads from it into the drift region. Seen from the terminals, the charge of this layer is that of two capacitances, $\Cds$ from the p-body to the drain and $\Cgd$ from the gate to the drain; their sum is the output capacitance, and it is there whether the diode has conducted or not.
 
 \begin{figure}[htb]
 \centering
-\begin{tikzpicture}[scale=0.9, every node/.style={font=\footnotesize}]
-% (a) cross-section of half a trench cell
-\node[anchor=west] at (-0.3,4.9) {(a)};
-\fill[fill=blue!6]  (0,0) rectangle (5.2,0.8);   % n+ substrate
-\fill[fill=blue!3]  (0,0.8) rectangle (5.2,3.1); % n- drift
-\fill[fill=red!8]   (0,3.1) rectangle (3.8,4.0); % p-body
-\fill[fill=blue!12] (0,4.0) rectangle (1.6,4.35); % n+ source
-\fill[fill=gray!30] (3.8,2.7) rectangle (4.6,4.35); % trench gate
-\draw[gray!70, line width=1.4pt] (3.8,2.7) rectangle (4.6,4.35); % oxide
-\fill[fill=gray!60] (4.6,3.1) rectangle (5.2,4.35);
-\fill[fill=gray!60] (4.6,3.1) rectangle (5.2,4.35);
-\fill[fill=orange!40] (0,4.35) rectangle (3.8,4.6); % source metal
-\fill[fill=orange!40] (0,-0.25) rectangle (5.2,0); % drain metal
-\draw (0,0) rectangle (5.2,4.6);
-\draw (0,0.8) -- (5.2,0.8);
-\draw (0,3.1) -- (3.8,3.1);
-\draw (0,4.0) -- (1.6,4.0);
-\draw (1.6,4.0) -- (1.6,4.35);
-\draw (0,4.35) -- (3.8,4.35);
-\node at (2.6,0.4) {n\textsuperscript{+} substrate};
-\node at (1.9,1.95) {n\textsuperscript{--} drift region (epi)};
-\node at (1.9,3.55) {p-body};
-\node at (0.8,4.17) {n\textsuperscript{+}};
-\node[rotate=90] at (4.2,3.5) {gate};
-\node at (4.9,3.7) {\tiny mirror};
-\node at (1.9,4.47) {source metal};
-\node at (2.6,-0.12) {drain};
-% channel
-\draw[red!70!black, line width=1.2pt] (3.72,3.1) -- (3.72,4.0);
-\node[red!70!black, anchor=east] at (3.65,3.75) {\tiny channel};
-% body diode path
-\draw[-{Latex[length=2mm]}, line width=1pt, blue!60!black] (1.0,3.3) -- (1.0,0.95);
-\node[blue!60!black, anchor=west] at (1.1,2.1) {\tiny holes};
-\node[blue!60!black, anchor=west, align=left] at (0.1,2.55) {\tiny body diode:};
-\node[blue!60!black, anchor=west, align=left] at (0.1,2.3) {\tiny p-body / n\textsuperscript{--} / n\textsuperscript{+}};
-% depletion
-\draw[dashed, gray!60!black] (0,2.75) -- (3.8,2.75) -- (3.8,2.6) -- (4.6,2.6) -- (4.6,2.75) -- (5.2,2.75);
-\node[gray!40!black, anchor=west] at (2.3,2.55) {\tiny depletion edge: $\Coss$};
-% (b) equivalent circuit
-\begin{scope}[xshift=7.4cm, yshift=-0.2cm]
-\node[anchor=west] at (-0.5,5.1) {(b)};
-\draw (0,4.6) node[left]{D} to[short, o-] (0.5,4.6) to[R, l=$\RS$] (2.0,4.6) -- (6.0,4.6);
-\draw (0,0.2) node[left]{S} to[short, o-] (6.0,0.2);
-\draw (2.6,4.6) to[closing switch, l={$\ich$}, *-*] (2.6,0.2);
-\draw (3.8,4.6) to[american controlled current source, l={$\idif$}, *-*] (3.8,0.2);
-\draw (5.0,4.6) to[C, l=$\Coss(v)$, *-*] (5.0,0.2);
-\draw (6.0,4.6) to[R, l=$\Rr$] (6.0,0.2);
-\node[align=left, anchor=west] at (1.4,2.4) {\tiny channel};
-\node[align=left, anchor=west] at (3.85,1.0) {\tiny $\dfrac{\qE-\qM}{\TM}$};
-\draw[-{Latex[length=2mm]}] (0.15,0.5) -- (0.15,1.1) node[midway, right]{$i$};
-\node at (1.1,0.55) {$+$}; \node at (1.1,4.25) {$-$}; \node at (1.35,2.9) {$v$};
+\begin{tikzpicture}[scale=0.98, every node/.style={font=\footnotesize, inner sep=1.5pt}]
+% (a) structure
+\begin{scope}
+\bdcellfill\bdcelllines
+\node[anchor=west] at (0,5.15) {(a) structure};
+\node at (0.65,4.02) {\scriptsize p\textsuperscript{+}};
+\node at (3.1,4.02) {\scriptsize n\textsuperscript{+}};
+\node at (0.85,3.52) {p-body};
+\node at (4.45,3.6) {gate};
+\node at (2.3,1.75) {n\textsuperscript{--} drift region};
+\node at (2.3,1.4) {\scriptsize (epitaxial layer)};
+\node at (2.5,0.4) {n\textsuperscript{+} substrate};
+\draw[red!75!black, line width=1.6pt] (3.64,3.2) -- (3.64,3.85);
+\node[red!75!black, anchor=east] (ch) at (3.2,3.52) {\scriptsize channel};
+\draw[red!75!black, -{Latex[length=1.4mm]}] (ch.east) -- (3.58,3.52);
+\bddiode{1.9}
+\node[anchor=east] (bd) at (1.5,2.7) {\scriptsize body diode};
+\draw[-{Latex[length=1.4mm]}] (bd.east) -- (1.76,2.92);
+\node[anchor=north] (ox) at (4.35,2.45) {\scriptsize oxide};
+\draw[-{Latex[length=1.4mm]}] (ox.north) -- (4.35,2.88);
+\draw[{Latex[length=1.4mm]}-{Latex[length=1.4mm]}] (-0.28,0.8) -- (-0.28,3.2) node[midway, left] {$W$};
+\draw[line width=0.3pt] (-0.38,0.8) -- (0,0.8)  (-0.38,3.2) -- (0,3.2);
+\end{scope}
+% (b) the body diode conducts: the drift region is flooded with electrons and holes
+\begin{scope}[xshift=5.75cm]
+\bdcellfill
+\fill[bdPlasma] (0,0.8) -- (5,0.8) -- (5,2.8) -- (3.7,2.8) -- (3.7,3.2) -- (0,3.2) -- cycle;
+\bdcelllines
+\node[anchor=west] at (0,5.15) {(b) conducting, source positive};
+\draw[line width=1.1pt] (0.65,4.45) -- (0.65,3.62);
+\bddiode{0.65}
+\draw[line width=1.1pt, -{Latex[length=2.4mm]}] (0.65,2.78) -- (0.65,0.22);
+\node[anchor=west] at (0.75,2.45) {$i$};
+\draw[-{Latex[length=1.6mm]}, line width=0.7pt] (1.6,3.12) -- (1.6,2.42);
+\node[anchor=west] at (1.68,2.56) {\scriptsize holes from the p-body};
+\draw[-{Latex[length=1.6mm]}, line width=0.7pt] (1.6,0.88) -- (1.6,1.5);
+\node[anchor=west] at (1.68,1.08) {\scriptsize electrons from the n\textsuperscript{+}};
+\node at (3.2,2.02) {stored charge $\qM$};
+\node at (3.2,1.68) {\scriptsize (electrons and holes)};
+\node at (2.2,3.52) {\scriptsize p-body};
+\node at (4.45,3.6) {\scriptsize gate};
+\node at (3.2,0.4) {\scriptsize n\textsuperscript{+} substrate};
+\end{scope}
+% (c) blocking: the depletion layer and the two capacitances that make C_oss
+\begin{scope}[xshift=11.5cm]
+\bdcellfill
+\fill[white] (0,1.45) -- (5,1.45) -- (5,2.8) -- (3.7,2.8) -- (3.7,3.2) -- (0,3.2) -- cycle;
+\fill[pattern=north east lines, pattern color=black!40] (0,1.45) -- (5,1.45) -- (5,2.8) -- (3.7,2.8) -- (3.7,3.2) -- (0,3.2) -- cycle;
+\fill[white] (0,3.2) rectangle (3.7,3.36);
+\fill[pattern=north east lines, pattern color=black!40] (0,3.2) rectangle (3.7,3.36);
+\bdcelllines
+\draw[dashed, line width=0.6pt] (0,1.45) -- (5,1.45)  (0,3.36) -- (3.7,3.36);
+\node[anchor=west] at (0,5.15) {(c) blocking, drain positive};
+\draw[white, line width=2.6pt] (0.85,3.3) -- (0.85,1.5)  (4.4,2.8) -- (4.4,1.5);
+\draw[line width=0.7pt] (0.85,3.36) -- (0.85,2.52)  (0.85,2.36) -- (0.85,1.45);
+\draw[line width=1.1pt] (0.6,2.52) -- (1.1,2.52)  (0.6,2.36) -- (1.1,2.36);
+\node[anchor=west, fill=white, inner sep=1pt] at (1.18,2.44) {$\Cds$};
+\draw[line width=0.7pt] (4.4,2.8) -- (4.4,2.22)  (4.4,2.06) -- (4.4,1.45);
+\draw[line width=1.1pt] (4.15,2.22) -- (4.65,2.22)  (4.15,2.06) -- (4.65,2.06);
+\node[anchor=east, fill=white, inner sep=1pt] at (4.07,2.14) {$\Cgd$};
+\node[fill=white, inner sep=1.5pt] at (2.45,2.85) {\scriptsize depletion layer};
+\node at (2.5,1.12) {\scriptsize its edge moves down as $v_\mathrm{DS}$ rises};
+\node at (2.2,3.62) {\scriptsize p-body};
+\node at (4.45,3.6) {\scriptsize gate};
+\node at (2.5,0.4) {\scriptsize n\textsuperscript{+} substrate};
 \end{scope}
 \end{tikzpicture}
-\caption{(a) Half a cell of a trench MOSFET, not to scale: the body diode is the p-body / drift region / substrate structure, in parallel with the channel; the depletion layer of the same junction, with the trench bottoms, is the output capacitance. (b) Equivalent circuit of the device in the third quadrant used in this note: the channel, the diffusion current of the Lauritzen--Ma model, the output capacitance and the leakage in parallel, the series resistance of substrate, metal and package. The gate capacitances are left out; $\Coss$ stands for $\Cds + \Cgd$ with the gate shorted to the source.}
+\caption{Half a cell of a trench MOSFET, not to scale. (a) Structure: the body diode is the junction between the p-body and the drift region, in parallel with the channel that the gate opens along the wall of the trench; $W$ is the width of the drift region, the base of the diode. (b) Gate off, source positive: the body diode conducts, and the drift region holds electrons and holes, the stored charge. (c) Drain positive: the junction blocks and the depletion layer takes up the voltage; its charge is the output charge, through $\Cds$ and $\Cgd$. Devices of this class often have a second electrode in the trench, tied to the source, which is not drawn: for this note it is part of $\Cds$.}
 \label{fig:structure}
+\end{figure}
+
+The base of this diode is the drift region. For a \SI{100}{\volt} device the drift region is about \SIrange{\bdIptWlo}{\bdIptWhi}{\micro\metre} thick [M] \cite{baliga} ($W$ in Fig.~\ref{fig:structure}a), and the body diode is a thin-base PIN diode. The consequences are the ones of Sec.~\ref{sec:thinbase}: the stored charge is removed mostly by diffusion to the two end regions rather than by recombination in the base, so the effective lifetime is short, tens of nanoseconds, without any lifetime control, and it grows roughly with the square of the thickness, that is faster than with the voltage class. Standard MOSFETs have no lifetime control; ``fast body diode'' variants add it (platinum, electron irradiation) to shorten the storage further at the cost of the forward voltage and the leakage.
+
+Figure~\ref{fig:equivalent} is the equivalent circuit that the rest of the note uses for the device in the third quadrant. The body junction is three elements in parallel: the diffusion current of the Lauritzen--Ma model (Sec.~\ref{sec:model}), which stands for the stored charge, the output capacitance and the leakage. The series resistance $\RS$ belongs to the path of the diode. The channel is drawn across the terminals because that is where $\Rds$ is measured: the datasheet value already contains the resistance of substrate, metal and package.
+
+\begin{figure}[htb]
+\centering
+\begin{circuitikz}[scale=1, every node/.style={font=\footnotesize}]
+\ctikzset{bipoles/length=1.05cm}
+% terminals and rails
+\draw (0,3.8) node[ocirc]{} node[left=2pt]{D} -- (3.3,3.8) to[R, l=$\RS$] (5.1,3.8) -- (11.4,3.8);
+\draw (0,0) node[ocirc]{} node[left=2pt]{S} -- (11.4,0);
+% channel, across the terminals
+\draw (2.2,0) to[R, l_=$\Rds$, *-] (2.2,1.9) to[nos, -*] (2.2,3.8);
+\node[anchor=west] at (2.45,2.85) {\scriptsize closed with the gate on};
+\draw[-{Latex[length=1.8mm]}] (1.9,0.3) -- (1.9,1.0) node[midway, left]{$\ich$};
+% junction block
+\draw[dashed, rounded corners=3pt, black!55, line width=0.5pt] (5.85,-0.25) rectangle (12.25,4.3);
+\node[anchor=south east, black!70] at (12.25,4.3) {\scriptsize body junction};
+\draw (6.9,0) to[D*, *-*] (6.9,3.8);
+\draw[-{Latex[length=1.8mm]}] (6.6,0.3) -- (6.6,1.0) node[midway, left]{$\idif$};
+\node[anchor=west] at (7.15,2.75) {\scriptsize $\idif = \dfrac{\qE-\qM}{\TM}$};
+\draw (9.3,0) to[C, l_=$\Coss(\vj)$, *-*] (9.3,3.8);
+\draw (11.4,0) to[R, l_=$\Rr$] (11.4,3.8);
+% voltages and currents
+\node at (12.7,3.45) {$-$};
+\node at (12.7,1.9) {$\vj$};
+\node at (12.7,0.35) {$+$};
+\node at (-0.25,3.2) {$-$};
+\node at (-0.25,1.9) {$v$};
+\node at (-0.25,0.6) {$+$};
+\draw[-{Latex[length=1.8mm]}] (0.5,0.22) -- (1.3,0.22) node[midway, above]{$i$};
+\draw[-{Latex[length=1.8mm]}] (3.7,0.22) -- (4.5,0.22) node[midway, above]{$i_\mathrm{j}$};
+% names
+\node at (2.2,-0.5) {\scriptsize channel};
+\node at (6.9,-0.5) {\scriptsize stored charge};
+\node at (6.9,-0.83) {\scriptsize (Lauritzen--Ma)};
+\node at (9.3,-0.5) {\scriptsize output capacitance};
+\node at (11.4,-0.5) {\scriptsize leakage};
+\end{circuitikz}
+\caption{Equivalent circuit of the device in the third quadrant, \eqref{eq:model} and \eqref{eq:terminal}. The body junction is the diffusion current of the Lauritzen--Ma model in parallel with the output capacitance and the leakage, behind the series resistance $\RS$ of the diode path; the channel, when the gate is on, is the on-resistance across the terminals. Currents and voltages are positive in the forward direction of the diode. The gate capacitances are left out: $\Coss$ stands for $\Cds + \Cgd$ with the gate shorted to the source.}
+\label{fig:equivalent}
 \end{figure}
 
 \subsection{What is different from a discrete diode}
@@ -229,7 +325,7 @@ The base of this diode is the drift region. For a \SI{100}{\volt} device the dri
 
 \emph{The channel.} With the gate on, the device conducts in the third quadrant through the channel, with a voltage drop $\Rds\,|i|$ of tens of millivolts. The junction then injects nothing (Sec.~\ref{sec:channel}). Charge is stored only while the gate is off and the current flows, that is during the dead time, and the base needs a few lifetimes to fill. The datasheet test holds the diode in conduction for long, so its stored charge is the steady-state one.
 
-\emph{The area.} The body diode has the area of the die. Stored charge and output charge both scale with the area, and so does $1/\Rds$: the products $\Qrr\Rds$ and $\Qoss\Rds$ are figures of merit of a technology rather than of a part. For the three devices of Table~\ref{tab:data} $\Qrr\Rds$ is \num{\bdIptQrrR}, \num{\bdIrfQrrR} and \num{\bdStpQrrR}~\si{\nano\coulomb\milli\ohm}. Within a family, a set converted for one part can be scaled to a sibling with the area: $\tau$ and $\TM$ are the same, $\IS$ and $\Czero$ scale with $1/\Rds$.
+\emph{The area.} The body diode has the area of the die, and so has the output capacitance: $\Qoss$ scales with the area as $1/\Rds$ does, and the product $\Qoss\Rds$ is a figure of a technology rather than of a part. The stored charge does not scale that way. At a given current a larger die of the same technology works at a lower current density and stores the same charge $\tau\,i$, and what the test recovers on its ramp, $a(\tau^2-\taurr^2)/2$ (Sec.~\ref{sec:ramp}), depends on the time constants and on the slope only. Within a family, a set converted for one part is therefore carried to a sibling by keeping $\tau$ and $\TM$ and scaling $\IS$ and $\Czero$ with $1/\Rds$ (Sec.~\ref{sec:area}).
 
 \emph{The data.} The datasheet of a MOSFET gives the recovery at one condition, usually \SI{100}{\ampere\per\micro\second} and room temperature, often without the peak current, without the definition of the recovery time and with the remark ``defined by design, not subject to production test''. A maximum is given as twice the typical. The maximum is not a second device: it is a tolerance.
 
@@ -246,12 +342,15 @@ The model describes the carriers stored in the base with two charges: the \emph{
 \qE = (\tau+\TM)\,\IS\,\bigl(e^{\vj/(n\VT)} - 1\bigr) .
 \label{eq:model}
 \end{equation}
-The complete device of Fig.~\ref{fig:structure}b adds the capacitance, the channel, the leakage and the series resistance:
+The complete device of Fig.~\ref{fig:equivalent} adds the capacitance, the leakage, the series resistance and the channel:
 \begin{equation}
-i = \idif + \Coss(\vj)\,\frac{\diff \vj}{\diff t} + \ich + \frac{\vj}{\Rr} , \qquad v = \vj + \RS\, i .
+\begin{aligned}
+i &= i_\mathrm{j} + \ich , &\qquad i_\mathrm{j} &= \idif + \Coss(\vj)\,\frac{\diff \vj}{\diff t} + \frac{\vj}{\Rr} , \\
+v &= \vj + \RS\, i_\mathrm{j} , &\qquad \ich &= \frac{v}{\Rds} \ \ \text{with the gate on, zero with the gate off.}
+\end{aligned}
 \label{eq:terminal}
 \end{equation}
-In the steady state $\qM = \tau\, i$ and $\qE = (\tau+\TM)\, i$, and the forward characteristic is $v = n\VT\ln(1+i/\IS) + \RS\,i$.
+With the gate off the whole current goes through the junction, $i = i_\mathrm{j}$, and this is the case of every section but Sec.~\ref{sec:channel}. In the steady state $\qM = \tau\, i$ and $\qE = (\tau+\TM)\, i$, and the forward characteristic is $v = n\VT\ln(1+i/\IS) + \RS\,i$.
 
 \subsection{Two regimes}
 While the junction conducts ($\qE > 0$) the circuit sets the current and the charges follow it, $\diff\qM/\diff t = i - \qM/\tau$ and $\qE = \qM + \TM\,i$; a reverse current flows in this regime with the junction still forward biased. When the edge charge reaches zero the junction blocks; the stored charge then leaves by diffusion and recombination together, as a current source that no circuit can change:
@@ -350,7 +449,7 @@ $\VSD$ & \SI{\bdIptVsd}{\volt} (\SI{\bdIptVsdMax}{\volt}) at \SI{\bdIptIvsd}{\am
 \label{sec:coss}
 \subsection{The test}
 \label{sec:test}
-Figure~\ref{fig:testcircuit} shows the usual test \cite{jedec}: the body diode of the device under test carries the current $\IF$ of a load inductor, with the gate shorted to the source; a driver MOSFET turns on and takes the current over with a slope $a$ set by its gate resistor; the bus voltage is $\VR$. The current of the device under test falls through zero, the stored charge is pulled out, and when the junction blocks the device takes up the voltage. What is measured is the terminal current: the sum of the diffusion current of \eqref{eq:model} and of the capacitive current $\Coss\,\diff v/\diff t$ of \eqref{eq:terminal} (the channel is off and the leakage negligible). The test has three phases.
+Figure~\ref{fig:testcircuit} shows the usual test \cite{jedec}, a double pulse on a half bridge. The device under test is one switch of the leg, with its gate shorted to its source and the load inductor across it; the other switch is the driver. A first pulse of the driver builds the current $\IF$ in the inductor; when the driver turns off, the current free-wheels through the body diode of the device under test; when the driver turns on again it takes the current over with a slope $a$ set by its gate resistor, and the bus voltage is $\VR$. The current of the device under test falls through zero, the stored charge is pulled out, and when the junction blocks the device takes up the voltage. What is measured is the terminal current $i$: the sum of the diffusion current of \eqref{eq:model} and of the capacitive current $\Coss\,\diff\vj/\diff t$ of \eqref{eq:terminal} (the channel is off and the leakage negligible). The test has three phases; Fig.~\ref{fig:terminals} of Sec.~\ref{sec:terminals} draws them.
 \begin{enumerate}
 \item \emph{Ramp} ($t < \Tone$). The junction conducts, the voltage across the device is a forward voltage of a fraction of a volt, and the capacitive current is negligible: the terminal current is the diffusion current, and Sec.~\ref{sec:ramp} applies. The phase ends when the junction blocks, at the peak $\Irr$ of the diffusion current.
 \item \emph{Voltage rise} ($\Tone < t < \Ttwo$). The diffusion current decays with $\taurr$ and the voltage rises to $\VR$; the capacitance takes the charge $\Qoss(\VR)$. What the terminal current does during this phase depends on the driver (Sec.~\ref{sec:terminals}).
@@ -359,23 +458,39 @@ Figure~\ref{fig:testcircuit} shows the usual test \cite{jedec}: the body diode o
 
 \begin{figure}[htb]
 \centering
-\begin{circuitikz}[scale=0.85, transform shape]
-\ctikzset{bipoles/length=1.0cm}
-\draw (0,0) to[american voltage source, invert, l=$\VR$] (0,4) -- (2.5,4) to[L, l=$\Ls$] (4.5,4) -- (8,4);
-\draw (4.5,4) to[Tnigfete, n=drv] (4.5,1.6) -- (4.5,0);
-\draw (drv.G) to[R, l_=$R_\mathrm{G}$] ++(-1.6,0) to[short] ++(-0.6,0) node[ground]{};
-\draw (drv.G) ++(-2.2,0) node[above]{\footnotesize pulse};
-\node[anchor=west] at (5.0,2.9) {\footnotesize driver};
-\draw (8,4) to[L, l=$L$] (8,0);
-\draw (6.3,4) to[Tnigfete, n=dut, *-*] (6.3,0.2);
-\draw (dut.G) -- ++(-0.6,0) |- (6.3,0.2);
-\draw (6.3,4) to[D*, l_=\footnotesize body, *-*] (6.3,0.2);
-\node[anchor=west] at (6.9,2.0) {\footnotesize DUT};
-\draw (0,0) -- (8,0);
-\draw[-{Latex[length=2mm]}] (6.0,0.6) -- (6.0,1.2) node[midway, left]{$i$};
-\draw[-{Latex[length=2mm]}] (8.35,3.0) -- (8.35,2.4) node[midway, right]{$\IF$};
+\begin{circuitikz}[scale=1, every node/.style={font=\footnotesize}]
+\ctikzset{bipoles/length=1.05cm, transistors/scale=1.5}
+% bus and stray inductance
+\draw (0,0) to[american voltage source, invert, l=$\VR$] (0,6.0) -- (0.8,6.0) to[L, l=$\Ls$] (3.0,6.0) -- (9.4,6.0);
+\draw (0,0) -- (4.6,0);
+% device under test, gate shorted to the source
+\node[nigfete] (dut) at (4.6,4.5) {};
+\draw (dut.D) -- (4.6,6.0) node[circ]{};
+\draw (dut.S) -- (4.6,2.7) node[circ]{};
+\draw (dut.G) -- ++(-0.3,0) |- (4.6,3.3) node[circ]{};
+% its body diode, drawn apart
+\draw[blue!65!black] (4.6,3.3) -- (5.9,3.3) to[D*, color=blue!65!black] (5.9,5.7) -- (4.6,5.7) node[circ]{};
+\node[blue!65!black, anchor=west] at (6.15,5.25) {body diode};
+% load inductor
+\draw (9.4,6.0) to[L, l_=$L$] (9.4,2.7) -- (4.6,2.7);
+% driver
+\node[nigfete] (drv) at (4.6,1.5) {};
+\draw (drv.D) -- (4.6,2.7);
+\draw (drv.S) -- (4.6,0) node[circ]{};
+\draw (drv.G) to[R, l_=$R_\mathrm{G}$] ++(-2.1,0) coordinate (pg) to[sqV] (pg |- 0,0) node[circ]{};
+% names
+\node[anchor=east] at (3.5,4.95) {device under test (DUT)};
+\node[anchor=east] at (3.5,4.6) {\scriptsize gate shorted to the source};
+\node[anchor=west] at (5.3,1.65) {driver};
+\node[anchor=west] at (5.3,1.3) {\scriptsize its gate resistor sets the slope $a$};
+% currents and voltage
+\draw[-{Latex[length=1.8mm]}] (6.35,3.75) -- (6.35,4.65) node[midway, right]{$i$};
+\node at (8.2,5.6) {\scriptsize $+$};
+\node at (8.2,4.35) {$v_\mathrm{DS}$};
+\node at (8.2,3.1) {\scriptsize $-$};
+\draw[-{Latex[length=1.8mm]}] (9.85,4.8) -- (9.85,3.9) node[midway, right]{$\IF$};
 \end{circuitikz}
-\caption{Reverse recovery test of a body diode. The device under test (DUT), gate shorted to the source, carries the current $\IF$ of the load inductor through its body diode; the driver turns on with a slope set by $R_\mathrm{G}$ and the current commutates to it; $\VR$ is the bus voltage. In the simulated test of Sec.~\ref{sec:simulated} the driver is a current ramp that, when the DUT voltage reaches $\VR$, becomes the voltage source $\VR$ through the stray inductance $\Ls$ and the damping $\Rser$.}
+\caption{Reverse recovery test of a body diode (double pulse). While the driver is off, the device under test (DUT), gate shorted to the source, carries the current $\IF$ of the load inductor $L$ through its body diode, drawn apart in blue. When the driver turns on, with a current slope set by its gate resistor $R_\mathrm{G}$, the current $i$ of the diode falls with the slope $a$ and reverses, and the DUT takes up the bus voltage $\VR$ as $v_\mathrm{DS}$; $\Ls$ is the stray inductance of the loop. In the simulated test of Sec.~\ref{sec:simulated} the driver is a current source, a ramp and then either the same ramp or a constant current, and when $v_\mathrm{DS}$ reaches $\VR$ the DUT is left across the source $\VR$ through $\Ls$ and a damping resistance $\Rser$.}
 \label{fig:testcircuit}
 \end{figure}
 
@@ -407,7 +522,7 @@ Suppose the device stores no charge at all. The junction blocks at the current z
 \Irrm = \sqrt{2a\,\Qoss(\VR)} , \qquad \trr = \sqrt{\frac{2\Qoss(\VR)}{a}} , \qquad \Qrr = \Qoss(\VR) .
 \label{eq:floor}
 \end{equation}
-This is the \emph{capacitive floor}: the smallest recovery a MOSFET can show in the test, with nothing to do with stored charge. At \SI{100}{\ampere\per\micro\second} it is \SI{\bdIptCapIrrm}{\ampere}, \SI{\bdIptCapTrr}{\nano\second} and \SI{\bdIptQoss}{\nano\coulomb} for \IPT{}, \SI{\bdIrfCapIrrm}{\ampere}, \SI{\bdIrfCapTrr}{\nano\second} and \SI{\bdIrfQoss}{\nano\coulomb} for \IRF{}, \SI{\bdStpCapIrrm}{\ampere}, \SI{\bdStpCapTrr}{\nano\second} and \SI{\bdStpQoss}{\nano\coulomb} for \STP{} (Fig.~\ref{fig:floor}b). For \IRF{} at \SI{25}{\celsius} the datasheet prints \SI{\bdIrfIrrm}{\ampere}, \SI{\bdIrfLoTrr}{\nano\second} and \SI{\bdIrfLoQrr}{\nano\coulomb}: the floor itself, within the tolerance of typical values. For \STP{} at \SI{150}{\celsius} the datasheet peak of \SI{\bdStpIrrm}{\ampere} is below the floor of \SI{\bdStpCapIrrm}{\ampere} that the estimated output charge gives. In both cases the triangle $\Irrm^2/(2a)$ of the datasheet peak (\SI{\bdIrfTri}{\nano\coulomb} and \SI{\bdStpTri}{\nano\coulomb}) is larger than the stored charge of \eqref{eq:qdifds} (\SI{\bdIrfLoQdif}{\nano\coulomb} and \SI{\bdStpQdif}{\nano\coulomb}): the three typical values are not consistent with each other and with the capacitance, and no parameter set can return all three. What they say is that the stored charge of these two devices is at or below the resolution of their datasheets, and that the peak they print is the capacitive current.
+This is the \emph{capacitive floor}: the smallest recovery a MOSFET can show in the test, with nothing to do with stored charge. At \SI{100}{\ampere\per\micro\second} it is \SI{\bdIptCapIrrm}{\ampere}, \SI{\bdIptCapTrr}{\nano\second} and \SI{\bdIptQoss}{\nano\coulomb} for \IPT{}, \SI{\bdIrfCapIrrm}{\ampere}, \SI{\bdIrfCapTrr}{\nano\second} and \SI{\bdIrfQoss}{\nano\coulomb} for \IRF{}, \SI{\bdStpCapIrrm}{\ampere}, \SI{\bdStpCapTrr}{\nano\second} and \SI{\bdStpQoss}{\nano\coulomb} for \STP{} (Fig.~\ref{fig:floor}b). For \IRF{} at \SI{25}{\celsius} the datasheet prints \SI{\bdIrfIrrm}{\ampere}, \SI{\bdIrfLoTrr}{\nano\second} and \SI{\bdIrfLoQrr}{\nano\coulomb}: the floor itself, within the tolerance of typical values. The printed triple has also the shape of the floor, a ramp and a step: $\Irrm\trr/2 = \SI{\bdIrfTriTrr}{\nano\coulomb}$ against the $\Qrr$ of \SI{\bdIrfLoQrr}{\nano\coulomb}. For \STP{} at \SI{150}{\celsius} the datasheet peak of \SI{\bdStpIrrm}{\ampere} is below the floor of \SI{\bdStpCapIrrm}{\ampere} that the estimated output charge gives. In both cases the triangle $\Irrm^2/(2a)$ of the datasheet peak (\SI{\bdIrfTri}{\nano\coulomb} and \SI{\bdStpTri}{\nano\coulomb}) is larger than the stored charge of \eqref{eq:qdifds} (\SI{\bdIrfLoQdif}{\nano\coulomb} and \SI{\bdStpQdif}{\nano\coulomb}): the three typical values are not consistent with each other and with the capacitance, and no parameter set can return all three. What they say is that the stored charge of these two devices is at or below the resolution of their datasheets, and that the peak they print is the capacitive current.
 
 \subsection{What the terminals show during the voltage rise}
 \label{sec:terminals}
@@ -426,7 +541,18 @@ The capacitive floor \eqref{eq:floor} is this limit with $\Irr \to 0$.
 \end{equation}
 and the terminal peak is the diffusion peak, $\Irrm = \Irr$.
 \end{itemize}
-A real driver is in between: its gate goes on charging at some rate, and the rate at which the voltage of the device under test can rise is limited by the current the driver makes available, which the datasheet does not state. In both limits, when the voltage reaches $\VR$ the terminal current drops in a step to the diffusion current left, $\Irr e^{-\Tc/\taurr}$, which is small when $\Tc$ is several $\taurr$; so the fall of the current is a step at $\Ttwo$, the recovery time is $\Ttwo - t_0$ for every convention of Sec.~\ref{sec:model}, and the charge to the end of the recovery is $\Qdif + \Qoss(\VR)$ plus the small terms of Sec.~\ref{sec:balance}. The output capacitance makes the body diode look snappy whatever its softness: the recovery ends when the capacitance is charged, not when the tail is over.
+Figure~\ref{fig:terminals} shows the two limits for the same device, with the numbers of the worked example of Sec.~\ref{sec:closed}. The two shaded areas are the two charges of \eqref{eq:balance}: between zero and the diffusion current the stored charge recovered, the triangle $\Irr^2/(2a)$ and the tail $\Irr\taurr$ of \eqref{eq:qdif}; between the diffusion current and the terminal current the output charge $\Qoss(\VR)$. Each area is the same in the two panels, and only its shape changes with the driver.
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_terminals.pdf}
+\caption{The recovery test at the terminals in the two driver limits, by the closed forms of this section, for the stored-charge recovery of \IPT{} found in Sec.~\ref{sec:closed}: $\Irr = \SI{\bdIptIrr}{\ampere}$, $\taurr = \SI{\bdIptTaurr}{\nano\second}$, $\Qoss(\VR) = \SI{\bdIptQoss}{\nano\coulomb}$, $a = \SI{\bdIptSlope}{\ampere\per\micro\second}$. Top: terminal current and diffusion current, positive in the forward direction; the area between zero and the diffusion current is the stored charge recovered $\Qdif$, the area between the two currents is the output charge. $t_0$: current zero; $\Tone$: the junction blocks, at the peak $\Irr$ of the diffusion current; $\Ttwo$: the voltage reaches $\VR$ and the terminal current steps to what is left of the tail. Bottom: reverse voltage of the device, with the capacitance law of Fig.~\ref{fig:coss}. (a) Driver that keeps the slope: $\Irrm = \SI{\bdIptCfRIrrm}{\ampere}$, $\trr = \SI{\bdIptCfRTrr}{\nano\second}$. (b) Driver held at the Miller plateau: $\Irrm = \Irr$, $\trr = \SI{\bdIptCfTrr}{\nano\second}$, the datasheet value.}
+\label{fig:terminals}
+\end{figure}
+
+A real driver is in between: its gate goes on charging at some rate, and the rate at which the voltage of the device under test can rise is limited by the current the driver makes available, which the datasheet does not state. A third kind of circuit sets the slope with a series inductance $L$ and a fast driver, $a = \VR/L$. Until the voltage reaches $\VR$ it behaves like the first limit with a slope that fades: the inductance goes on raising its current at the rate $(\VR - v_\mathrm{DS})/L$, so the terminal peak falls where the voltage passes $\VR$ and is somewhat lower than in the first limit (for \IPT{} with the set of Table~\ref{tab:sets} and $L = \SI{\bdIptIndL}{\nano\henry}$ a simulation gives \SI{\bdIptIndIrrm}{\ampere} after \SI{\bdIptIndTpk}{\nano\second}, against \SI{\bdIptRefRIrrm}{\ampere}). The voltage then overshoots on the resonance of the inductance with $\Coss$, far beyond $\VR$ unless the circuit clamps it, and the charge up to the return of the current to zero contains the output charge up to the peak voltage; this case is not followed further here.
+
+In both limits, when the voltage reaches $\VR$ the terminal current drops in a step to the diffusion current left, $\Irr e^{-\Tc/\taurr}$, which is small when $\Tc$ is several $\taurr$; so the fall of the current is a step at $\Ttwo$, the recovery time is $\Ttwo - t_0$ for every convention of Sec.~\ref{sec:model}, and the charge to the end of the recovery is $\Qdif + \Qoss(\VR)$ plus the small terms of Sec.~\ref{sec:balance}. The output capacitance makes the body diode look snappy whatever its softness: the recovery ends when the capacitance is charged, not when the tail is over.
 
 Table~\ref{tab:drivers} summarises what the two limits print. The charge is the same; the peak current differs by the capacitive current, which for \IPT{} is twice the diffusion peak; the recovery time differs because the capacitance charges faster when the driver pushes.
 
@@ -475,7 +601,7 @@ with the potential $\Vj$ chosen and $\Czero$, $m$ fitted to two data: for \IPT{}
 \section{From the datasheet to the parameters}
 \label{sec:extraction}
 \subsection{The stored charge}
-Step one is \eqref{eq:qdifds}: $\Qdif = \Qrr - \Qoss(\VR)$, with the output charge of Sec.~\ref{sec:qoss} at the voltage of the test. If the difference is small against $\Qrr$ or negative, the stored charge is below the resolution of the data: the body diode is modelled as the capacitance plus a small charge (a set with the capacitive-floor shape, or a set scaled from a hotter test point by the area), and the datasheet values are not converted as if they were a diode.
+Step one is \eqref{eq:qdifds}: $\Qdif = \Qrr - \Qoss(\VR)$, with the output charge of Sec.~\ref{sec:qoss} at the voltage of the test. If the difference is small against $\Qrr$ or negative, the stored charge is below the resolution of the data: the body diode is modelled as the capacitance plus a small charge (a set built from the charge alone with an assumed softness, Sec.~\ref{sec:bracket}; or the set of a hotter test point with its lifetime scaled back as in Sec.~\ref{sec:temperature}; or the set of a sibling device, Sec.~\ref{sec:area}), and the datasheet values are not converted as if they were a diode.
 
 \subsection{The second datum}
 \label{sec:second}
@@ -485,7 +611,7 @@ The recovery has two parameters, so a second datum is needed, and the datasheet 
 \item \emph{Peak given} (IRF, ST). Under the plateau limit $\Irr = \Irrm$ directly, and \eqref{eq:taurr} with $\Qdif$ gives $\taurr$; it needs $\Irrm^2/(2a) < \Qdif$. Under the slope-keeping limit $\Irr < \Irrm$ is found from \eqref{eq:rampdriver}. For the two datasheets with a peak the condition fails under both limits (Sec.~\ref{sec:floor}).
 \item \emph{Neither consistent, or charge alone.} The softness is assumed and \eqref{eq:fromq} used. The lifetime depends little on it (Fig.~\ref{fig:bracket}a); the transit time is then a guess, to be bracketed in the simulation.
 \end{itemize}
-The recovery time at the terminals does not depend on the convention of its definition, because the fall is a step (Sec.~\ref{sec:terminals}): for \IPT{} the straight-line, \SI{25}{\percent} and \SI{10}{\percent} conventions give sets that differ by \SI{\bdIptConvSpread}{\percent}. This is one convention less to worry about than for a discrete diode.
+The recovery time at the terminals does not depend on the convention of its definition, because the fall is a step (Sec.~\ref{sec:terminals}): for \IPT{} the straight-line, \SI{25}{\percent} and \SI{10}{\percent} conventions give sets that differ \bdIptConvSpreadText. This is one convention less to worry about than for a discrete diode.
 
 \subsection{Lifetime and transit time}
 With $\Irr$ and $\taurr$ of the stored charge, \eqref{eq:iter} and \eqref{eq:tm} give $\tau$ and $\TM$. On the long ramp of the test the iteration stops at its first step: $\tau = \taurr + \Irr/a$, $\TM = \tau\taurr a/\Irr$. The plausibility check of Sec.~\ref{sec:thinbase} then reads: $\tau$ of the order of $W^2/(2D)$ and $\TM = \tau s/2$ with a softness below one for a thin base.
@@ -500,7 +626,7 @@ With $\Irr$ and $\taurr$ of the stored charge, \eqref{eq:iter} and \eqref{eq:tm}
 
 \subsection{The error of not subtracting the output charge}
 \label{sec:naive}
-The fitting hints of \texttt{mos\_dyn.ssc} \cite{mosdyn} convert $\Qrr$ and $\Irr$ of the datasheet with the long-ramp closed forms as they are. For a MOSFET that double-counts the output charge, which the component also has as $\Cds$. For \IPT{}, converting the datasheet $\Qrr$ and $\trr$ as a diode with the \SI{25}{\percent} convention gives $\Irr = \SI{\bdIptNIrr}{\ampere}$, $\tau = \SI{\bdIptNTau}{\nano\second}$ and $\TM = \SI{\bdIptNTm}{\nano\second}$ (with the equal-charge convention $\tau = \SI{\bdIptNTriTau}{\nano\second}$, $\TM = \SI{\bdIptNTriTm}{\nano\second}$), against $\tau = \SI{\bdIptRefTau}{\nano\second}$ and $\TM = \SI{\bdIptRefTm}{\nano\second}$: the lifetime is doubled and the transit time is five times too long. In the simulated test with $\Coss$ in parallel this set returns $\Qrr = \SI{\bdIptNSimQrr}{\nano\coulomb}$, \SI{\bdIptNSimQrrErr}{\percent} above the datasheet (Fig.~\ref{fig:test}a, dotted), and in a converter it would charge the turn-on of the opposite switch with the output charge twice.
+The fitting hints of \texttt{mos\_dyn.ssc} \cite{mosdyn} convert $\Qrr$ and $\Irr$ of the datasheet with the long-ramp closed forms as they are. For a MOSFET this counts the output charge twice, because the component also has it as $\Cds$. For \IPT{}, converting the datasheet $\Qrr$ and $\trr$ as a diode with the \SI{25}{\percent} convention gives $\Irr = \SI{\bdIptNIrr}{\ampere}$, $\tau = \SI{\bdIptNTau}{\nano\second}$ and $\TM = \SI{\bdIptNTm}{\nano\second}$ (with the equal-charge convention $\tau = \SI{\bdIptNTriTau}{\nano\second}$, $\TM = \SI{\bdIptNTriTm}{\nano\second}$), against $\tau = \SI{\bdIptRefTau}{\nano\second}$ and $\TM = \SI{\bdIptRefTm}{\nano\second}$: the lifetime is doubled and the transit time is five times too long. In the simulated test with $\Coss$ in parallel this set returns $\Qrr = \SI{\bdIptNSimQrr}{\nano\coulomb}$, \SI{\bdIptNSimQrrErr}{\percent} above the datasheet (Fig.~\ref{fig:naive}), and in a converter it would charge the turn-on of the opposite switch with the output charge twice.
 
 %=====================================================================
 \section{Worked example: \IPT{}}
@@ -510,9 +636,9 @@ The fitting hints of \texttt{mos\_dyn.ssc} \cite{mosdyn} convert $\Qrr$ and $\Ir
 The data are the first column of Table~\ref{tab:data}: $\IF = \SI{\bdIptIf}{\ampere}$, $a = \SI{\bdIptSlope}{\ampere\per\micro\second}$, $\VR = \SI{\bdIptVr}{\volt}$, $\Qrr = \SI{\bdIptQrr}{\nano\coulomb}$, $\trr = \SI{\bdIptTrr}{\nano\second}$, $\Qoss(\SI{50}{\volt}) = \SI{\bdIptQoss}{\nano\coulomb}$, all typical values at \SI{25}{\celsius}.
 \begin{enumerate}
 \item \emph{Stored charge.} $\Qdif = \Qrr - \Qoss(\VR) = \bdIptQrr - \bdIptQoss = \SI{\bdIptQdif}{\nano\coulomb}$, \SI{\bdIptQdifPct}{\percent} of the datasheet charge.
-\item \emph{Second datum.} The recovery time under the plateau limit: $\ta + \Tc = \trr$ with $\Tc$ from \eqref{eq:plateaudriver}, and $\Irr^2/(2a) + \Irr\taurr = \Qdif$. The search on $\Irr$ gives $\Irr = \SI{\bdIptIrr}{\ampere}$, $\ta = \SI{\bdIptTa}{\nano\second}$, $\taurr = \SI{\bdIptTaurr}{\nano\second}$ and a flat top of $\Tc = \SI{\bdIptTc}{\nano\second}$; the triangle holds \SI{\bdIptQtri}{\nano\coulomb} and the tail \SI{\bdIptQtail}{\nano\coulomb}. At the end of the flat top the diffusion current left is $\Irr e^{-\Tc/\taurr}$, a few milliamperes: the current falls in a step. Under the slope-keeping limit there is no solution (Sec.~\ref{sec:second}).
+\item \emph{Second datum.} The recovery time under the plateau limit: $\ta + \Tc = \trr$ with $\Tc$ from \eqref{eq:plateaudriver}, and $\Irr^2/(2a) + \Irr\taurr = \Qdif$. The search on $\Irr$ gives $\Irr = \SI{\bdIptIrr}{\ampere}$, $\ta = \SI{\bdIptTa}{\nano\second}$, $\taurr = \SI{\bdIptTaurr}{\nano\second}$ and a flat top of $\Tc = \SI{\bdIptTc}{\nano\second}$; the triangle holds \SI{\bdIptQtri}{\nano\coulomb} and the tail \SI{\bdIptQtail}{\nano\coulomb}. At the end of the flat top the diffusion current left is $\Irr e^{-\Tc/\taurr}$, a few milliamperes: the current falls in a step. Figure~\ref{fig:terminals}b is this solution. Under the slope-keeping limit there is no solution (Sec.~\ref{sec:second}): with this $\Irr$ and $\taurr$ that driver would print \SI{\bdIptCfRIrrm}{\ampere} and \SI{\bdIptCfRTrr}{\nano\second} (Fig.~\ref{fig:terminals}a).
 \item \emph{Lifetime and transit time.} The ramp lasts $\Tone/\tau \approx \bdIptX$ lifetimes, so the first step of the iteration \eqref{eq:iter} is the answer: $\tau = \taurr + \Irr/a = \SI{\bdIptTauOne}{\nano\second}$, $\TM = \tau\taurr a/\Irr = \SI{\bdIptTmOne}{\nano\second}$ (the iteration stops after \bdIptIter{} steps without changing them). Softness $s = 2\taurr/\ta = \bdIptS$, $\rho = \taurr/\tau = \bdIptRho$.
-\item \emph{Plausibility.} The diffusion length $\sqrt{D\tau}$ of the bulk would be \SI{\bdIptLdiff}{\micro\metre}, about the width of the drift region: the base does not recombine, it stores, and $\tau$ is a storage time. Read as $W^2/(2D)$ it corresponds to $W = \SI{\bdIptWstore}{\micro\metre}$, at the top of the range of a \SI{100}{\volt} drift region; read through $\TM = d^2/(3D)$ with the lumped profile of \cite{lmnote} it corresponds to a base of \SI{\bdIptWpar}{\micro\metre}. Both are the right size for the device [M], and that is all the check can say.
+\item \emph{Plausibility.} Read as a recombination lifetime, $\tau$ would give a diffusion length $\sqrt{D\tau}$ of \SI{\bdIptLdiff}{\micro\metre}, as large as the drift region itself: a base no wider than its diffusion length loses its carriers at its two ends and not by recombination inside, which is the picture of Sec.~\ref{sec:thinbase}, and $\tau$ is a storage time. Read as $W^2/(2D)$ it corresponds to $W = \SI{\bdIptWstore}{\micro\metre}$, somewhat more than the \SIrange{\bdIptWlo}{\bdIptWhi}{\micro\metre} quoted in Sec.~\ref{sec:body} for a \SI{100}{\volt} drift region; read through $\TM = d^2/(3D)$ with the lumped profile of \cite{lmnote} it corresponds to a base of \SI{\bdIptWpar}{\micro\metre}. Both are of the right order for the device [M], and that is all the check can say: the diffusion constant at high injection and the real profile of the cell are not known to better than that.
 \item \emph{Static parameters.} With $n = \bdIptN$ and $\RS = \SI{\bdIptRs}{\milli\ohm}$: $\IS = \bdIptIsTwo$~A from $\VSD = \SI{\bdIptVsd}{\volt}$ at \SI{\bdIptIvsd}{\ampere}, $\IS^{*} = \bdIptIsStarTwo$~A for an implementation that uses $\IS^{*}$; the model then gives \SI{\bdIptVtenTwo}{\volt} at \SI{10}{\ampere} and \SI{\bdIptVthreeTwo}{\volt} at \SI{300}{\ampere}. With $n = 1$: $\IS = \bdIptIsOne$~A, \SI{\bdIptVtenOne}{\volt} and \SI{\bdIptVthreeOne}{\volt}; the datasheet curve decides between the two. $\Rr = \SI{\bdIptRr}{\mega\ohm}$ at \SI{25}{\celsius} for a leakage of \SI{1}{\micro\ampere}, \SI{\bdIptRrHot}{\mega\ohm} at \SI{125}{\celsius}. Capacitance: the power law of Fig.~\ref{fig:coss}.
 \end{enumerate}
 
@@ -520,22 +646,29 @@ The data are the first column of Table~\ref{tab:data}: $\IF = \SI{\bdIptIf}{\amp
 \label{sec:simulated}
 The closed forms treat the recovery as the sum of two ideal pieces: the diffusion current of the model with the current imposed, and a capacitance that charges after the junction blocks. The check is a simulation of the test with the complete device: the two-charge model with the forward characteristic of step~5, the capacitance $\Coss(v)$ of \eqref{eq:cosslaw} across the junction, the leakage, and the circuit of Fig.~\ref{fig:testcircuit} in three phases (\texttt{simulate\_test} in \texttt{body\_diode\_lm.py}). In the first the driver imposes the ramp $\IF - at$ on the terminals and the junction voltage is a state variable: the capacitance takes current as soon as the junction voltage moves, well before it reverses. The phase ends when the junction voltage crosses zero, which is the event that defines $\Tone$ here. In the second the driver either keeps its slope or holds its current, and the voltage rises until it reaches $\VR$. In the third the device sits across the source $\VR$ through a stray inductance $\Ls = \SI{\bdIptLs}{\nano\henry}$ and a damping resistance $\Rser = \SI{\bdIptRser}{\ohm}$, and the current rings back to zero. The charge is integrated from the current zero to the first return of the current to zero after the peak, as a datasheet does, and the recovery time is read at \SI{25}{\percent} of the peak (the straight-line convention gives the same number within a nanosecond, as Sec.~\ref{sec:terminals} says it must).
 
-With the set of the closed forms the simulated test returns, under the plateau driver, $\Irrm = \SI{\bdIptSimPIrrm}{\ampere}$, $\Qrr = \SI{\bdIptSimPQrr}{\nano\coulomb}$ (\SI{\bdIptSimPQrrErr}{\percent}) and $\trr = \SI{\bdIptSimPTrr}{\nano\second}$ (\SI{\bdIptSimPTrrErr}{\percent}): close, and the difference has two identifiable causes. The junction blocks \SI{\bdIptSimPTone}{\nano\second} after the current zero instead of the \SI{\bdIptTa}{\nano\second} of the closed form, because while the junction voltage falls from its forward value (\SI{\bdIptVjzero}{\volt}) to zero the capacitance, largest there, releases about \SI{\bdIptSimQfwd}{\nano\coulomb} and the diffusion current is by that much below the ramp; and the voltage overshoots $\VR$ to \SI{\bdIptSimPVpk}{\volt} on the stray inductance, which is another \SI{\bdIptSimQover}{\nano\coulomb} of capacitive charge counted in $\Qrr$. Both are properties of the test, not of the stored charge, and both are in a real measurement too.
+With the set of the closed forms the simulated test returns, under the plateau driver, $\Irrm = \SI{\bdIptSimPIrrm}{\ampere}$, $\Qrr = \SI{\bdIptSimPQrr}{\nano\coulomb}$ (\SI[retain-explicit-plus]{\bdIptSimPQrrErr}{\percent}) and $\trr = \SI{\bdIptSimPTrr}{\nano\second}$ (\SI[retain-explicit-plus]{\bdIptSimPTrrErr}{\percent}): close, and the difference has two identifiable causes. The junction blocks \SI{\bdIptSimPTone}{\nano\second} after the current zero instead of the \SI{\bdIptTa}{\nano\second} of the closed form, because while the junction voltage falls from its forward value (\SI{\bdIptVjzero}{\volt}) to zero the capacitance, largest there, releases about \SI{\bdIptSimQfwd}{\nano\coulomb} and the diffusion current is by that much below the ramp; and the voltage overshoots $\VR$ to \SI{\bdIptSimPVpk}{\volt} on the stray inductance, which is another \SI{\bdIptSimQover}{\nano\coulomb} of capacitive charge counted in $\Qrr$. Both are properties of the test, not of the stored charge, and both are in a real measurement too.
 
-The set is then refined on the simulated test: $\tau$ and $\TM$ are adjusted until the simulation returns the datasheet $\Qrr$ and $\trr$ (a least-squares fit in the logarithms, \bdIptRefNsim{} simulations). The result is $\tau = \SI{\bdIptRefTau}{\nano\second}$ (\SI{\bdIptRefTauErr}{\percent} against the closed form) and $\TM = \SI{\bdIptRefTm}{\nano\second}$ (\SI{\bdIptRefTmErr}{\percent}), with a peak of \SI{\bdIptRefIrrm}{\ampere}, Fig.~\ref{fig:test}a. Repeating the refinement with the steeper capacitance law of Fig.~\ref{fig:coss} ($\Vj = \SI{1}{\volt}$, $\Czero = \SI{\bdIptAltCzero}{\nano\farad}$, $m = \bdIptAltM$) gives $\tau = \SI{\bdIptAltTau}{\nano\second}$ and $\TM = \SI{\bdIptAltTm}{\nano\second}$: the shape of the capacitance at low voltage, which the datasheet does not fix, moves the lifetime by a few percent and the transit time by half. This is the pattern of the whole of Table~\ref{tab:sets}: whatever is uncertain in the data or in the driver lands on $\TM$, while $\tau$ is set by the stored charge and the slope alone, $\tau \approx \sqrt{2\Qdif/a}$ up to the softness.
+The set is then refined on the simulated test: $\tau$ and $\TM$ are adjusted until the simulation returns the datasheet $\Qrr$ and $\trr$ (a least-squares fit in the logarithms, \bdIptRefNsim{} simulations). The result is $\tau = \SI{\bdIptRefTau}{\nano\second}$ (\SI[retain-explicit-plus]{\bdIptRefTauErr}{\percent} against the closed form) and $\TM = \SI{\bdIptRefTm}{\nano\second}$ (\SI[retain-explicit-plus]{\bdIptRefTmErr}{\percent}), with a peak of \SI{\bdIptRefIrrm}{\ampere}, Fig.~\ref{fig:test}b. The flat top of the simulated test is not at the peak of the diffusion current, as it is in the idealised Fig.~\ref{fig:terminals}b: the diffusion current peaks at \SI{\bdIptRefDifPk}{\ampere}, \SI{\bdIptRefDifPkT}{\nano\second} after the current zero, then the capacitance takes over a growing part of the ramp, and when the junction voltage reverses, at \SI{\bdIptRefTone}{\nano\second}, the terminals carry \SI{\bdIptRefIrrm}{\ampere}, which is the current the driver then holds. (With the current imposed on the diffusion current alone the same set would peak at \SI{\bdIptRefIrrIdeal}{\ampere}.) Repeating the refinement with the steeper capacitance law of Fig.~\ref{fig:coss} ($\Vj = \SI{1}{\volt}$, $\Czero = \SI{\bdIptAltCzero}{\nano\farad}$, $m = \bdIptAltM$) gives $\tau = \SI{\bdIptAltTau}{\nano\second}$ and $\TM = \SI{\bdIptAltTm}{\nano\second}$: the shape of the capacitance at low voltage, which the datasheet does not fix, moves the lifetime by a few percent and the transit time by half. This is the pattern of the whole of Table~\ref{tab:sets}: whatever is uncertain in the data or in the driver lands on $\TM$, while $\tau$ is set by the stored charge and the slope alone, $\tau \approx \sqrt{2\Qdif/a}$ up to the softness.
 
-Figure~\ref{fig:test}b shows the same device, with the refined set, in a test whose driver keeps its slope: the terminal peak is \SI{\bdIptRefRIrrm}{\ampere} instead of \SI{\bdIptRefIrrm}{\ampere}, the recovery time \SI{\bdIptRefRTrr}{\nano\second} instead of \SI{\bdIptRefTrr}{\nano\second}, the charge \SI{\bdIptRefRQrr}{\nano\coulomb} instead of \SI{\bdIptRefQrr}{\nano\coulomb}. Two laboratories with the same device and the same nominal $\IF$, $a$ and $\VR$ would print these two triples, and only the charge agrees. The dotted trace of Fig.~\ref{fig:test}a is the set converted without subtracting the output charge (Sec.~\ref{sec:naive}): \SI{\bdIptNSimQrr}{\nano\coulomb}, a recovery time of \SI{\bdIptNSimTrr}{\nano\second}, and a tail that goes on after the voltage has reached $\VR$ because its transit time is five times too long. The last row of the table is the capacitance alone, with $\tau$ set to a fraction of a nanosecond: the simulation returns \SI{\bdIptCapSimIrrm}{\ampere} against the \SI{\bdIptCapIrrm}{\ampere} of \eqref{eq:floor}, and a charge of \SI{\bdIptCapSimQrr}{\nano\coulomb} that exceeds $\Qoss(\VR)$ by the two contributions of the test described above.
+Figure~\ref{fig:test}a shows the same device, with the refined set, in a test whose driver keeps its slope: the terminal peak is \SI{\bdIptRefRIrrm}{\ampere} instead of \SI{\bdIptRefIrrm}{\ampere}, the recovery time \SI{\bdIptRefRTrr}{\nano\second} instead of \SI{\bdIptRefTrr}{\nano\second}, the charge \SI{\bdIptRefRQrr}{\nano\coulomb} instead of \SI{\bdIptRefQrr}{\nano\coulomb}. Two laboratories with the same device and the same nominal $\IF$, $a$ and $\VR$ would print these two triples, and only the charge agrees. Figure~\ref{fig:naive} is the set converted without subtracting the output charge (Sec.~\ref{sec:naive}) in the same test with the plateau driver: \SI{\bdIptNSimQrr}{\nano\coulomb}, a flat top at \SI{\bdIptNSimIrrm}{\ampere}, a recovery time of \SI{\bdIptNSimTrr}{\nano\second}, and a diffusion tail that is still flowing when the voltage reaches $\VR$ (the ringing of the dashed trace is centred below zero), because its transit time is five times too long. The last row of the table is the capacitance alone, with $\tau$ set to a fraction of a nanosecond: the simulation returns \SI{\bdIptCapSimIrrm}{\ampere} against the \SI{\bdIptCapIrrm}{\ampere} of \eqref{eq:floor}, and a charge of \SI{\bdIptCapSimQrr}{\nano\coulomb} that exceeds $\Qoss(\VR)$ by the two contributions of the test described above.
 
 \begin{figure}[htb]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_test.pdf}
-\caption{\IPT{}, simulated recovery test with the refined set of Table~\ref{tab:sets} ($\IF = \SI{\bdIptIf}{\ampere}$, $a = \SI{\bdIptSlope}{\ampere\per\micro\second}$, $\VR = \SI{\bdIptVr}{\volt}$): terminal current, its diffusion and capacitive parts, and the voltage. (a) Driver held at the Miller plateau: flat top at the diffusion peak while the capacitance charges, step when the voltage reaches $\VR$, ringing on the stray inductance. Dotted: the set converted without subtracting $\Qoss(\VR)$. (b) Driver that keeps the slope: the terminal current follows the ramp past the diffusion peak.}
+\caption{\IPT{}, simulated recovery test with the refined set of Table~\ref{tab:sets} ($\IF = \SI{\bdIptIf}{\ampere}$, $a = \SI{\bdIptSlope}{\ampere\per\micro\second}$, $\VR = \SI{\bdIptVr}{\volt}$). Top: terminal current and its two parts, the diffusion current and the current of $\Coss$ (wide band); bottom: reverse voltage. $\Tone$: the junction voltage reverses; $\Ttwo$: the voltage reaches $\VR$ and the device is left across the source through $\Ls$. (a) Driver that keeps the slope: the terminal current follows the ramp until $\Ttwo$, steps back and rings on the stray inductance. (b) Driver held at the Miller plateau: the terminal current stays at the value it has at $\Tone$ while the capacitance charges. The diffusion current has its peak before $\Tone$ and below the flat top, because the capacitance already takes current while the junction voltage falls to zero.}
 \label{fig:test}
+\end{figure}
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_naive.pdf}
+\caption{\IPT{}, simulated test with the driver held at the plateau: the refined set of Table~\ref{tab:sets} and the set converted from the datasheet $\Qrr$ and $\trr$ without subtracting $\Qoss(\VR)$ ($\tau = \SI{\bdIptNTau}{\nano\second}$, $\TM = \SI{\bdIptNTm}{\nano\second}$, Sec.~\ref{sec:naive}), both with the same $\Coss$ in parallel. (a) Terminal current; the shaded areas are the recovered charges, from the current zero to the first return of the current to zero. (b) Reverse voltage. The second set recovers its own inflated stored charge and the output charge on top of it.}
+\label{fig:naive}
 \end{figure}
 
 \begin{table}[htb]
 \centering\small
-\caption{\IPT{}: parameter sets, and what the simulated test with the plateau driver returns with each. Datasheet: $\Qrr = \SI{\bdIptQrr}{\nano\coulomb}$, $\trr = \SI{\bdIptTrr}{\nano\second}$, no peak given.}
+\caption{\IPT{}: parameter sets, and what the simulated test with the plateau driver returns with each; $s = 2\TM/\tau$ is the softness of the set on a long ramp, \eqref{eq:long}. Datasheet: $\Qrr = \SI{\bdIptQrr}{\nano\coulomb}$, $\trr = \SI{\bdIptTrr}{\nano\second}$, no peak given.}
 \label{tab:sets}
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lccc>{\raggedright\arraybackslash}p{5.2cm}ccc@{}}
@@ -544,10 +677,10 @@ Set & $\tau$ (ns) & $\TM$ (ns) & $s$ & How obtained & $\Irrm$ (A) & $\Qrr$ (nC) 
 \midrule
 Closed forms & \bdIptTau & \bdIptTm & \bdIptS & $\Qrr - \Qoss(\VR)$ and $\trr$, plateau limit (Sec.~\ref{sec:closed}) & \bdIptSimPIrrm & \bdIptSimPQrr & \bdIptSimPTrr \\
 \textbf{Refined} & \textbf{\bdIptRefTau} & \textbf{\bdIptRefTm} & \bdIptRefS & simulated test fitted to $\Qrr$ and $\trr$ & \bdIptRefIrrm & \bdIptRefQrr & \bdIptRefTrr \\
-Refined, steep $\Coss$ law & \bdIptAltTau & \bdIptAltTm & -- & as above, with $\Vj = \SI{1}{\volt}$ & -- & -- & -- \\
+Refined, steep $\Coss$ law & \bdIptAltTau & \bdIptAltTm & \bdIptAltS & as above, with $\Vj = \SI{1}{\volt}$ & -- & -- & -- \\
 Charge alone, $s = 0.25$ & \bdIptSQuarterTau & \bdIptSQuarterTm & 0.25 & \eqref{eq:fromq}, softness assumed & \bdIptSQuarterIrr$^{\dagger}$ & -- & \bdIptSQuarterTrrP$^{\dagger}$ \\
 Charge alone, $s = 2$ & \bdIptSTwoTau & \bdIptSTwoTm & 2 & \eqref{eq:fromq}, softness assumed & \bdIptSTwoIrr$^{\dagger}$ & -- & \bdIptSTwoTrrP$^{\dagger}$ \\
-$\Qoss$ not subtracted & \bdIptNTau & \bdIptNTm & -- & $\Qrr$, $\trr$ converted as a diode (\SI{25}{\percent} convention) & \bdIptNSimIrrm & \bdIptNSimQrr & \bdIptNSimTrr \\
+$\Qoss$ not subtracted & \bdIptNTau & \bdIptNTm & \bdIptNS & $\Qrr$, $\trr$ converted as a diode (\SI{25}{\percent} convention) & \bdIptNSimIrrm & \bdIptNSimQrr & \bdIptNSimTrr \\
 Maximum values & \bdIptXTau & \bdIptXTm & \bdIptXS & maxima of $\Qrr$, $\trr$, $\Qoss$, Sec.~\ref{sec:maxima} & -- & -- & -- \\
 Capacitance alone & $\to 0$ & -- & -- & \eqref{eq:floor} gives \bdIptCapIrrm~A, \bdIptQoss~nC, \bdIptCapTrr~ns & \bdIptCapSimIrrm$^{\ddagger}$ & \bdIptCapSimQrr$^{\ddagger}$ & \bdIptCapSimTrr$^{\ddagger}$ \\
 \bottomrule
@@ -560,9 +693,9 @@ $^{\dagger}$ closed forms of the plateau limit, not simulated. $^{\ddagger}$ sim
 
 \subsection{When only the charge is usable}
 \label{sec:bracket}
-If the datasheet gives no recovery time, or gives one that no driver model can reconcile with the charge (the two other devices, Sec.~\ref{sec:others}), the second datum is an assumed softness and \eqref{eq:fromq} gives the set. Figure~\ref{fig:bracket}a shows what \IPT{} would get for a softness anywhere from 0.1 to 2.5: the lifetime stays within \SIrange{\bdIptSQuarterTau}{\bdIptSTwoTau}{\nano\second} for $s$ from 0.25 to 2, because on a long ramp $\Qdif = a(\tau^2 - \taurr^2)/2$ and $\taurr \ll \tau$ for any plausible softness; the transit time runs from \SI{\bdIptSQuarterTm}{\nano\second} to \SI{\bdIptSTwoTm}{\nano\second}, because $\TM = \tau s/2$ \emph{is} the softness. Figure~\ref{fig:bracket}b shows what the test would print for each of these sets: under the plateau driver the recovery time grows with the softness, from \SI{\bdIptSQuarterTrrP}{\nano\second} to \SI{\bdIptSTwoTrrP}{\nano\second}, and the datasheet value selects $s = \bdIptS$; under a driver that keeps its slope it is \SI{\bdIptSQuarterTrrR}{\nano\second} whatever the softness, because then $\trr = \Irrm/a$ and the terminal peak is set almost entirely by the charge. This is the second reason why the stored charge is the robust datum and the recovery time is not: the time tells about the driver as much as about the diode.
+If the datasheet gives no recovery time, or gives one that no driver model can reconcile with the charge (the two other devices, Sec.~\ref{sec:others}), the second datum is an assumed softness and \eqref{eq:fromq} gives the set. Figure~\ref{fig:bracket}a shows what \IPT{} would get for a softness anywhere from 0.15 to 3: the lifetime stays within \SIrange{\bdIptSQuarterTau}{\bdIptSTwoTau}{\nano\second} for $s$ from 0.25 to 2, because on a long ramp $\Qdif = a(\tau^2 - \taurr^2)/2$ and $\taurr^2$ is small against $\tau^2$ for any plausible softness; the transit time runs from \SI{\bdIptSQuarterTm}{\nano\second} to \SI{\bdIptSTwoTm}{\nano\second}, because $\TM = \tau s/2$ \emph{is} the softness. Figure~\ref{fig:bracket}b shows what the test would print for each of these sets: under the plateau driver the recovery time grows with the softness, from \SI{\bdIptSQuarterTrrP}{\nano\second} to \SI{\bdIptSTwoTrrP}{\nano\second}, and the datasheet value selects $s = \bdIptS$; under a driver that keeps its slope it is \SI{\bdIptSQuarterTrrR}{\nano\second} whatever the softness, because then $\trr = \Irrm/a$ and the terminal peak is set almost entirely by the charge. This is the second reason why the stored charge is the robust datum and the recovery time is not: the time tells about the driver as much as about the diode.
 
-For a thin-base body diode without lifetime control the softness found here is $\bdIptS$, and for the two other devices \num{\bdIrfHiS} and \num{\bdStpS} (Sec.~\ref{sec:others}); a value between 0.25 and 0.5 is the assumption to make when the data give nothing better. The transit time it produces is a guess that the simulation of the application should bracket: it sets how fast the current snaps back once the capacitance is charged, and in a converter this is mostly the ringing with the stray inductance.
+For a thin-base body diode without lifetime control the softness found here is \num{\bdIptS} with the closed forms, \num{\bdIptRefS} after the refinement and \num{\bdIptAltS} with the steeper capacitance law (Table~\ref{tab:sets}), and for the two other devices \num{\bdIrfHiS} and \num{\bdStpS} (Sec.~\ref{sec:others}); a value of about 0.5 is the assumption to make when the data give nothing better. The transit time it produces is a guess that the simulation of the application should bracket, with a softness from 0.25 to 1: it sets how fast the current snaps back once the capacitance is charged, and in a converter this is mostly the ringing with the stray inductance.
 
 \begin{figure}[htb]
 \centering
@@ -573,14 +706,18 @@ For a thin-base body diode without lifetime control the softness found here is $
 
 \subsection{Maximum values}
 \label{sec:maxima}
-Infineon prints maxima at twice the typical values: $\Qrr = \SI{\bdIptQrrMax}{\nano\coulomb}$, $\trr = \SI{\bdIptTrrMax}{\nano\second}$, and $\Qoss = \SI{\bdIptQossMax}{\nano\coulomb}$. Converted as a set they give $\Qdif = \SI{\bdIptQdifMax}{\nano\coulomb}$, $\Irr = \SI{\bdIptXIrr}{\ampere}$, $\tau = \SI{\bdIptXTau}{\nano\second}$, $\TM = \SI{\bdIptXTm}{\nano\second}$ and a softness of \num{\bdIptXS}: a transit time three times the lifetime, which no thin base has. The maxima are guard bands applied at the same time to quantities that do not move together, and a set made of them describes no device. For a worst case the typical set is scaled instead: keeping the softness, the stored charge recovered on a long ramp goes as $\tau^2$, so a stored charge of \SI{\bdIptQdifMax}{\nano\coulomb} corresponds to $\tau$ and $\TM$ multiplied by $\sqrt{\bdIptQdifMax/\bdIptQdif} = \bdIptXScale$. The recovery time that the test would show grows by less than that, because the flat top $\Tc \approx \Qoss(\VR)/\Irr$ shrinks as the peak grows.
+Infineon prints maxima at twice the typical values for the recovery, $\Qrr = \SI{\bdIptQrrMax}{\nano\coulomb}$ and $\trr = \SI{\bdIptTrrMax}{\nano\second}$, and at \num{\bdIptQossMaxRatio} times the typical value for the output charge, $\Qoss = \SI{\bdIptQossMax}{\nano\coulomb}$. Converted as a set they give $\Qdif = \SI{\bdIptQdifMax}{\nano\coulomb}$, $\Irr = \SI{\bdIptXIrr}{\ampere}$, $\tau = \SI{\bdIptXTau}{\nano\second}$, $\TM = \SI{\bdIptXTm}{\nano\second}$ and a softness of \num{\bdIptXS}: a transit time three times the lifetime, which no thin base has. The maxima are guard bands applied at the same time to quantities that do not move together, and a set made of them describes no device. For a worst case the typical set is scaled instead: keeping the softness, the stored charge recovered on a long ramp goes as $\tau^2$, so a stored charge of \SI{\bdIptQdifMax}{\nano\coulomb} corresponds to $\tau$ and $\TM$ multiplied by $\sqrt{\bdIptQdifMax/\bdIptQdif} = \bdIptXScale$. The recovery time that the test would show grows by less than that, because the flat top $\Tc \approx \Qoss(\VR)/\Irr$ shrinks as the peak grows.
 
 %=====================================================================
 \section{The channel in parallel}
 \label{sec:channel}
 \subsection{With the channel on, nothing is stored}
 \label{sec:channelon}
-In synchronous rectification the third-quadrant current flows through the channel for most of the conduction time, and the body diode sees only the drop of the channel, $\Rds\,I$. For \IPT{} at \SI{100}{\ampere} that is \SI{\bdIptChVHundred}{\milli\volt}; with the forward parameters of Sec.~\ref{sec:closed} the diode carries $\bdIptChIHundred$~A and stores $\bdIptChQHundred$~C, which is nothing. At \SI{300}{\ampere}, \SI{\bdIptChVThree}{\milli\volt} across the junction, the diode current is $\bdIptChIThree$~A and the stored charge $\bdIptChQThree$~C, still a thousandth of what the diode alone would store. The exponential of the junction makes the division sharp: below about half a volt the channel carries everything and the base is empty. So the charge that recovers at a commutation is the charge stored during the dead time only, and the recovery of a synchronous rectifier is set by the dead time, not by the conduction time. In a simulation this comes by itself from a diode model in parallel with the channel resistance, provided the diode has the exponential junction law with a sensible $\IS$ and $n$: a piecewise-linear diode with a threshold would decide, wrongly, how the current splits.
+In synchronous rectification the third-quadrant current flows through the channel for most of the conduction time, and the body diode sees only the drop of the channel, $\Rds\,I$ (Fig.~\ref{fig:equivalent}). For \IPT{} at \SI{25}{\celsius} and \SI{100}{\ampere} that is \SI{\bdIptChVHundred}{\milli\volt}; with the forward parameters of Sec.~\ref{sec:closed} the diode carries $\bdIptChIHundred$~A and stores $\bdIptChQHundred$~C, which is nothing. At \SI{300}{\ampere}, \SI{\bdIptChVThree}{\milli\volt}, the diode current is $\bdIptChIThree$~A, a fraction $\bdIptChFracThree$ of the total, and the stored charge $\bdIptChQThree$~C against the \SI{\bdIptChQaloneThree}{\micro\coulomb} that the diode alone would store at that current. The exponential of the junction makes the division sharp: at room temperature, below about half a volt the channel carries everything and the base is empty.
+
+The half volt is a room-temperature figure. At a hot junction the saturation current is orders of magnitude larger and the on-resistance higher, and both move the division towards the diode. With $\IS$ scaled to \SI{\bdIptChHotT}{\celsius} by the law of a junction with $n = \bdIptN$ (a factor of \num{\bdIptChHotIsFactor}) and $\Rds$ taken \num{\bdIptChHotRdsFactor} times higher (an assumption: the curve of the datasheet gives the actual factor), the diode of the example still carries only \SI{\bdIptChHotIHundred}{\ampere} at \SI{100}{\ampere}, where the channel drops \SI{\bdIptChHotValoneHundred}{\milli\volt}. At \SI{300}{\ampere} the channel alone would drop \SI{\bdIptChHotValoneThree}{\milli\volt}, more than the forward voltage of the hot diode (\SI{\bdIptChHotVsd}{\volt} at \SI{100}{\ampere} in this estimate), and the diode takes \SI{\bdIptChHotIThree}{\ampere}, \SI{\bdIptChHotPctThree}{\percent} of the current, with the stored charge that goes with it. These are estimates from one forward point, but the conclusion does not depend on their precision: nothing is stored with the channel on as long as $\Rds(\Tj)\,I$ stays a few tenths of a volt below the forward voltage of the diode at that temperature, and a design that runs hot near the rated current should check it.
+
+When the condition holds, the charge that recovers at a commutation is the charge stored during the dead time only, and the recovery of a synchronous rectifier is set by the dead time, not by the conduction time. In a simulation this comes by itself from a diode model in parallel with the channel resistance, provided the diode has the exponential junction law with a sensible $\IS$ and $n$ at the temperature simulated: a piecewise-linear diode with a threshold would decide, wrongly, how the current splits.
 
 \subsection{The dead time}
 \label{sec:deadtime}
@@ -589,7 +726,7 @@ When the channel turns off at the start of the dead time the current moves to th
 \begin{figure}[htb]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_deadtime.pdf}
-\caption{\IPT{}, refined set. (a) Stored charge recovered after a dead time $\td$, relative to the steady state, for ramps of different length $\lambda = \IF/(a\tau)$: a long ramp forgets the initial state. (b) Stored charge recovered against the slope of the commutation, from a full base and after three dead times, with the output charge at \SI{48}{\volt} for comparison; the datasheet slope is at the left edge.}
+\caption{\IPT{}, refined set. (a) Stored charge recovered after a dead time $\td$, relative to the steady state, for ramps of different length $\lambda = \IF/(a\tau)$: a long ramp forgets the initial state. (b) Stored charge recovered against the slope of the commutation, from a full base and after three dead times, with the output charge at \SI{48}{\volt} for comparison; the square marks the datasheet slope.}
 \label{fig:deadtime}
 \end{figure}
 
@@ -643,21 +780,21 @@ The datasheet prints $\Qrr$, $\trr$ and the peak at \SI{25}{\celsius}, and $\Qrr
 
 At \SI{25}{\celsius} no set returns the three typical values under either driver limit: the triangle of the datasheet peak is \SI{\bdIrfTri}{\nano\coulomb} against a stored charge of \SI{\bdIrfLoQdif}{\nano\coulomb} (slope-keeping limit), and under the plateau limit a peak small enough for the stored charge gives a flat top $\Qoss/\Irr$ longer than the datasheet $\trr$. The triple is the capacitive floor of Sec.~\ref{sec:floor} with a small stored charge on top, printed with the resolution of a typical value; the peak is capacitive current. The set to use at \SI{25}{\celsius} is therefore built from the charge alone with the softness of the hot test point: $\tau = \SI{\bdIrfLoTau}{\nano\second}$, $\Irr = \SI{\bdIrfLoIrr}{\ampere}$ against a capacitive peak of \SI{\bdIrfCapIrrm}{\ampere}; in a simulation of this device at room temperature the body diode is the capacitance, and the stored charge is a correction.
 
-At \SI{125}{\celsius} the plateau limit from $(\Qdif, \trr)$ has a solution: $\Irr = \SI{\bdIrfHiIrr}{\ampere}$, $\taurr = \SI{\bdIrfHiTaurr}{\nano\second}$, $\tau = \SI{\bdIrfHiTau}{\nano\second}$, $\TM = \SI{\bdIrfHiTm}{\nano\second}$, $s = \bdIrfHiS$. The lifetime, \SI{\bdIrfLoTau}{\nano\second} cold and \SI{\bdIrfHiTau}{\nano\second} hot, is in the range $W^2/(2D)$ of a \SI{100}{\volt} drift region, and the ratio \num{\bdIrfTauRatio} is the temperature rule of Sec.~\ref{sec:temperature}. The softness is small: the device is snappier than the trench one, or the datasheet $\trr$ is read with a convention that cuts the tail; the two cannot be told apart from the datasheet, and $\TM$ is again the fragile parameter.
+At \SI{125}{\celsius} the plateau limit from $(\Qdif, \trr)$ has a solution: $\Irr = \SI{\bdIrfHiIrr}{\ampere}$, $\taurr = \SI{\bdIrfHiTaurr}{\nano\second}$, $\tau = \SI{\bdIrfHiTau}{\nano\second}$, $\TM = \SI{\bdIrfHiTm}{\nano\second}$, $s = \bdIrfHiS$. The lifetime, \SI{\bdIrfLoTau}{\nano\second} cold and \SI{\bdIrfHiTau}{\nano\second} hot, is in the range $W^2/(2D)$ of a \SI{100}{\volt} drift region, and their ratio, \num{\bdIrfTauRatio}, is the datum from which the temperature rule of Sec.~\ref{sec:temperature} is taken. The softness is small: the device is snappier than the trench one, or the datasheet $\trr$ is read with a convention that cuts the tail; the two cannot be told apart from the datasheet, and $\TM$ is again the fragile parameter.
 
 \subsection{\STP{}: a small device, data at \SI{150}{\celsius}, one capacitance}
-The datasheet gives $\Qrr = \SI{\bdStpQrr}{\nano\coulomb}$, $\trr = \SI{\bdStpTrr}{\nano\second}$ and $\Irrm = \SI{\bdStpIrrm}{\ampere}$ at $\Tj = \SI{\bdStpT}{\celsius}$, $\IF = \SI{\bdStpIf}{\ampere}$, $a = \SI{\bdStpSlope}{\ampere\per\micro\second}$, $\VR = \SI{\bdStpVr}{\volt}$, and for the capacitance only $\Coss = \SI{\bdStpCoss}{\pico\farad}$ at \SI{50}{\volt}. With the exponent of an abrupt junction assumed, $\Qoss(\SI{80}{\volt}) \approx \SI{\bdStpQoss}{\nano\coulomb}$, \SI{\bdStpQossPct}{\percent} of $\Qrr$, and the stored charge is about \SI{\bdStpQdif}{\nano\coulomb}, with an uncertainty of tens of percent inherited from the assumed shape. The datasheet peak is again inconsistent with the charge (triangle \SI{\bdStpTri}{\nano\coulomb}) and is close to the capacitive floor, \SI{\bdStpCapIrrm}{\ampere}; the plateau limit from $(\Qdif, \trr)$ gives $\Irr = \SI{\bdStpIrr}{\ampere}$, $\taurr = \SI{\bdStpTaurr}{\nano\second}$, $\tau = \SI{\bdStpTau}{\nano\second}$, $\TM = \SI{\bdStpTm}{\nano\second}$, $s = \bdStpS$ at \SI{150}{\celsius}. A lifetime of \SI{\bdStpTau}{\nano\second} at \SI{150}{\celsius} is short for a \SI{100}{\volt} base (it would be below \SI{10}{\nano\second} at room temperature), and the likelier reading is that the estimated output charge is too small and the stored charge too large, or the converse: with one capacitance value the datasheet does not resolve a stored charge of this size. The honest set for this device is a lifetime of \SIrange{10}{25}{\nano\second} at \SI{150}{\celsius} with a softness of 0.3 to 0.5, to be bracketed, and the recommendation to read the $\Coss$ curve of the datasheet, which fixes the output charge within a few percent and the stored charge within the resolution of $\Qrr$.
+The datasheet gives $\Qrr = \SI{\bdStpQrr}{\nano\coulomb}$, $\trr = \SI{\bdStpTrr}{\nano\second}$ and $\Irrm = \SI{\bdStpIrrm}{\ampere}$ at $\Tj = \SI{\bdStpT}{\celsius}$, $\IF = \SI{\bdStpIf}{\ampere}$, $a = \SI{\bdStpSlope}{\ampere\per\micro\second}$, $\VR = \SI{\bdStpVr}{\volt}$, and for the capacitance only $\Coss = \SI{\bdStpCoss}{\pico\farad}$ at \SI{50}{\volt}. With the exponent of an abrupt junction assumed, $\Qoss(\SI{80}{\volt}) \approx \SI{\bdStpQoss}{\nano\coulomb}$, \SI{\bdStpQossPct}{\percent} of $\Qrr$, and the stored charge is about \SI{\bdStpQdif}{\nano\coulomb}, with an uncertainty of tens of percent inherited from the assumed shape. The datasheet peak is again inconsistent with the charge (triangle \SI{\bdStpTri}{\nano\coulomb}) and is close to the capacitive floor, \SI{\bdStpCapIrrm}{\ampere}; the plateau limit from $(\Qdif, \trr)$ gives $\Irr = \SI{\bdStpIrr}{\ampere}$, $\taurr = \SI{\bdStpTaurr}{\nano\second}$, $\tau = \SI{\bdStpTau}{\nano\second}$, $\TM = \SI{\bdStpTm}{\nano\second}$, $s = \bdStpS$ at \SI{150}{\celsius}. A lifetime of \SI{\bdStpTau}{\nano\second} at \SI{150}{\celsius} is at the short end for a \SI{100}{\volt} base (it would be below \SI{10}{\nano\second} at room temperature), and it is no better than the output charge it rests on: with the shape of the law fitted for \IPT{} through the same capacitance value, $\Qoss(\SI{80}{\volt})$ would be \SI{\bdStpQossSteep}{\nano\coulomb} and the stored charge \SI{\bdStpQdifSteep}{\nano\coulomb}; a flatter law leaves more. With one capacitance value the datasheet does not resolve a stored charge of this size. The honest set for this device is a lifetime of \SIrange{10}{25}{\nano\second} at \SI{150}{\celsius} with the softness assumed as in Sec.~\ref{sec:bracket}, both to be bracketed, and the recommendation to read the $\Coss$ curve of the datasheet, which fixes the output charge within a few percent and the stored charge within the resolution of $\Qrr$.
 
-\subsection{Comparison by area}
+\subsection{Scaling with the die area}
 \label{sec:area}
-The charges scale with the die area and the on-resistance inversely, so $\Qrr\Rds$ and $\Qoss\Rds$ compare the technologies rather than the die sizes: \SI{\bdIptQrrR}{\nano\coulomb\milli\ohm} and \SI{\bdIptQossR}{\nano\coulomb\milli\ohm} for \IPT{} at \SI{25}{\celsius}, \SI{\bdIrfQrrR}{\nano\coulomb\milli\ohm} and \SI{\bdIrfQossR}{\nano\coulomb\milli\ohm} for \IRF{} at \SI{25}{\celsius}, \SI{\bdStpQrrR}{\nano\coulomb\milli\ohm} and \SI{\bdStpQossR}{\nano\coulomb\milli\ohm} for \STP{} at \SI{150}{\celsius} with the estimated output charge. The output charge per unit of on-resistance is the same within \SI{10}{\percent} for the two \SI{25}{\celsius} devices, as it must be for two \SI{100}{\volt} silicon technologies of similar drift doping; the stored charge per unit of on-resistance is twice as large for the trench device, which has the thicker base of the two by the plausibility check. Such a comparison is what to do before scaling a set from one device of a family to another: $\Qoss$ and $\Qdif$ scale with the area, $\tau$ and $\TM$ do not, and the set of a sibling device differs only in $\IS$, $\Rr$ and the capacitance law.
+Devices of one technology differ in the die area, and $1/\Rds$ measures it. The output charge scales with the area, so $\Qoss\Rds$ at a given voltage is a number of the technology: at \SI{50}{\volt} it is \SI{\bdIptQossFiftyR}{\nano\coulomb\milli\ohm} for \IPT{}, \SI{\bdIrfQossFiftyR}{\nano\coulomb\milli\ohm} for \IRF{} and \SI{\bdStpQossFiftyR}{\nano\coulomb\milli\ohm} for \STP{} (with the capacitance laws of Sec.~\ref{sec:qoss} and the maximum $\Rds$ of Table~\ref{tab:data}; the last from one capacitance value). In the model the stored charge recovered in the test does not scale with the area: on the long ramp it is $a(\tau^2 - \taurr^2)/2$, set by the time constants of the vertical structure and by the slope, and a real diode follows as long as its lifetime does not depend on the current density. A set converted for one part is therefore carried to a sibling of the same technology by keeping $\tau$ and $\TM$ and scaling $\IS$, $\Czero$ and $1/\Rr$ with $1/\Rds$, and $\RS$ with $\Rds$. The datasheet $\Qrr$ of the sibling, tested at the same slope, is then predicted as the same stored charge plus its own $\Qoss(\VR)$, and the comparison of this prediction with the printed value is the check that the two parts do share the technology. The product $\Qrr\Rds$, sometimes quoted as a figure of merit of the body diode (\SI{\bdIptQrrR}{\nano\coulomb\milli\ohm}, \SI{\bdIrfQrrR}{\nano\coulomb\milli\ohm} and \SI{\bdStpQrrR}{\nano\coulomb\milli\ohm} for the three devices at their test conditions), is for a low-voltage MOSFET mostly $\Qoss\Rds$: it compares output capacitances rather than diodes.
 
 %=====================================================================
 \section{Devices for which this is not the right tool}
 \label{sec:limits}
 \begin{itemize}
 \item \emph{Superjunction MOSFETs} (\SIrange{500}{900}{\volt}). The body diode has a thick base and a large stored charge, microcoulombs at rated current, with a lifetime of hundreds of nanoseconds unless the device is a ``fast diode'' variant with lifetime control; and the output capacitance falls by two orders of magnitude between zero and a few tens of volts, so the power law \eqref{eq:cosslaw} with one exponent does not describe it. The method of this note applies, with the datasheet curve of $\Coss$ integrated numerically in place of the law, but the recovery of these devices depends strongly on the slope and on the forward current, the ramp of the test is no longer long against the lifetime, and the full conversion of \cite{lmnote} with the iteration \eqref{eq:iter} is needed rather than the closed forms. Expect the two-charge model to fit the test and to be off by a factor at the application condition unless re-converted there.
-\item \emph{SiC MOSFETs.} The body diode is a wide-gap PIN diode with a very short lifetime; its stored charge is small against the output charge even hot, and the datasheet $\Qrr$ is, within its resolution, $\Qoss(\VR)$ plus a few percent. The model is the capacitance, with a diode of negligible $\tau$ for the conduction during the dead time; the forward drop is \SIrange{3}{4}{\volt}, so $\IS$ and $n$ are those of a wide-gap junction, and in many designs the third-quadrant conduction is kept in the channel by a negative or zero gate voltage of short duration for this very reason.
+\item \emph{SiC MOSFETs.} The body diode is a wide-gap PIN diode with a short lifetime. At room temperature its stored charge is small against the output charge, and the datasheet $\Qrr$ is, within its resolution, $\Qoss(\VR)$ and little more; hot, the stored charge grows, and the subtraction of this note is what separates the two. The model is the capacitance, with a diode of short $\tau$ for the conduction during the dead time. The forward drop is \SIrange{3}{4}{\volt}, so $\IS$ and $n$ are those of a wide-gap junction, and for the same reason designs keep the dead time short and carry the third-quadrant current in the channel.
 \item \emph{GaN HEMTs.} There is no body diode. Reverse conduction goes through the channel, with a voltage drop that depends on the gate voltage, and no charge is stored; a diode with reverse recovery in the model would be wrong in kind. Only $\Qoss$ enters the commutation.
 \item \emph{IGBTs with a co-packed diode.} The diode is a discrete diode and \cite{lmnote} applies to it directly; the output capacitance of the IGBT is small against the diode's stored charge at those voltages, and the correction of this note is not needed.
 \item \emph{A leg in which the body diode never conducts.} If the dead time is zero or negative by design, or the current is always carried by the channel, the body diode stores nothing (Sec.~\ref{sec:channelon}) and the question does not arise; what matters is $\Qoss$, and the stored-charge model may be left out.
@@ -672,12 +809,12 @@ For a silicon MOSFET of the low-voltage classes, from its datasheet to a Lauritz
 \item \emph{Output charge at the test voltage}, $\Qoss(\VR)$, by the applicable case of Sec.~\ref{sec:qoss}. Fit the power law \eqref{eq:cosslaw} to what is known; note the assumed $\Vj$ and $m$.
 \item \emph{Stored charge}, $\Qdif = \Qrr - \Qoss(\VR)$. If it is below about a fifth of $\Qrr$ or below the resolution of the data, stop here: the body diode is the capacitance plus a small charge; take a lifetime from a sibling device or a hotter test point and the softness of step~5.
 \item \emph{Check the peak}, if given: $\Irrm^2/(2a)$ against $\Qdif$ and against $\sqrt{2a\Qoss(\VR)}$. If the triangle exceeds the stored charge, the peak is capacitive current and is not used.
-\item \emph{Second datum.} With $\trr$: solve the plateau limit \eqref{eq:plateaudriver} with $\Irr^2/(2a) + \Irr\taurr = \Qdif$ for $\Irr$ and $\taurr$ (\texttt{invert\_terminal}); check the slope-keeping limit for consistency. With a usable peak: $\Irr = \Irrm$ and \eqref{eq:taurr}. With neither: a softness of 0.25 to 0.5 and \eqref{eq:fromq}.
+\item \emph{Second datum.} With $\trr$: solve the plateau limit \eqref{eq:plateaudriver} with $\Irr^2/(2a) + \Irr\taurr = \Qdif$ for $\Irr$ and $\taurr$ (\texttt{invert\_terminal}); check the slope-keeping limit for consistency. With a usable peak: $\Irr = \Irrm$ and \eqref{eq:taurr}. With neither: a softness of about 0.5 and \eqref{eq:fromq}, to be bracketed from 0.25 to 1 (Sec.~\ref{sec:bracket}).
 \item \emph{Lifetime and transit time}, $\tau = \taurr + \Irr/a$, $\TM = \tau\taurr a/\Irr$ (the ramp of a MOSFET test is long; otherwise \eqref{eq:iter}). Check $\Tone/\tau \gg 1$.
-\item \emph{Plausibility}: $\tau$ of the order of $W^2/(2D)$ for the voltage class (tens of nanoseconds at \SI{100}{\volt}), $s < 1$, $\TM < \tau$. A set outside this range points to a wrong output charge or to a misread convention, not to an unusual device.
+\item \emph{Plausibility}: $\tau$ of the order of $W^2/(2D)$ for the voltage class (tens of nanoseconds at \SI{100}{\volt}) and a softness below about one, that is $\TM$ below about $\tau/2$. A set outside this range points to a wrong output charge or to a misread convention, not to an unusual device.
 \item \emph{Static parameters}: $n = 2$, $\RS$ a fraction of $\Rds$, $\IS$ from $\VSD$ (or three points of the curve); $\IS^{*}$ if the implementation needs it; $\Rr$ from the leakage; the capacitance where the simulator expects it, and nowhere else (Sec.~\ref{sec:connect}).
 \item \emph{Simulated test} with the complete device (\texttt{simulate\_test}), driver held at the plateau: compare $\Qrr$ to the current zero and $\trr$ with the datasheet; refine $\tau$, $\TM$ if the deviation matters. Run the slope-keeping driver too, to see the spread of peak and time that the driver alone produces.
-\item \emph{Temperature and slope}: scale $\tau$ by 1.5 to 2 per \SI{100}{\kelvin} keeping $s$; remember that the set is for the datasheet slope and overestimates at the slope of the application; re-convert from a double-pulse measurement when one exists.
+\item \emph{Temperature and slope}: scale $\tau$ by 1.5 to 2 per \SI{100}{\kelvin} keeping $s$, and use the hot $\IS$; with synchronous rectification check the drop of the hot channel, $\Rds(\Tj)\,I$, against the forward voltage of the diode at that temperature (Sec.~\ref{sec:channelon}); remember that the set is for the datasheet slope and overestimates at the slope of the application; re-convert from a double-pulse measurement when one exists.
 \item \emph{Document} with the set: the output charge subtracted and how it was obtained, the driver limit used, the convention of $\trr$ assumed, $\Vj$, $m$, $s$ if assumed, the temperature, and the slope of validity.
 \end{enumerate}
 
@@ -711,9 +848,9 @@ With the driver that keeps the slope, $i(t) = a(t - t_0)$ and the integral gives
 \section{The scripts}
 \label{app:scripts}
 Two Python files sit next to this note, with the figures in \texttt{figures/}.
-\begin{itemize}
-\item \texttt{body\_diode\_lm.py}: the relations of this note on top of \texttt{lm\_conversion.py} of \cite{lmnote}, which it imports from the folder of that note. The output capacitance by the power law (\texttt{coss}, \texttt{qoss}, \texttt{eoss}) and its fits from the datasheet (\texttt{fit\_coss\_point\_charge} from a capacitance and a charge, \texttt{fit\_coss\_two\_voltages} from $\Coss$ at one voltage and $C_\mathrm{oss(tr)}$ at another, \texttt{fit\_coss\_points} from a read curve); the ramp from a non-steady charge (\texttt{ramp\_recovery\_dead\_time}, with \texttt{integrate\_dead\_time} as a check); the terminals during the voltage rise in the two driver limits (\texttt{terminal\_ramp}, \texttt{terminal\_plateau}, \texttt{capacitive\_only}); the inversion from two of $(\Qrr, \Irrm, \trr)$ under a driver model (\texttt{invert\_terminal}, which raises an error when the data are inconsistent); the channel in parallel (\texttt{channel\_injection}); and the simulated test with the complete device (\texttt{simulate\_test}, \texttt{measure\_test}). Run alone it performs a self-test.
-\item \texttt{body\_diode\_calc.py}: the worked examples. The datasheet data of the three devices and the assumptions of the note are the dictionaries at the top; the sections of the script follow the sections of the note, and it writes \texttt{body\_diode\_values.tex} (the macros \verb|\bd...| used for every number in the text), \texttt{body\_diode\_results.txt} (the same numbers as a log) and the five figures. To convert another device, replace the data of \texttt{IPT} and run the script; the refinement on the simulated test takes a few seconds.
+\begin{itemize}\sloppy
+\item \texttt{body\_diode\_lm.py}: the relations of this note on top of \texttt{lm\_conversion.py} of \cite{lmnote}, which it imports from the folder of that note. The output capacitance by the power law (\texttt{coss}, \texttt{qoss}, its inverse \texttt{voltage\_of\_qoss}, \texttt{eoss}) and its fits from the datasheet (\texttt{fit\_coss\_point\_charge} from a capacitance and a charge, \texttt{fit\_coss\_two\_voltages} from $\Coss$ at one voltage and $C_\mathrm{oss(tr)}$ at another, \texttt{fit\_coss\_points} from a read curve); the ramp from a non-steady charge (\texttt{ramp\_recovery\_dead\_time}, with \texttt{integrate\_dead\_time} as a check); the terminals during the voltage rise in the two driver limits (\texttt{terminal\_ramp}, \texttt{terminal\_plateau}, \texttt{capacitive\_only}); the inversion from two of $(\Qrr, \Irrm, \trr)$ under a driver model (\texttt{invert\_terminal}, which raises an error when the data are inconsistent); the channel in parallel (\texttt{channel\_injection}, with \texttt{saturation\_current\_factor} for a hot junction); the simulated test with the complete device (\texttt{simulate\_test}, \texttt{measure\_test}); and the same device in a cell whose slope is set by a series inductance (\texttt{simulate\_body\_cell}). Run alone it performs a self-test.
+\item \texttt{body\_diode\_calc.py}: the worked examples. The datasheet data of the three devices and the assumptions of the note are the dictionaries at the top; the sections of the script follow the sections of the note, and it writes \texttt{body\_diode\_values.tex} (the macros \verb|\bd...| used for every number in the text), \texttt{body\_diode\_results.txt} (the same numbers as a log) and the seven figures. To convert another device, replace the data of \texttt{IPT} and run the script; the refinement on the simulated test takes a few seconds.
 \end{itemize}
 Dependencies: NumPy, SciPy, Matplotlib. The style of the figures is that of \cite{lmnote}, imported from its calculation script.
 
