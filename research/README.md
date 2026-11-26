@@ -32,6 +32,18 @@ Physics:
   source notes and lists what was corrected or made precise. `power_diode_fundamentals_calc.py`
   reproduces the numbers and figures it adds, in both languages; the numbers and figures of the
   two-charge model are read from the `lauritzen_ma_datasheet_conversion` folder.
+- `power_mosfet/body_diode_lauritzen_ma` — *The body diode of a power MOSFET as a Lauritzen-Ma
+  diode* (`body_diode_lauritzen_ma.tex`): parameter extraction from the datasheet of a low-voltage
+  MOSFET, written to stand alone. The reverse recovery test charges $C_{oss}$, so the datasheet
+  $Q_{rr}$ is the stored charge plus $Q_{oss}(V_R)$ (one half to five sixths of it for 100 V
+  devices); the capacitive floor of the test; what the peak current and the recovery time contain
+  under two driver limits (slope kept, Miller plateau); conversion from $Q_{rr}-Q_{oss}$ and
+  $t_{rr}$, bracketing from the charge alone, the error of not subtracting the output charge;
+  worked example IPT015N10N5 checked and refined in a simulated test with the complete device,
+  IRFB4110 (two temperatures) and STP30N10F7; the channel in parallel, dead time, temperature,
+  slope of the application, devices for which the model is not the right tool, procedure.
+  `body_diode_calc.py` reproduces every number and figure (relations in `body_diode_lm.py`, on
+  top of `lm_conversion.py` of the `lauritzen_ma_datasheet_conversion` folder).
 - `igbt/igbt_fermi_levels`, `thyristor/thyristor_fermi_levels` — band diagrams with Fermi and
   quasi-Fermi levels in the rest, blocking and conduction states (IT).
 - `thyristor/thyristor` — *Il tiristore (SCR): principio di funzionamento e fisica del
