@@ -1,0 +1,28 @@
+% Voltage across T1 over one cycle, alpha = 30 deg, mu = 15 deg (b6c_sizing_theory, Fig. vT1).
+% Data: bridge_waves.dat (b6c_theory_figs.py), per unit of the line-to-line peak. Shared by the EN and IT editions (\EnIt).
+\begin{tikzpicture}
+\newcommand{\band}[2]{({axis cs:#1,0} |- {rel axis cs:0,0}) rectangle ({axis cs:#2,0} |- {rel axis cs:0,1})}
+\begin{axis}[b6c, set layers, width=0.96\textwidth, height=7.2cm, xmin=0, xmax=360, xtick={0,60,...,360},
+  minor xtick={30,90,...,330}, ymin=-1.35, ymax=1.15, ytick={-1,-0.5,0,0.5,1},
+  xlabel={$\omega t$ (\EnIt{deg}{gradi})}, ylabel={$v_{T1}/\hat V_2$}]
+\begin{pgfonlayer}{axis background}
+  \fill[gray!13] \band{60}{195};
+  \fill[notch!22] \band{30}{60};
+\end{pgfonlayer}
+\addplot[black] table[x=th, y=vT1] {figures/bridge_waves.dat};
+\draw[gray!70!black, densely dashed, line width=0.5pt] (axis cs:0,-1) -- (axis cs:360,-1) node[pos=0.985, anchor=north east, font=\footnotesize] {$-\hat V_2$};
+\node[font=\footnotesize] at (axis cs:127,0.13) {\EnIt{T1 conducts}{T1 in conduzione}};
+\node[font=\footnotesize, align=center] at (axis cs:45,-1.2) {\EnIt{forward}{diretta}};
+% events
+\draw[b6c arrow] (axis cs:72,0.86) -- (axis cs:61,0.53);
+\node[b6c note, anchor=west] at (axis cs:72,0.86) {\EnIt{T1 fires: forward voltage $\hat V_2\sin\alpha$}{innesco di T1: tensione diretta $\hat V_2\sin\alpha$}};
+\draw[b6c arrow] (axis cs:186,-0.42) -- (axis cs:194,-0.66);
+\node[b6c note, anchor=east, align=right] at (axis cs:186,-0.42) {\EnIt{T3 fires, T1 turns off:}{innesco di T3, spegnimento di T1:}\\\EnIt{step}{gradino} $V_{com} = \hat V_2\sin(\alpha+\mu)$};
+\draw[b6c arrow] (axis cs:246,0.38) -- (axis cs:247,-0.64);
+\node[b6c note, anchor=south, align=center] at (axis cs:246,0.38) {\EnIt{T4 fires}{innesco di T4}\\(\EnIt{phase}{fase} $a$)};
+\draw[b6c arrow] (axis cs:306,0.38) -- (axis cs:307,-0.52);
+\node[b6c note, anchor=south, align=center] at (axis cs:306,0.38) {\EnIt{T5 fires}{innesco di T5}\\(\EnIt{rail}{polo} $p$)};
+\draw[b6c arrow] (axis cs:8,0.38) -- (axis cs:7,-0.62);
+\node[b6c note, anchor=south west, align=left] at (axis cs:2,0.38) {\EnIt{T6 fires}{innesco di T6}\\(\EnIt{phase}{fase} $a$)};
+\end{axis}
+\end{tikzpicture}

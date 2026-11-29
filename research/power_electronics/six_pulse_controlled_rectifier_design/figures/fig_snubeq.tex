@@ -1,0 +1,15 @@
+% Equivalent circuit of the snap-off transient (b6c_sizing_theory, Fig. snubeq). Shared by the EN and IT editions (\EnIt).
+\begin{circuitikz}[line width=0.6pt, font=\small]
+\ctikzset{bipoles/length=0.9cm}
+\draw (0,1.5) to[american voltage source, l_=$V_{com}$] (0,-1.5);
+\draw (0,1.5) -- (0.6,1.5) to[L, l=$2\Lk$] (2.6,1.5) -- (5.4,1.5);
+\draw (3.6,1.5) to[R, l_=$R_s$] (3.6,0) to[C, l_=$C_s$] (3.6,-1.5);
+\draw (5.4,-1.5) to[Ty, l_=T1] (5.4,1.5);
+\draw (0,-1.5) -- (5.4,-1.5);
+\fill (3.6,1.5) circle (1.4pt); \fill (3.6,-1.5) circle (1.4pt);
+\draw[-{Latex[length=2mm]}, red!70!black] (2.75,1.75) -- (3.45,1.75) node[pos=0.5, anchor=south] {$i$};
+\draw[-{Latex[length=2mm]}] (6.4,-1.3) -- (6.4,1.3) node[pos=0.5, anchor=west] {$v_T$};
+\draw[-{Latex[length=2mm]}] (2.6,-1.3) -- (2.6,-0.1) node[pos=0.5, anchor=east] {$v_C$};
+\node[b6c note, anchor=west, align=left] at (6.9,0.55) {\EnIt{outgoing device:}{dispositivo uscente:}\\$i_T = 0$ \EnIt{after snap-off}{dopo lo snap-off}};
+\node[b6c note, anchor=west, align=left] at (6.9,-0.55) {$i(0) = I_{RM}$, $v_C(0) = 0$};
+\end{circuitikz}

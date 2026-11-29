@@ -1,0 +1,43 @@
+% Ideal B6C with overlap, alpha = 30 deg, mu = 15 deg (b6c_sizing_theory, Fig. waves). Data: bridge_waves.dat
+% (b6c_theory_figs.py), voltages per unit of the line-to-line peak. Shared by the EN and IT editions (\EnIt).
+\begin{tikzpicture}
+% overlap intervals (both groups), drawn behind the grid and the curves
+\newcommand{\band}[2]{({axis cs:#1,0} |- {rel axis cs:0,0}) rectangle ({axis cs:#2,0} |- {rel axis cs:0,1})}
+\newcommand{\overlapbands}{\begin{pgfonlayer}{axis background}
+  \fill[gray!13] \band{0}{15} \band{60}{75} \band{120}{135} \band{180}{195} \band{240}{255} \band{300}{315};
+  \end{pgfonlayer}}
+\begin{groupplot}[b6c, group style={group size=1 by 3, vertical sep=13mm, xticklabels at=edge bottom},
+  set layers, width=0.96\textwidth, height=4.9cm, xmin=0, xmax=360, xtick={0,60,...,360}, minor xtick={30,90,...,330},
+  legend style={at={(0.5,1.03)}, anchor=south, legend columns=-1, /tikz/every even column/.append style={column sep=3mm}}]
+% ---- rail voltages
+\nextgroupplot[ylabel={$v/\hat V_2$}, ymin=-0.72, ymax=0.85, ytick={-0.5,0,0.5}]
+\overlapbands
+\addplot[pha!65, b6c thin] table[x=th, y=ea] {figures/bridge_waves.dat};
+\addplot[phb!65, b6c thin] table[x=th, y=eb] {figures/bridge_waves.dat};
+\addplot[phc!70, b6c thin] table[x=th, y=ec] {figures/bridge_waves.dat};
+\addplot[black] table[x=th, y=vp] {figures/bridge_waves.dat};
+\addplot[black!45, densely dashed] table[x=th, y=vn] {figures/bridge_waves.dat};
+\legend{$e_a$, $e_b$, $e_c$, $v_p$, $v_n$}
+\draw[gray!60!black, densely dotted, line width=0.5pt] (axis cs:30,0.289) -- (axis cs:30,0.70);
+\draw[gray!60!black, densely dotted, line width=0.5pt] (axis cs:60,0.25) -- (axis cs:60,0.70);
+\draw[gray!60!black, densely dotted, line width=0.5pt] (axis cs:75,0.20) -- (axis cs:75,0.70);
+\draw[b6c dim] (axis cs:30,0.66) -- node[above, font=\footnotesize] {$\alpha$} (axis cs:60,0.66);
+\draw[b6c dim] (axis cs:60,0.66) -- node[above, font=\footnotesize] {$\mu$} (axis cs:75,0.66);
+\node[b6c note, anchor=west] at (axis cs:77,0.70) {\EnIt{commutation T5\,$\to$\,T1}{commutazione T5\,$\to$\,T1}};
+% ---- output voltage
+\nextgroupplot[ylabel={$v_d/\hat V_2$}, ymin=0.40, ymax=1.06, ytick={0.5,0.75,1}]
+\overlapbands
+\addplot[name path=vd0, black!50, b6c thin, dashed] table[x=th, y=vd0] {figures/bridge_waves.dat};
+\addplot[name path=vd, black] table[x=th, y=vd] {figures/bridge_waves.dat};
+\addplot[notch!75] fill between[of=vd0 and vd];
+\addplot[gray!70!black, densely dash dot, b6c thin, domain=0:360, samples=2] {0.7511};
+\legend{\EnIt{without overlap}{senza sovrapposizione}, $v_d = v_p - v_n$, \EnIt{lost volt-seconds $\Lk\Id$}{volt-secondi persi $\Lk\Id$}, \EnIt{mean value}{valore medio}}
+% ---- phase current
+\nextgroupplot[ylabel={$i_a/\Id$}, ymin=-1.3, ymax=1.3, ytick={-1,0,1}, xlabel={$\omega t$ (\EnIt{deg}{gradi})}]
+\overlapbands
+\addplot[pha!85!black] table[x=th, y=ia] {figures/bridge_waves.dat};
+\node[font=\footnotesize] at (axis cs:105,0.6) {\EnIt{T1 conducts}{T1 in conduzione}};
+\node[font=\footnotesize] at (axis cs:285,-0.6) {\EnIt{T4 conducts}{T4 in conduzione}};
+\legend{$i_a = i_{T1} - i_{T4}$}
+\end{groupplot}
+\end{tikzpicture}

@@ -1,0 +1,28 @@
+% Normalised snap-off peak F(zeta_s, chi) = V_RM/V_com versus damping (b6c_sizing_formulas, Fig. snubF).
+% Data: snub_F.dat, snub_Fopt.dat (b6c_theory_figs.py). Shared by the EN and IT editions (\EnIt).
+\begin{tikzpicture}
+\begin{axis}[b6c, width=0.80\textwidth, height=7.4cm, xmin=0.2, xmax=1.5, ymin=1, ymax=3,
+  xtick={0.2,0.4,...,1.4}, xticklabel style={/pgf/number format/fixed, /pgf/number format/precision=1},
+  minor xtick={0.3,0.5,...,1.5}, clip mode=individual,
+  xlabel={$\zeta_s = R_s/(2Z_0)$}, ylabel={$F = V_{RM}/V_{com}$}]
+\addplot[black] table[x=zeta, y=F000] {figures/snub_F.dat};
+\addplot[phb] table[x=zeta, y=F050] {figures/snub_F.dat};
+\addplot[black!60, line width=1.4pt] table[x=zeta, y=F085] {figures/snub_F.dat};
+\addplot[phc!80!black] table[x=zeta, y=F100] {figures/snub_F.dat};
+\addplot[notch!80!black] table[x=zeta, y=F150] {figures/snub_F.dat};
+\addplot[pha] table[x=zeta, y=F200] {figures/snub_F.dat};
+\addplot[black, dashed, b6c thin] table[x=zopt, y=Fmin] {figures/snub_Fopt.dat};
+% curve labels where each curve leaves the frame
+\node[font=\footnotesize, anchor=west] at (axis cs:1.5,1.076) {$\chi = 0$};
+\node[font=\footnotesize, anchor=west, phb] at (axis cs:1.5,1.5) {$\chi = \num{0.5}$};
+\node[font=\footnotesize, anchor=west, black!65] at (axis cs:1.5,2.55) {$\chi = \num{0.85}$};
+\node[font=\footnotesize, anchor=west, phc!80!black] at (axis cs:1.5,3.0) {$\chi = 1$};
+\node[font=\footnotesize, anchor=south, notch!80!black] at (axis cs:1.0,3.0) {$\chi = \num{1.5}$};
+\node[font=\footnotesize, anchor=south, pha] at (axis cs:0.75,3.0) {$\chi = 2$};
+\node[b6c note, anchor=south west] at (axis cs:0.215,1.02) {\EnIt{dashed: optimum $\zeta_{opt}(\chi)$, $F_{min}(\chi)$}{tratteggio: ottimo $\zeta_{opt}(\chi)$, $F_{min}(\chi)$}};
+% design point of the worked example
+\fill (axis cs:0.66,1.408) circle (2.2pt);
+\draw[b6c arrow] (axis cs:0.975,1.43) -- (axis cs:0.68,1.41);
+\node[b6c note, anchor=west, align=left] at (axis cs:0.98,1.44) {\EnIt{worked example:}{esempio svolto:}\\$\zeta_s = \num{0.66}$, $\chi = \num{0.85}$\\$F = \num{1.41}$};
+\end{axis}
+\end{tikzpicture}

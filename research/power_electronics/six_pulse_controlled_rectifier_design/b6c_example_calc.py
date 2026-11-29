@@ -18,6 +18,7 @@ rpp = 0.03                                   # pk-pk ripple, p.u. of Vd
 # representative thyristor
 VT0, rT = 0.85, 0.35e-3
 RthJC, RthCH, Ths, Ta = 0.030, 0.010, 70.0, 40.0
+Tjmax, dTm = 125.0, 15.0                     # maximum junction temperature, design margin (C)
 ITSM = 15e3
 VRRM = 1600.0                                # voltage class chosen in S5
 Qrr_ref, didt_ref = 1.0e-3, 10e6             # recovered charge at Tj,max and the di/dt it is given at
@@ -126,7 +127,7 @@ PT = VT0*ITav + rT*ITrms**2
 Pol = VT0*kol*ITav + rT*(kol*ITrms)**2
 print(f"S5: Vpk_max={Vpk:.0f} V  VRRM >= {2*Vpk:.0f} (kv=2) ... {2.5*Vpk:.0f} V (kv=2.5)  -> class {VRRM:.0f} V (kv={VRRM/Vpk:.2f})")
 print(f"S6: ITav={ITav:.0f} A  ITrms={ITrms:.0f} A  PT={PT:.0f} W  overload {kol*ITav:.0f}/{kol*ITrms:.0f} A  Pol={Pol:.0f} W")
-print(f"    Tj={Ths + PT*(RthJC+RthCH):.1f} C  Tj_ol={Ths + Pol*(RthJC+RthCH):.1f} C (Ths const)  RthHA <= {(125-15-Ta)/PT - RthJC - RthCH:.3f} K/W")
+print(f"    Tj={Ths + PT*(RthJC+RthCH):.1f} C  Tj_ol={Ths + Pol*(RthJC+RthCH):.1f} C (Ths const)  RthHA <= {(Tjmax-dTm-Ta)/PT - RthJC - RthCH:.3f} K/W")
 
 # ---------------- S7: dynamic data (Sec. 4) ----------------
 print(f"S7: Qrr={Qrr_ref*1e6:.0f} uC at {didt_ref/1e6:.0f} A/us, S={S_soft}, (dv/dt)cr={dvdt_cr/1e6:.0f} V/us, (di/dt)cr={didt_cr/1e6:.0f} A/us")
@@ -178,7 +179,7 @@ for lab, V2g, a, mu in ops:
     F, _ = snap_off(zeta, IRM*Z0/Vc)
     P = snubber_loss(Cs, np.sqrt(2)*V2g, a, mu, EL)
     print(f"    grid {lab}: alpha+mu={np.rad2deg(a+mu):.1f} deg  Vcom={Vc:.0f} V  IRM={IRM:.0f} A  chi={IRM*Z0/Vc:.2f}"
-          f"  VRM={F*Vc:.0f} V  P_Rs={P:.0f} W")
+          f"  VRM={F*Vc:.0f} V  EL={EL:.2f} J  P_Rs={P:.0f} W")
 P90 = snubber_loss(Cs, Vpk, pi/2, 0.0, sd['EL'])
 Pmax = snubber_loss(Cs, Vpk, ops[2][2], ops[2][3], recovery(Vpk*np.sin(ops[2][2]+ops[2][3]), Lk)[3])
 print(f"    P_Rs at alpha=90 deg: {P90:.0f} W ; steady state (alpha_max): {Pmax:.0f} W -> I_Cs,rms={np.sqrt(Pmax/Rs):.2f} A"
@@ -204,7 +205,9 @@ V2max = V2*(1+dVp)
 Zk = np.hypot(Rk, Xk)
 Ik3, Ik2 = V2max/(np.sqrt(3)*Zk), V2max/(2*Zk)
 kappa = 1.02 + 0.98*np.exp(-3*Rk/Xk)
-print(f"S9: Zk={Zk*1e3:.2f} mOhm  X/R={Xk/Rk:.1f}  Ik3''={Ik3/1e3:.1f} kA  Ik2''={Ik2/1e3:.1f} kA  kappa={kappa:.2f}  ip={kappa*np.sqrt(2)*Ik2/1e3:.1f} kA")
+ip2, ip3 = kappa*np.sqrt(2)*Ik2, kappa*np.sqrt(2)*Ik3
+print(f"S9: Zk={Zk*1e3:.2f} mOhm  X/R={Xk/Rk:.1f}  Ik3''={Ik3/1e3:.1f} kA  Ik2''={Ik2/1e3:.1f} kA  kappa={kappa:.2f}"
+      f"  ip={ip2/1e3:.1f} kA (two-phase), {ip3/1e3:.1f} kA (three-phase)")
 
 # ---------------- S10-S11: fuse (Sec. 6) ----------------
 I2tT = ITSM**2*0.01/2
@@ -223,13 +226,36 @@ f0 = 1/(2*pi*np.sqrt(L*C))
 print(f"     L={L*1e3} mH  C={C*1e3} mF  f0={f0:.1f} Hz  |H(6f)|={H(w6,R):.4f} -> ripple pp={2*A6max*H(w6,R):.1f} V ({2*A6max*H(w6,R)/Vd*100:.2f} %)  12th amp={A12max*H(w12,R):.2f} V")
 zeta_f = lambda R: 0.5/R*np.sqrt(L/C)
 print(f"     zeta full={zeta_f(R):.3f}  zeta 10%={zeta_f(10*R):.3f}  |H(f)|={H(w,R):.2f} ({H(w,10*R):.2f} @10%)  |H(2f)|={H(2*w,R):.2f} ({H(2*w,10*R):.2f} @10%)")
+R0 = np.sqrt(L/C)
+
+
+def damped(wx, Rd, Cd, R=np.inf):
+    """|H| = |v_C/v_d| and |Z_o| (output impedance seen by the load, source shorted) with the
+    R_d-C_d branch across C (Sec. 7, eq. Rd)."""
+    s = 1j*wx
+    Y = s*C + 1/(Rd + 1/(s*Cd)) + (0.0 if np.isinf(R) else 1/R)
+    return abs(1/(1 + s*L*Y)), abs(1/(Y + 1/(s*L)))
+
+
+wg = 2*pi*np.linspace(5.0, 400.0, 40001)
 for n in (3, 4, 5):
-    Rd = np.sqrt(L/C)*np.sqrt((2+n)*(4+3*n)/(2*n**2*(4+n)))
-    print(f"     damping n=Cd/C={n}: Rd_opt={Rd*1e3:.0f} mOhm  |H|max={np.sqrt(2*(2+n)/n):.2f}")
+    Cd = n*C
+    RdH = R0*np.sqrt((n+1)*(n+2)/(2*n**2))                       # minimum peak of |H|, = 1 + 2/n
+    RdE = R0*np.sqrt((2+n)*(4+3*n)/(2*n**2*(4+n)))               # minimum peak of |Z_o| (Erickson)
+    HH = max(damped(x, RdH, Cd)[0] for x in wg)
+    HE, ZE = (max(v) for v in zip(*(damped(x, RdE, Cd) for x in wg)))
+    print(f"     damping n=Cd/C={n} (Cd={Cd*1e3:.1f} mF): Rd={RdH*1e3:.0f} mOhm -> |H|max={HH:.3f} (1+2/n={1+2/n:.3f});"
+          f"  Erickson Rd={RdE*1e3:.0f} mOhm -> |Zo|max={ZE*1e3:.0f} mOhm (R0 sqrt(2(2+n))/n={R0*np.sqrt(2*(2+n))/n*1e3:.0f}),"
+          f" |H|max={HE:.2f}")
 # ---------------- S13: ratings (Sec. 7) ----------------
 ILamp = A6max/abs(w6*L - 1/(w6*C))
 print(f"S13: dIL={ILamp:.0f} A  ICrms~{ILamp/np.sqrt(2):.0f} A  VC >= {1.1*Vdomax:.0f} V  hard start Ihat={Vdomax*np.sqrt(C/L)+Id:.0f} A  load rejection dv={Id*np.sqrt(L/C):.0f} V")
-print(f"     DC-side short di/dt={np.sqrt(2)*V2max/(2*Lk+L)/1e6:.2f} A/us  device fault di/dt={np.sqrt(2)*V2max/(2*Lk)/1e6:.2f} A/us")
+didt_dc = np.sqrt(2)*V2max/(2*Lk+L)
+tprot = 10e-3                                   # DC-side short until the pulses are blocked / phased back
+iLf = min(Id + didt_dc*tprot, ip3)
+print(f"     DC-side short di/dt={didt_dc/1e6:.3f} A/us  device fault di/dt={np.sqrt(2)*V2max/(2*Lk)/1e6:.2f} A/us")
+print(f"     inductor saturation: I_sat > max(I_ol={kol*Id:.0f} A, i_L,f={iLf/1e3:.2f} kA) with t_prot={tprot*1e3:.0f} ms"
+      f" (bound kappa sqrt2 Ik3''={ip3/1e3:.1f} kA)")
 # ---------------- S14: grid (Sec. 8) ----------------
 I1 = np.sqrt(6)/pi*Id
 print(f"S14: I1={I1:.0f} A  I5={I1/5:.0f}  I7={I1/7:.0f}  I11={I1/11:.0f} A  THDi={np.sqrt((I2/I1)**2-1)*100:.1f} %")

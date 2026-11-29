@@ -1,0 +1,15 @@
+% Forward voltage step through 2Lk on a blocking device with RC snubber, chi = 0 (b6c_sizing_theory, Fig. stepwave).
+% Data: step_wave.dat (b6c_theory_figs.py). Shared by the EN and IT editions (\EnIt).
+\begin{tikzpicture}
+\begin{axis}[b6c, width=0.74\textwidth, height=6.4cm, xmin=0, xmax=8, ymin=0, ymax=1.6,
+  xlabel={$\tau = \omega_{0s}t$}, ylabel={$v_T/\Delta V$}, legend pos=south east]
+\addplot[phb] table[x=tau, y=z03] {figures/step_wave.dat};
+\addlegendentry{$\zeta_s = \num{0.3}$: \EnIt{max slope}{$dv/dt$ massimo} $\num{0.81}\,\omega_{0s}\Delta V$ \EnIt{at}{a} $\tau = \num{0.7}$}
+\addplot[phc!80!black] table[x=tau, y=z05] {figures/step_wave.dat};
+\addlegendentry{$\zeta_s = \num{0.5}$: $\num{1.0}\,\omega_{0s}\Delta V$ \EnIt{at}{a} $0^+$}
+\addplot[black] table[x=tau, y=z07] {figures/step_wave.dat};
+\addlegendentry{$\zeta_s = \num{0.7}$: $\num{1.4}\,\omega_{0s}\Delta V$ \EnIt{at}{a} $0^+$}
+\addplot[pha] table[x=tau, y=z10] {figures/step_wave.dat};
+\addlegendentry{$\zeta_s = \num{1.0}$: $\num{2.0}\,\omega_{0s}\Delta V$ \EnIt{at}{a} $0^+$}
+\end{axis}
+\end{tikzpicture}

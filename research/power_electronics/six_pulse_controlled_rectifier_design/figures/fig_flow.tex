@@ -1,0 +1,64 @@
+% Sizing path S1-S14 (b6c_sizing_formulas, Fig. flow). Shared by the EN and IT editions (\EnIt).
+% Full-page figure at its natural size: two columns, iteration loops on the outer sides, labels horizontal.
+\begin{tikzpicture}[
+  node distance=4.5mm,
+  blk/.style={rectangle, rounded corners=2pt, draw, align=left, font=\footnotesize, text width=5.6cm,
+              inner sep=3.5pt, fill=blue!4},
+  dec/.style={signal, signal to=east and west, signal pointer angle=120, draw, align=center, font=\footnotesize,
+              text width=3.7cm, inner ysep=3pt, inner xsep=1pt, fill=orange!12},
+  term/.style={rectangle, rounded corners=6pt, draw, align=center, font=\footnotesize, text width=5.6cm,
+               inner sep=3.5pt, fill=gray!15},
+  arr/.style={-{Latex[length=2mm]}, thick},
+  back/.style={-{Latex[length=2mm]}, thick, red!70!black, dashed},
+  nolbl/.style={font=\scriptsize, red!70!black, inner sep=1pt, align=left},
+  ylbl/.style={font=\scriptsize, inner sep=1pt}
+]
+% ---------- left column: S1-S6 ----------
+\node[term] (start) at (4.875,0) {\textbf{\EnIt{Specification}{Specifica} (S1):} $\Vd$, $\Id$, $I_{d,min}$, $I_{ol}/t_{ol}$, $r_{pp}$, $V_1\pm\Delta V$, $f$, $S_{sc}$, $T_a$, \EnIt{cooling}{raffreddamento}};
+\node[blk, below=of start] (s2) {\textbf{S2 -- \EnIt{No-load voltage}{Tensione a vuoto}.} $d_x\approx\uk/2$, $d_r\approx \num{1.05}\,\ur$, $\Dt$\\[2pt]
+  $\Vdo = \dfrac{\Vd+\Dx+\Dr+\Dt}{\cos\alpha_{min}\,(1-\Delta V_-)}$, \quad $\Vll=\dfrac{\pi\Vdo}{3\sqrt2}$};
+\node[blk, below=of s2] (s3) {\textbf{S3 -- \EnIt{Transformer}{Trasformatore}.} $I_2=\num{0.816}\,\Id$, $S_T=\num{1.047}\,\Vdo\Id$, $\Xk=\uk\Vll^2/S_T$, $\Rk$, $\Lk$\\ $\Dx=(3/\pi)\Xk\Id$, $\Dr=2\Rk\Id$};
+\node[dec, below=of s3] (d1) {\EnIt{$\Vdo$ converged?}{$\Vdo$ a convergenza?}};
+\node[blk, below=of d1] (s4) {\textbf{S4 -- \EnIt{Operating points}{Punti di lavoro}} \EnIt{at}{a} $V_{1,min}$, $V_1$, $V_{1,max}$: $\alpha$, $\mu$, $\cos\varphi_1$, $Q_1$; $\alpha_{max}=\alpha(V_{1,max})$};
+\node[dec, below=of s4] (d2) {$\alpha\ge\alpha_{min}$?\\ $\alpha_{max}$, $Q_1$ \EnIt{acceptable}{accettabili}?};
+\node[blk, below=of d2] (s5) {\textbf{S5 -- \EnIt{Thyristor voltage}{Tensione del tiristore}.} $\VRRM\ge k_v\sqrt2\,\Vll(1+\Delta V_+)$; \EnIt{transient clamp level (snubber, MOV)}{livello di limitazione dei transitori (snubber, MOV)}};
+\node[blk, below=of s5] (s6) {\textbf{S6 -- \EnIt{Thyristor current and thermal}{Corrente e termica del tiristore}.} $\ITav=\Id/3$, $\ITrms=\Id/\sqrt3$, $P_T$, $\Tj$ (\EnIt{nominal, overload}{nominale, sovraccarico}), $R_{thHA}$};
+\node[dec, below=of s6] (d3) {$\Tj\le T_{j,max}-\Delta T_m$?};
+% ---------- right column: S7-S14 ----------
+\node[blk] (s7) at (11.425,0) {\textbf{S7 -- \EnIt{Thyristor fault and dynamic data}{Dati di guasto e dinamici del tiristore}.} $\ITSM$, $\iit_T$, $(di/dt)_{crit}$, $(dv/dt)_{crit}$, $Q_{rr}(di/dt)$, $t_q$; \EnIt{check $di/dt$ at turn-on}{verifica del $di/dt$ all'accensione}};
+\node[blk, below=of s7] (s8) {\textbf{S8 -- RC snubber.} $V_{com,max}$, $I_{RM}$; $\rho\Rightarrow\chi_{max}\Rightarrow C_s$; $R_s=2\zeta_{opt}Z_0$; $dv/dt$, $I_{dis}$, $P_{Rs}$; \EnIt{AC-side RC or MOV for $W_m$}{RC lato AC o MOV per $W_m$}};
+\node[dec, below=of s8] (d6) {$V_{RM}\le k_{rep}\VRRM$?\\ $dv/dt$, $I_{dis}$, $P_{Rs}$ \EnIt{acceptable}{accettabili}?};
+\node[blk, below=of d6] (s9) {\textbf{S9 -- \EnIt{Fault currents}{Correnti di guasto}.} $Z_k$, $I''_{k3}$, $I''_{k2}$ (\EnIt{shorted device}{dispositivo in corto}), $\kappa$, $i_p$; \EnIt{DC-side short through $2\Lk+L$}{corto lato DC attraverso $2\Lk+L$}};
+\node[blk, below=of s9] (s10) {\textbf{S10 -- \EnIt{Fuse pre-selection}{Preselezione del fusibile}.} $I_{Fn}\ge k_F\,\ITrms$, $U_{Fn}\ge\Vll(1+\Delta V_+)$, \EnIt{breaking capacity}{potere di interruzione} $\ge I''_k$, $\hat U_{arc}$};
+\node[dec, text width=4.4cm, below=of s10] (d4) {\textbf{S11:} $\iit_{tot,F}(U_2,I''_{k2})\le k_s\iit_T$?\\ $\tfrac{\sqrt3}{2}\hat V_{2,max}+\tfrac12\sum\hat U_{arc}\le\VRSM$?\\ \EnIt{no melting at $I_{ol}$, $t_{ol}$?}{nessuna fusione a $I_{ol}$, $t_{ol}$?}};
+\node[blk, below=of d4] (s12) {\textbf{S12 -- \EnIt{DC filter}{Filtro DC}.} $A_6(\alpha_{max})$; $LC\ge(A_6/\Delta\hat v+1)/\omega_6^2$; $L\ge A_6/(\omega_6 I_{d,min})$; $f_0$ \EnIt{vs}{rispetto a} $f$, $2f$, $6f$, $f_c$; $\zeta_{min}$};
+\node[dec, below=of s12] (d5) {\EnIt{$f_0$ placement and $\zeta_{min}$ acceptable?}{Posizione di $f_0$ e $\zeta_{min}$ accettabili?}};
+\node[blk, below=of d5] (s13) {\textbf{S13 -- \EnIt{Filter ratings}{Dimensionamento dei componenti del filtro}.} $L$: $\Id$, $\Delta\hat I_L$, $I_{sat}>\max(I_{ol},\,i_{L,f})$; $C$: $V_C\ge k_C\Vdo(1+\Delta V_+)$, $I_{C,rms}$, ESR; \EnIt{precharge or soft start}{precarica o soft start}};
+\node[blk, below=of s13] (s14) {\textbf{S14 -- \EnIt{Verification}{Verifica}.} $I_1$, $I_h$, THD$_i$, \EnIt{$Q_1$ compensation, upstream selectivity, snubber ($v_T$ measured), EMC}{compensazione di $Q_1$, selettività a monte, snubber ($v_T$ misurata), EMC}};
+\node[term, below=of s14] (end) {\textbf{\EnIt{Design frozen}{Progetto congelato}}};
+% ---------- forward steps ----------
+\foreach \a/\b in {start/s2,s2/s3,s3/d1,d1/s4,s4/d2,d2/s5,s5/s6,s6/d3,s7/s8,s8/d6,d6/s9,s9/s10,s10/d4,d4/s12,s12/d5,d5/s13,s13/s14,s14/end}
+  \draw[arr] (\a) -- (\b);
+\foreach \d in {d1,d2,d3,d4,d5,d6}
+  \node[ylbl, anchor=north west] at ($(\d.south)+(0.8mm,-0.3mm)$) {\EnIt{yes}{sì}};
+% column connector: S6 checked -> S7, through the gap between the columns
+\coordinate (gx) at (8.15,0);
+\draw[arr] (d3.south) -- ++(0,-3.5mm) -| ($(gx |- start.north)+(0,4mm)$) -| (s7.north);
+% ---------- iteration loops, left column (outer channel) ----------
+\coordinate (cl) at (1.6,0);
+\draw[back] (d1.west) -- (cl |- d1.west) -- (cl |- s2.west) -- (s2.west);
+\draw[back] (d2.west) -- (cl |- d2.west) -- (cl |- d1.west);
+\draw[back] (d3.west) -- (cl |- d3.west) -- (cl |- s6.west) -- (s6.west);
+\node[nolbl, anchor=east] at ($(cl |- d1.west)+(-1mm,0)$) {no};
+\node[nolbl, anchor=east] at ($(cl |- d2.west)+(-1mm,0)$) {no: $\Vll$,\\\EnIt{taps}{prese}, $\uk$};
+\node[nolbl, anchor=east] at ($(cl |- d3.west)+(-1mm,0)$) {no: \EnIt{device,}{altro}\\\EnIt{cooling}{tiristore,\\dissipatore}};
+% ---------- iteration loops, right column (outer channels) ----------
+\coordinate (cr1) at (14.65,0);
+\coordinate (cr2) at (15.0,0);
+\draw[back] (d6.east) -- (cr1 |- d6.east) -- (cr1 |- s8.east) -- (s8.east);
+\draw[back] (d4.east) -- (cr2 |- d4.east) -- (cr2 |- s7.east) -- (s7.east);
+\draw[back] (d5.east) -- (cr1 |- d5.east) -- (cr1 |- s12.east) -- (s12.east);
+\node[nolbl, anchor=west] at ($(cr2 |- d6.east)+(1mm,0)$) {no: $C_s$, $R_s$,\\\EnIt{class (S5)}{classe (S5)}};
+\node[nolbl, anchor=west] at ($(cr2 |- d4.east)+(1mm,0)$) {no: \EnIt{other fuse}{altro}\\\EnIt{or larger}{fusibile o}\\\EnIt{device (S7);}{tiristore più\\grande (S7);}\\\EnIt{larger $\Xk$ (S3)}{$\Xk$ maggiore\\(S3)}};
+\node[nolbl, anchor=west] at ($(cr2 |- d5.east)+(1mm,0)$) {no: \EnIt{$L/C$ split,}{$L/C$,}\\\EnIt{damping, $r_{pp}$;}{smorzamento,\\$r_{pp}$; $\alpha_{max}$}\\\EnIt{lower $\alpha_{max}$}{minore con le}\\\EnIt{with taps (S4)}{prese (S4)}};
+\end{tikzpicture}

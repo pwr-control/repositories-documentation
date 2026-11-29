@@ -1,0 +1,19 @@
+% Reverse recovery of the outgoing thyristor, triangle model (b6c_sizing_theory, Fig. rr). Shared by the EN and IT editions (\EnIt).
+\begin{tikzpicture}[x=1.15cm, y=1.1cm, line width=0.6pt, >=Latex, font=\small]
+\draw[->] (0,0) -- (9.2,0) node[right] {$t$};
+\draw[->] (0,-2.5) -- (0,2.1) node[above] {$i_T$};
+\fill[phb!18] (3.0,0) -- (3.9,-1.8) -- (5.2,0) -- cycle;
+\draw[line width=1.2pt] (0,1.6) -- (3.0,0) -- (3.9,-1.8) -- (5.2,0) -- (8.8,0);
+\draw[red!70!black, line width=1.1pt, densely dashed] (3.9,-1.8) -- (3.9,0);
+% construction lines and dimensions
+\draw[gray, densely dotted] (3.0,0) -- (3.0,-2.25) (3.9,-1.8) -- (3.9,-2.25) (5.2,0) -- (5.2,-2.25);
+\draw[{Latex[length=1.6mm]}-{Latex[length=1.6mm]}] (3.0,-2.15) -- node[below] {$t_a$} (3.9,-2.15);
+\draw[{Latex[length=1.6mm]}-{Latex[length=1.6mm]}] (3.9,-2.15) -- node[below] {$t_b = S\,t_a$} (5.2,-2.15);
+\draw[gray, densely dotted] (3.9,-1.8) -- (6.4,-1.8);
+\draw[{Latex[length=1.6mm]}-{Latex[length=1.6mm]}] (6.3,0) -- node[right] {$I_{RM}$} (6.3,-1.8);
+% labels
+\node[anchor=south] at (0.9,1.62) {$I_T = \Id$};
+\node[anchor=south west] at (1.55,0.85) {$di/dt = -a = -V_{com}/2\Lk$};
+\node[phb!70!black] at (4.25,-0.55) {$Q_{rr}$};
+\node[red!70!black, anchor=south] at (3.9,0.08) {snap-off ($t_b\to0$)};
+\end{tikzpicture}

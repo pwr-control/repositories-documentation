@@ -1,17 +1,23 @@
 % b6c_sizing_formulas.tex
 % Formula sheet: sizing of a six-pulse thyristor AC/DC bridge (B6C) with arm fuses, RC snubbers and DC LC output filter
-% pwr-control template (AAA_template_latex_settings); numbers of the worked example: b6c_example_calc.py
+% pwr-control template (AAA_template_latex_settings); numbers of the worked example: b6c_example_calc.py;
+% figures: figures/*.tex (shared with b6c_sizing_formulas_it.tex), data written by b6c_theory_figs.py
 % Compile: pdflatex b6c_sizing_formulas.tex  (twice, for references)
 % Rev. 00 - September 2026 - first issue
 % Rev. 01 - 2026-10-03    - RC snubber design criteria (Sec. 5, step S8), bridge-level protection, pwr-control template
+% Rev. 02 - 2026-11-29    - review: fuse arc voltage (6.3), damping network (7.10), inductor saturation (7.13), energy bound of C2;
+%                           figures redrawn (sizing path at full page, F chart from data with the design point); equation numbers unchanged
 \documentclass[10pt,a4paper]{scrartcl}
 \input{../../../AAA_template_latex_settings/settings}
 % the document sits three levels below the repository root: logo path of settings.tex corrected here
 \rhead{\includegraphics[height=0.75cm]{../../../AAA_template_latex_settings/pwr-control_logo_doc.png}}
-\rfoot{\small Rev.~01}
+\rfoot{\small Rev.~02}
 % formula sheet: same text width as the earlier version (17 cm)
 \geometry{left=2.0cm, right=2.0cm}
-\usetikzlibrary{shapes.geometric,shapes.symbols}
+% language switch of the shared figure files (figures/*.tex): English edition
+\newcommand{\EnIt}[2]{#1}
+\input{figures/b6c_figstyle}
+\captionsetup{font=small,labelfont=bf}
 
 \sisetup{per-mode=symbol,range-phrase={\text{--}},range-units=single}
 \setlist{nosep}
@@ -54,20 +60,21 @@
 }
 \newcommand{\DocSubtitle}{Sizing formula sheet and design path}
 \newcommand{\DocAuthor}{Davide Bagnara}
-\newcommand{\DocRevision}{01}
-\newcommand{\DocDate}{October 2026}
+\newcommand{\DocRevision}{02}
+\newcommand{\DocDate}{November 2026}
 \newcommand{\DocAbstract}{%
-Formula sheet and design path for a fully controlled six-pulse thyristor bridge (B6C) fed by a transformer, with one fuse in series with each thyristor, an RC snubber across each thyristor and an LC output filter. The sheet collects, without derivation, the relations needed to size the transformer and the no-load voltage, the firing-angle range, the thyristors (voltage, current, thermal, surge), the RC snubbers, the arm fuses and their $I^2t$ coordination, the DC filter and the grid-side quantities, organised in a fourteen-step iterative sizing path. Revision~01 adds the snubber design criteria: reverse-recovery overvoltage from a normalised snap-off transient, voltage budget, capacitance and optimum damping, $dv/dt$, turn-on discharge, losses and ratings, and the bridge-level protection against the magnetizing energy of the transformer. A worked example (\SI{440}{V}, \SI{1000}{A}) runs the whole path; its numbers are reproduced by the companion Python script.
+Formula sheet and design path for a fully controlled six-pulse thyristor bridge (B6C) fed by a transformer, with one fuse in series with each thyristor, an RC snubber across each thyristor and an LC output filter. The sheet collects, without derivation, the relations needed to size the transformer and the no-load voltage, the firing-angle range, the thyristors (voltage, current, thermal, surge), the RC snubbers, the arm fuses and their $I^2t$ coordination, the DC filter and the grid-side quantities, organised in a fourteen-step iterative sizing path. Revision~01 adds the snubber design criteria: reverse-recovery overvoltage from a normalised snap-off transient, voltage budget, capacitance and optimum damping, $dv/dt$, turn-on discharge, losses and ratings, and the bridge-level protection against the magnetizing energy of the transformer. Revision~02 corrects the blocking-voltage condition while the arm fuses clear and the damping-network formulas, adds the saturation criterion of the DC inductor, states when the energy bound of the snubber capacitance is safe, and redraws the figures; the equation numbering is unchanged. A worked example (\SI{440}{V}, \SI{1000}{A}) runs the whole path; its numbers are reproduced by the companion Python script.
 }
 \newcommand{\RevisionHistory}{%
 	00 & September 2026 & First issue. & \DocAuthor \\
 	01 & October 2026 & RC snubber design criteria (Sec.~5, step S8), bridge-level protection, worked example extended; sizing path renumbered S1--S14; pwr-control template. & \DocAuthor \\
+	02 & November 2026 & Review: blocking voltage during fuse clearing (6.3), damping network (7.10), inductor saturation (7.13), validity of the energy bound (C2); figures redrawn; equation numbers unchanged; Italian edition. & \DocAuthor \\
 }
 \newcommand{\MetaLabelA}{Project Repository}
 \newcommand{\MetaValueAUrl}{https://github.com/pwr-control/repositories-documentation.git}
 \newcommand{\MetaValueALabel}{repositories-documentation.git}
 \newcommand{\MetaLabelB}{Calculation}
-\newcommand{\MetaValueB}{Python 3 / NumPy (\texttt{b6c\_example\_calc.py})}
+\newcommand{\MetaValueB}{Python 3 / NumPy (\texttt{b6c\_example\_calc.py}, \texttt{b6c\_theory\_figs.py})}
 
 \begin{document}
 \input{../../../AAA_template_latex_settings/titlepage}
@@ -79,7 +86,7 @@ Fully controlled six-pulse bridge (B6C, DIN~41761) fed by a transformer (or line
 
 \section*{Notation}
 \begin{center}\footnotesize
-\begin{tabular}{@{}>{$}l<{$}p{5.2cm}>{$}l<{$}p{5.2cm}@{}}
+\begin{tabular}{@{}>{$}l<{$}>{\raggedright\arraybackslash}p{5.2cm}>{$}l<{$}>{\raggedright\arraybackslash}p{5.2cm}@{}}
 \toprule
 \Vd,\Id & DC output voltage, current (mean) & V_1,\Vll & primary, secondary line voltage (RMS) \\
 \Vdo & ideal no-load DC voltage at $\alpha=0$ & \Delta V_\pm & grid tolerance ($+$/$-$), p.u. \\
@@ -95,6 +102,9 @@ V_{RM},k_{rep} & repetitive peak voltage at turn-off, its budget (p.u.\ of $\VRR
 i_0,W_m & transformer no-load current (p.u.), magnetizing energy & C_Y & star-equivalent capacitance at the bridge AC terminals \\
 L,C,R & filter inductance, capacitance, load resistance $\Vd/\Id$ & f_0,\zeta & filter resonance frequency, damping ratio \\
 A_n & peak amplitude of $n$-th harmonic of the bridge output voltage & r_{pp} & specified peak-to-peak ripple, p.u. of $\Vd$ \\
+I_1,I_h & fundamental, $h$-th harmonic of the line current (RMS) & T_{j,max} & maximum junction temperature (datasheet) \\
+C_d,R_d & damping branch across $C$, $n = C_d/C$ & R_0 & filter characteristic impedance $\sqrt{L/C}$ \\
+t_{prot} & duration of a DC-side short until the pulses are blocked or phased back & i_{L,f} & inductor current at the end of $t_{prot}$ \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -122,71 +132,8 @@ The path is iterative: the transformer no-load voltage depends on the drops, whi
 
 \begin{figure}[p]
 \centering
-\resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[
-  node distance=6mm and 4mm,
-  blk/.style={rectangle,rounded corners=2pt,draw,align=left,font=\footnotesize,text width=6.0cm,inner sep=4pt,fill=blue!4},
-  dec/.style={signal,signal to=east and west,signal pointer angle=110,draw,align=center,font=\footnotesize,text width=5.2cm,inner ysep=4pt,inner xsep=2pt,fill=orange!12},
-  term/.style={rectangle,rounded corners=6pt,draw,align=center,font=\footnotesize\bfseries,text width=6.0cm,inner sep=4pt,fill=gray!15},
-  arr/.style={-{Latex[length=2mm]},thick},
-  back/.style={-{Latex[length=2mm]},thick,red!70!black,dashed},
-  lbl/.style={font=\scriptsize,red!70!black,fill=white,inner sep=1pt,align=center},
-  vlbl/.style={font=\scriptsize,red!70!black,fill=white,inner sep=1pt,rotate=90,anchor=center,align=center},
-  ylbl/.style={font=\scriptsize,fill=white,inner sep=1pt}
-]
-% ---------- left column ----------
-\node[term] (start) {Specification (S1): $\Vd$, $\Id$, $I_{d,min}$, $I_{ol}/t_{ol}$, $r_{pp}$, $V_1\pm\Delta V$, $f$, $S_{sc}$, $T_a$, cooling};
-\node[blk,below=of start] (s2) {\textbf{S2 -- No-load voltage.} $d_x\approx\uk/2$, $d_r\approx 1.05\,\ur$, $\Dt$ \\ $\Vdo = \dfrac{\Vd+\Dx+\Dr+\Dt}{\cos\alpha_{min}(1-\Delta V_-)}$, \quad $\Vll=\dfrac{\pi\Vdo}{3\sqrt2}$};
-\node[blk,below=of s2] (s3) {\textbf{S3 -- Transformer.} $I_2=0.816\,\Id$, $S_T=1.047\,\Vdo\Id$, $\Xk=\uk\Vll^2/S_T$, $\Rk$, $\Lk$ \\ $\Dx=(3/\pi)\Xk\Id$, $\Dr=2\Rk\Id$};
-\node[dec,below=of s3] (d1) {$\Vdo$ converged?};
-\node[blk,below=of d1] (s4) {\textbf{S4 -- Operating points} at $V_{1,min}$, $V_1$, $V_{1,max}$: $\alpha$, $\mu$, $\cos\varphi_1$, $Q_1$; $\alpha_{max}=\alpha(V_{1,max})$};
-\node[dec,below=of s4] (d2) {$\alpha\ge\alpha_{min}$? \\ $\alpha_{max}$, $Q_1$ acceptable?};
-\node[blk,below=of d2] (s5) {\textbf{S5 -- Thyristor voltage.} $\VRRM\ge k_v\sqrt2\,\Vll(1+\Delta V_+)$; transient clamp level (snubber, MOV)};
-\node[blk,below=of s5] (s6) {\textbf{S6 -- Thyristor current \& thermal.} $\ITav=\Id/3$, $\ITrms=\Id/\sqrt3$, $P_T$, $\Tj$ (nominal, overload), $R_{thHA}$};
-\node[dec,below=of s6] (d3) {$\Tj\le T_{j,max}-\Delta T_m$?};
-% ---------- right column ----------
-\node[blk,right=1.9cm of start] (s7) {\textbf{S7 -- Thyristor fault / dynamic data.} $\ITSM$, $\iit_T$, $(di/dt)_{crit}$, $(dv/dt)_{crit}$, $Q_{rr}(di/dt)$, $t_q$; check $di/dt$ at turn-on};
-\node[blk,below=of s7] (s8) {\textbf{S8 -- RC snubber.} $V_{com,max}$, $I_{RM}$; $\rho\Rightarrow\chi_{max}\Rightarrow C_s$; $R_s=2\zeta_{opt}Z_0$; $dv/dt$, $I_{dis}$, $P_{Rs}$; AC-side RC / MOV for $W_m$};
-\node[dec,below=of s8] (d6) {$V_{RM}\le k_{rep}\VRRM$? \\ $dv/dt$, $I_{dis}$, $P_{Rs}$ acceptable?};
-\node[blk,below=of d6] (s9) {\textbf{S9 -- Fault currents.} $Z_k$, $I''_{k3}$, $I''_{k2}$ (shorted device), $\kappa$, $i_p$; DC-side short through $2\Lk+L$};
-\node[blk,below=of s9] (s10) {\textbf{S10 -- Fuse pre-selection.} $I_{Fn}\ge k_F\,\ITrms$, $U_{Fn}\ge\Vll(1+\Delta V_+)$, breaking capacity $\ge I''_k$, $\hat U_{arc}$};
-\node[dec,below=of s10] (d4) {\textbf{S11:} $\iit_{tot,F}(U_2,I''_{k2})\le k_s\iit_T$? \\ $\hat U_{arc}\le\VRSM$? no melting at $I_{ol}$, $t_{ol}$?};
-\node[blk,below=of d4] (s12) {\textbf{S12 -- DC filter.} $A_6(\alpha_{max})$; $LC\ge(A_6/\Delta\hat v+1)/\omega_6^2$; $L\ge A_6/(\omega_6 I_{d,min})$; $f_0$ vs $f$, $2f$, $6f$, $f_c$; $\zeta_{min}$};
-\node[dec,below=of s12] (d5) {$f_0$ placement, $\zeta_{min}$ acceptable?};
-\node[blk,below=of d5] (s13) {\textbf{S13 -- Filter ratings.} $L$: $\Id$, $\Delta\hat I_L$, saturation at $i_p$; $C$: $V_C\ge k_C\Vdo(1+\Delta V_+)$, $I_{C,rms}$, ESR; precharge / soft-start};
-\node[blk,below=of s13] (s14) {\textbf{S14 -- Verification.} $I_1$, $I_h$, THD$_i$, $Q_1$ compensation, upstream selectivity, snubber ($v_T$ measured), EMC};
-\node[term,below=of s14] (end) {Design frozen};
-
-\foreach \a/\b in {start/s2,s2/s3,s3/d1,d1/s4,s4/d2,d2/s5,s5/s6,s6/d3,s7/s8,s8/d6,d6/s9,s9/s10,s10/d4,d4/s12,s12/d5,d5/s13,s13/s14,s14/end}
-  \draw[arr] (\a) -- (\b);
-\foreach \d in {d1,d2,d4,d5,d6}
-  \node[ylbl,anchor=north west] at ($(\d.south)+(1mm,0)$) {yes};
-% column connector: d3 (yes) -> gap -> s7
-\coordinate (gap1) at ($(start.east)!0.5!(s7.west)$);
-\coordinate (gap2) at ($(gap1)+(-3.5mm,0)$);
-\coordinate (gap3) at ($(gap1)+(-7mm,0)$);
-\coordinate (top1) at ($(start.north)+(0,5mm)$);
-\coordinate (top2) at ($(start.north)+(0,9mm)$);
-\coordinate (top3) at ($(start.north)+(0,13mm)$);
-\draw[arr] (d3.south) -- ++(0,-4mm) node[ylbl,pos=0.5,right]{yes} -| (gap1 |- top1) -| (s7.north);
-% ---------- back loops, left column ----------
-\coordinate (chL) at ($(s2.west)+(-5mm,0)$);
-\coordinate (chL2) at ($(s2.west)+(-10mm,0)$);
-\draw[back] (d1.west) -- (chL |- d1.west) node[lbl,pos=0.5,above]{no} -- (chL |- s2.west) -- (s2.west);
-\draw[back] (d2.west) -- (chL2 |- d2.west) node[lbl,pos=0.5,above]{no} -- (chL2 |- s2.south west) node[vlbl,pos=0.6]{$\Vll$, taps, $\uk$} -- ($(s2.south west)+(0,2mm)$);
-\draw[back] (d3.west) -- (chL |- d3.west) node[lbl,pos=0.5,above]{no} -- (chL |- s6.west) node[vlbl,pos=0.5]{device, cooling} -- (s6.west);
-% ---------- back loops, right column ----------
-\coordinate (chR) at ($(s7.east)+(5mm,0)$);
-\coordinate (chR2) at ($(s7.east)+(10mm,0)$);
-\coordinate (chR3) at ($(s7.east)+(15mm,0)$);
-\coordinate (chR4) at ($(s7.east)+(20mm,0)$);
-\draw[back] (d6.east) -- (chR |- d6.east) node[lbl,pos=0.5,above]{no} -- (chR |- s8.east) node[vlbl,pos=0.5]{$C_s$, $R_s$\\class (S5)} -- (s8.east);
-\draw[back] (d4.east) -- (chR2 |- d4.east) node[lbl,pos=0.5,above]{no} -- (chR2 |- s7.east) node[vlbl,pos=0.5]{other fuse / larger device} -- (s7.east);
-\draw[back] (d4.east) -- (chR3 |- d4.east) -- (chR3 |- top2) node[vlbl,pos=0.5]{larger $\Xk$} -- (gap2 |- top2) -- (gap2 |- s3.east) -- (s3.east);
-\draw[back] (d5.east) -- (chR |- d5.east) node[lbl,pos=0.5,above]{no} -- (chR |- s12.east) node[vlbl,pos=0.5]{$L/C$ split,\\damping, $r_{pp}$} -- (s12.east);
-\draw[back] (d5.east) -- (chR4 |- d5.east) -- (chR4 |- top3) node[vlbl,pos=0.5]{lower $\alpha_{max}$ (taps)} -- (gap3 |- top3) -- (gap3 |- s4.east) -- (s4.east);
-\end{tikzpicture}}
-\caption{Sizing path. Solid: forward steps; dashed red: iteration loops. Left column S1--S6, right column S7--S14.}
+\input{figures/fig_flow}
+\caption{Sizing path. Solid: forward steps; dashed red: iteration loops, labelled with what is changed (a return to an earlier column is named in the label). Left column S1--S6, right column S7--S14.}
 \label{fig:flow}
 \end{figure}
 
@@ -245,7 +192,7 @@ Turn-on current slope of the incoming thyristor (natural commutation, snubber di
 \hat V_{2,max} &= \sqrt2\,\Vll(1+\Delta V_+), \qquad
 \VRRM = \VDRM \ge k_v\,\hat V_{2,max}, \qquad k_v = 2.0\ldots2.5 \label{eq:VRRM}\\
 V_{clamp} &\le \VRRM \;\rt{(MOV / snubber transient level)}, \qquad
-\VRSM \ge \hat U_{arc}(U_2) \;\rt{(fuse arc voltage, Sec.~\ref{sec:fuses})}
+\VRSM \ge \tfrac{\sqrt3}{2}\hat V_{2,max} + \tfrac12\textstyle\sum\hat U_{arc} \;\rt{(fuse clearing, \eqref{eq:Uarc})}
 \end{align}
 $k_v\approx2.0$ is acceptable when transients are clamped and verified; $k_v\approx2.5$ otherwise. Standard classes: 1200, 1400, 1600, 1800, 2200, 2800, 4500, 6500~V. The class also fixes the room left to the snubber: the repetitive peak at turn-off is $F\,\hat V_{2,max}\sin(\alpha+\mu)_{max}$ with $F \approx 1.2\ldots1.5$ (Sec.~\ref{sec:snubber}), so that with $k_v = 2$ and a bridge that can run at $\alpha+\mu \approx \SI{90}{\degree}$ the budget \eqref{eq:budget} cannot be met with a practical snubber.
 
@@ -331,27 +278,8 @@ $F_{min}$ & -- & -- & 1.18 & 1.33 & 1.51 & 1.69 & 1.88 & 2.26 & 2.65 & 3.05 \\
 
 \begin{figure}[htb]
 \centering
-\begin{tikzpicture}
-\begin{axis}[width=0.62\textwidth, height=0.40\textwidth,
-  xlabel={$\zeta_s = R_s/(2Z_0)$}, ylabel={$F = V_{RM}/V_{com}$},
-  xmin=0.2, xmax=1.5, ymin=1, ymax=3, grid=major, grid style={gray!25},
-  legend pos=outer north east, legend cell align=left, legend style={font=\scriptsize},
-  every axis plot/.append style={thick}]
-\addplot[black] coordinates {(0.20,1.572) (0.25,1.506) (0.30,1.451) (0.35,1.404) (0.40,1.364) (0.45,1.329) (0.50,1.298) (0.55,1.272) (0.60,1.249) (0.65,1.228) (0.70,1.210) (0.75,1.194) (0.80,1.180) (0.85,1.167) (0.90,1.155) (0.95,1.145) (1.00,1.135) (1.05,1.127) (1.10,1.119) (1.15,1.112) (1.20,1.105) (1.25,1.099) (1.30,1.094) (1.35,1.089) (1.40,1.084) (1.45,1.080) (1.50,1.076)};
-\addlegendentry{$\chi=0$}
-\addplot[blue!70!black] coordinates {(0.20,1.649) (0.25,1.577) (0.30,1.516) (0.35,1.465) (0.40,1.421) (0.45,1.383) (0.50,1.350) (0.55,1.321) (0.60,1.296) (0.65,1.274) (0.70,1.255) (0.75,1.238) (0.80,1.224) (0.85,1.211) (0.90,1.200) (0.95,1.191) (1.00,1.184) (1.05,1.179) (1.10,1.177) (1.15,1.181) (1.20,1.201) (1.25,1.250) (1.30,1.300) (1.35,1.350) (1.40,1.400) (1.45,1.450) (1.50,1.500)};
-\addlegendentry{$\chi=0.5$}
-\addplot[teal!70!black] coordinates {(0.20,1.867) (0.25,1.785) (0.30,1.717) (0.35,1.660) (0.40,1.614) (0.45,1.576) (0.50,1.546) (0.55,1.524) (0.60,1.511) (0.65,1.506) (0.70,1.514) (0.75,1.541) (0.80,1.601) (0.85,1.700) (0.90,1.800) (0.95,1.900) (1.00,2.000) (1.05,2.100) (1.10,2.200) (1.15,2.300) (1.20,2.400) (1.25,2.500) (1.30,2.600) (1.35,2.700) (1.40,2.800) (1.45,2.900) (1.50,3.000)};
-\addlegendentry{$\chi=1$}
-\addplot[orange!80!black] coordinates {(0.20,2.171) (0.25,2.081) (0.30,2.009) (0.35,1.954) (0.40,1.913) (0.45,1.887) (0.50,1.876) (0.55,1.884) (0.60,1.914) (0.65,1.980) (0.70,2.100) (0.75,2.250) (0.80,2.400) (0.85,2.550) (0.90,2.700) (0.95,2.850) (1.00,3.000) (1.05,3.150) (1.10,3.300) (1.15,3.450) (1.20,3.600) (1.25,3.750) (1.30,3.900) (1.35,4.050)};
-\addlegendentry{$\chi=1.5$}
-\addplot[red!70!black] coordinates {(0.20,2.520) (0.25,2.423) (0.30,2.350) (0.35,2.299) (0.40,2.269) (0.45,2.261) (0.50,2.280) (0.55,2.332) (0.60,2.431) (0.65,2.600) (0.70,2.800) (0.75,3.000) (0.80,3.200)};
-\addlegendentry{$\chi=2$}
-\addplot[black,dashed,mark=*,mark size=1.2pt] coordinates {(1.09,1.177) (0.79,1.333) (0.64,1.506) (0.56,1.688) (0.51,1.876) (0.44,2.261) (0.40,2.653)};
-\addlegendentry{$\zeta_{opt}(\chi)$}
-\end{axis}
-\end{tikzpicture}
-\caption{Normalised peak voltage at snap-off versus damping, for several initial-current factors $\chi = I_{RM}Z_0/V_{com}$. On the right of each minimum the curve becomes the straight line $2\zeta_s\chi = R_sI_{RM}/V_{com}$ (initial step).}
+\input{figures/fig_snubF}
+\caption{Normalised peak voltage at snap-off versus damping, for several initial-current factors $\chi = I_{RM}Z_0/V_{com}$ (data of \texttt{b6c\_theory\_figs.py}). On the right of each minimum the curve becomes the straight line $2\zeta_s\chi = R_sI_{RM}/V_{com}$ (initial step). Dashed: locus of the optimum $(\zeta_{opt}, F_{min})$; dot: design point of the worked example (Sec.~\ref{sec:example}).}
 \label{fig:snubF}
 \end{figure}
 
@@ -367,7 +295,7 @@ V_{RM} \le V_{RM,adm} = k_{rep}\VRRM, \quad k_{rep} = 0.5\ldots0.6, \qquad
 C_s \ge 2\Lk\left(\frac{I_{RM}}{\chi_{max}V_{com,max}}\right)^{2}, \qquad
 C_s \ge 2\Lk\left(\frac{I_{RM}}{\Delta V_C}\right)^{2},\ \Delta V_C = V_{RM,adm}-V_{com} \;\rt{(energy bound)} \label{eq:Cs}
 \end{equation}
-The energy bound needs no table and is always on the safe side, by a factor of about 3 to 5 on $C_s$ for $\rho = 1.3\ldots2$; it is the natural choice for diode bridges and small $\alpha$, where $V_{com}$ is small and $\chi$ large. As $V_{com}\to\hat V_{2,max}$ the step $V_{com}$ alone overshoots ($F\ge1.2$ for practical damping), and below $\rho\approx1.3$ no practical snubber meets the budget: raise the class (S5).
+The energy bound needs no table and, with $R_s$ chosen by C3, is on the safe side by a factor of about 3 to 5 on $C_s$ for $\rho = 1.3\ldots2$: it corresponds to $\chi = \rho-1$, and $F_{min}(\chi) < 1+\chi$. It is not a bound for an undamped or a strongly overdamped snubber (at $R_s = 0$, $F = 1+\sqrt{1+\chi^2} > 1+\chi$). It is the natural choice for diode bridges and small $\alpha$, where $V_{com}$ is small and $\chi$ large. As $V_{com}\to\hat V_{2,max}$ the step $V_{com}$ alone overshoots ($F\ge1.2$ for practical damping), and below $\rho\approx1.3$ no practical snubber meets the budget: raise the class (S5).
 \item \textbf{Resistance.} Optimum damping for the chosen $C_s$:
 \begin{equation}
 R_s = 2\,\zeta_{opt}(\chi)\,Z_0 \;\rt{($\zeta_{opt}\approx0.5\ldots0.8$, i.e.\ $R_s\approx(1\ldots1.6)\,Z_0$, for $\chi = 0.75\ldots1.5$)} \label{eq:Rs}
@@ -375,8 +303,11 @@ R_s = 2\,\zeta_{opt}(\chi)\,Z_0 \;\rt{($\zeta_{opt}\approx0.5\ldots0.8$, i.e.\ $
 A larger $R_s$ (as in tables for small bridges) builds the overvoltage itself through the step $R_sI_{RM}$.
 \item \textbf{$dv/dt$.} Forward voltage steps $\Delta V$ applied through $2\Lk$ to a blocking thyristor (initial current zero):
 \begin{equation}
-\left(\frac{dv}{dt}\right)_{max} = g(\zeta_s)\,\omega_{0s}\Delta V \stackrel{\zeta_s\ge0.5}{=} \frac{R_s\Delta V}{2\Lk} \le \frac{(dv/dt)_{crit}}{k_{dv}}, \quad
-k_{dv}\approx2 \;\Rightarrow\; R_s \le \frac{2\Lk\,(dv/dt)_{crit}}{k_{dv}\,\hat V_{2,max}} \label{eq:dvdt}
+\begin{gathered}
+\left(\frac{dv}{dt}\right)_{max} = g(\zeta_s)\,\omega_{0s}\Delta V \le \frac{(dv/dt)_{crit}}{k_{dv}}, \qquad k_{dv}\approx2\\
+\zeta_s\ge0.5:\quad g = 2\zeta_s,\quad \left(\frac{dv}{dt}\right)_{max} = \frac{R_s\Delta V}{2\Lk} \;\Rightarrow\; R_s \le \frac{2\Lk\,(dv/dt)_{crit}}{k_{dv}\,\hat V_{2,max}}
+\end{gathered}
+\label{eq:dvdt}
 \end{equation}
 $g = 2\zeta_s$ for $\zeta_s\ge0.5$ (maximum at $t=0^+$), $g\approx0.8\ldots0.9$ for $\zeta_s = 0.3\ldots0.4$. $\Delta V = \hat V_{2,max}$ is conservative: the notches caused by the commutations of the other arms are about $\tfrac12\hat V_2\sin\alpha$ per step. The step $R_sI_{RM}$ at snap-off is in the reverse direction and is covered by C1; in rectifier operation the forward voltage returns on the outgoing device at grid rate.
 \item \textbf{Turn-on discharge.} At firing $C_s$, charged to $V_T(\alpha)\approx\hat V_2\sin\alpha$, discharges through $R_s$ and the thyristor:
@@ -390,7 +321,7 @@ $I_{dis}$ adds to \eqref{eq:didt}; it must stay small compared with the on-state
 \begin{equation}
 P_{Rs} \approx f\left[\tfrac78\,C_s\hat V_2^2\left(\sin^2\alpha + \sin^2(\alpha+\mu)\right) + E_L\right] \le f\left(1.75\,C_s\hat V_2^2 + E_L\right) \label{eq:PRs}
 \end{equation}
-The charging current at grid frequency, $\omega C_s\hat V_2$, adds $R_s(\omega C_s\hat V_2)^2/2$ (negligible). Rate $R_s$ for the steady-state worst case ($\alpha_{max}$) and check its thermal transient at $\alpha\approx\SI{90}{\degree}$ (soft start, current limit). A switched simulation of the bridge with ideal thyristors and the data of the worked example (\texttt{b6c\_snubber\_sim.py}) gives $P_{Rs}$ within \SI{6}{\percent} of \eqref{eq:PRs} without $E_L$ for $\alpha = 10\ldots\SI{80}{\degree}$, a forward $dv/dt$ below \SI{40}{\percent} of the bound \eqref{eq:dvdt}, and at $\alpha = \SI{80}{\degree}$ a reverse peak of $1.24\,\hat V_2$ without recovery, against $1.22\,\hat V_2$ from Table~\ref{tab:snubF} ($\chi = 0$).
+The charging current at grid frequency, $\omega C_s\hat V_2$, adds $R_s(\omega C_s\hat V_2)^2/2$ (about \SI{1}{W} in the example, negligible). Rate $R_s$ for the steady-state worst case ($\alpha_{max}$) and check its thermal transient at $\alpha\approx\SI{90}{\degree}$ (soft start, current limit). A switched simulation of the bridge with ideal thyristors and the data of the worked example (\texttt{b6c\_snubber\_sim.py}) gives $P_{Rs}$ within \SI{6}{\percent} of \eqref{eq:PRs} without $E_L$ for $\alpha = 10\ldots\SI{80}{\degree}$, a forward $dv/dt$ below \SI{40}{\percent} of the bound \eqref{eq:dvdt}, and at $\alpha = \SI{80}{\degree}$ a reverse peak of $1.24\,\hat V_2$ without recovery, against $1.22\,\hat V_2$ from Table~\ref{tab:snubF} ($\chi = 0$).
 \item \textbf{Ratings.}
 \begin{align}
 C_s:&\quad V_{C} \ge V_{RM}\ \rt{(repetitive peak; AC component $\approx\hat V_{2,max}$)}, \qquad
@@ -420,10 +351,12 @@ I_{Fn} &\ge k_F\,\ITrms = k_F\frac{\Id}{\sqrt3}, \qquad
 k_F = k_T\,k_{cool}\,k_{cyc} \approx 1.2\ldots1.5 \label{eq:IFn}\\
 U_{Fn} &\ge \Vll(1+\Delta V_+) \;\rt{(AC rating; the arm sees the line voltage)}, \qquad
 I_{cn} \ge I''_{k,max} \;\rt{(breaking capacity)} \label{eq:UFn}\\
-\hat U_{arc}(U_2) &\le \VRSM \;\rt{(conservative; better $\le\VRRM$)} \label{eq:Uarc}\\
+\VRSM &\ge \tfrac{\sqrt3}{2}\hat V_{2,max} + \tfrac12\textstyle\sum\hat U_{arc}(U_2) \;\rt{(blocking devices while the fuses of the fault loop clear)} \label{eq:Uarc}\\
+&\Rightarrow\ \hat U_{arc} \le 2\VRSM - \sqrt3\,\hat V_{2,max} \;\rt{(one fuse arcing)}, \qquad
+\hat U_{arc} \le \VRSM - 0.87\,\hat V_{2,max} \;\rt{(each, both arcing)} \notag\\
 P_F &\approx P_{Fn}\left(\frac{\ITrms}{I_{Fn}}\right)^{m},\ m\approx1.6\ldots2 \;\rt{(fuse losses, add to cooling; fuse temperature reduces $\iit_{pa}$)} \label{eq:PF}
 \end{align}
-$k_T$: ambient / adjacent-component temperature; $k_{cool}$: forced-air or liquid cooling of the fuse (manufacturer data); $k_{cyc}$: cyclic-load fatigue derating (operation at 0.6--0.8 of $I_{Fn}$ for strongly cyclic duty). In a symmetric bridge the arc overvoltage divides over the loop inductances, so healthy devices see only part of $\hat U_{arc}$; \eqref{eq:Uarc} is the usual conservative rule unless a fault-loop simulation is available.
+$k_T$: ambient / adjacent-component temperature; $k_{cool}$: forced-air or liquid cooling of the fuse (manufacturer data); $k_{cyc}$: cyclic-load fatigue derating (operation at 0.6--0.8 of $I_{Fn}$ for strongly cyclic duty). The two inductances of the fault loop share the arc voltage: while the fuses clear, the blocking devices see the voltage of the third phase against the midpoint of the faulted pair, $\tfrac32e$ (at most $\tfrac{\sqrt3}{2}\hat V_2$), plus half the sum of the arc voltages in the loop, in reverse or in forward direction ($V_{DSM}$ for the latter). Both arm fuses of the loop carry the fault current and usually arc together, each at about $U_2/2$, with less than its catalogue arc voltage at $U_2$; the older rule $\hat U_{arc}(U_2)\le\VRSM$ covers one arcing fuse only. A fault-loop simulation with the manufacturer's arc model replaces \eqref{eq:Uarc} when the margin is small.
 
 \subsection{Fault cases and prospective currents}\label{sec:faults}
 \begin{align}
@@ -485,17 +418,17 @@ f_0 \ge (3\ldots5)\,f_{c} \;\rt{(current-loop bandwidth)} \\
 \zeta &= \frac{1}{2R}\sqrt{\frac{L}{C}} \;\rt{(load damping, worst at light load $R_{max}$)}, \qquad
 \zeta_{min} \ge 0.3\ldots0.5, \qquad
 |H|_{max} \approx \frac{1}{2\zeta\sqrt{1-\zeta^2}} \label{eq:zeta}\\
-R_{d,opt} &= \sqrt{\frac{L}{C}}\sqrt{\frac{(2+n)(4+3n)}{2n^2(4+n)}}, \qquad
-|H|_{max} = \sqrt{\frac{2(2+n)}{n}}, \qquad n = \frac{C_d}{C} \;\rt{($R_d$--$C_d$ branch parallel to $C$)} \label{eq:Rd}\\
+R_{d} &= R_0\sqrt{\frac{(n+1)(n+2)}{2n^2}} \;\Rightarrow\; |H|_{max} = 1+\frac{2}{n} \;\rt{(minimum peak of $|H|$)}, \qquad n = \frac{C_d}{C},\quad R_0 = \sqrt{\frac{L}{C}} \notag\\
+R_{d} &= R_0\sqrt{\frac{(2+n)(4+3n)}{2n^2(4+n)}} \;\Rightarrow\; \|Z_o\|_{max} = R_0\,\frac{\sqrt{2(2+n)}}{n} \;\rt{(minimum peak of the output impedance \cite{erickson})} \label{eq:Rd}\\
 \zeta_{p} &= \frac{1}{2R_{p}}\sqrt{\frac{L}{C}} \;\rt{($R_p$ parallel to $L$; zero at $R_p/L$, attenuation $\to 1/(\omega R_p C)$ above it)} \\
 |H(j\omega)|,\ &|H(j2\omega)| \;\rt{evaluated with $\zeta_{min}$ ($f$, $2f$ components from unbalance and firing asymmetry)}
 \end{align}
-If $\zeta_{min}$ is not met by the load alone, add a damping network ($R_d$--$C_d$ branch with $n = 3\ldots5$ is the usual choice; $R_p$--$L_p$ across $L$ if the DC-side capacitance must stay small, see \cite{erickson}) or provide active damping in the current controller. The controller bandwidth of a line-commutated bridge is limited by the firing delay ($T_d\approx 1/(12f)\ldots1/(6f)$), so $f_c$ is typically \SIrange{10}{30}{Hz} at \SI{50}{Hz}; the window $f_c \ll f_0 \ll 6f$ is narrow and must be checked explicitly.
+The first $R_d$ minimises the peak of the voltage transfer $|H|$ (all no-load curves cross at $|H| = 1+2/n$); the second, the peak of the output impedance seen by the load, and gives $|H|_{max}\approx\sqrt{2(2+n)/n}$ ($1.83/1.69/1.62$ for $n = 3/4/5$). If $\zeta_{min}$ is not met by the load alone, add a damping network ($R_d$--$C_d$ branch with $n = 3\ldots5$ is the usual choice, $C_d$ rated for the same DC voltage as $C$ and for its share of the ripple current; $R_p$--$L_p$ across $L$ if the DC-side capacitance must stay small, see \cite{erickson}) or provide active damping in the current controller. The controller bandwidth of a line-commutated bridge is limited by the firing delay ($T_d\approx 1/(12f)\ldots1/(6f)$), so $f_c$ is typically \SIrange{10}{30}{Hz} at \SI{50}{Hz}; the window $f_c \ll f_0 \ll 6f$ is narrow and must be checked explicitly.
 
 \subsection{Component ratings, precharge}
 \begin{align}
-\text{Inductor:}\quad & I_{L,dc} = \Id, \qquad I_{L,rms}^2 = \Id^2 + \tfrac12\Delta\hat I_L^2, \qquad
-I_{sat} > \max(i_p,\ I_{ol}), \qquad W_L = \tfrac12 L\Id^2 \label{eq:Lrat}\\
+\text{Inductor:}\quad & I_{L,dc} = \Id, \qquad I_{L,rms}^2 = \Id^2 + \tfrac12\Delta\hat I_L^2, \qquad W_L = \tfrac12 L\Id^2 \notag\\
+& I_{sat} > \max(I_{ol},\ i_{L,f}), \qquad i_{L,f} \approx \Id + \left(\frac{di}{dt}\right)_{fault,DC} t_{prot} \le \kappa\sqrt2\,I''_{k3} \;\rt{(DC-side short, \eqref{eq:didtf})} \label{eq:Lrat}\\
 \text{Capacitor:}\quad & V_{C} \ge k_C\,\Vdo(1+\Delta V_+),\ k_C=1.1\ldots1.2 \;\rt{($\alpha\to0$ control fault)} \label{eq:Crat}\\
 & I_{C,rms} \approx \frac{\Delta\hat I_L}{\sqrt2} \;\rt{(dominant harmonic)}, \qquad P_C = I_{C,rms}^2\,ESR, \qquad \Delta v_{C,pp} = 2A_6|H(\omega_6)| \\
 \text{Load step:}\quad & \Delta\hat v_C \approx \Delta I\sqrt{\frac{L}{C}} \;\rt{(load rejection, undamped; reduced by damping and control)} \label{eq:step}\\
@@ -537,9 +470,10 @@ $L_\sigma$ (snubber loop) & tens of nH & at the device, inside the fuse \\
 AC side & RC or MOV for $W_m = i_0S_T/(2\omega)$ & arm snubbers alone insufficient \\
 $k_F$ (fuse derating) & 1.2--1.5 & temperature, cooling, cyclic duty \\
 $k_s$ ($\iit$ margin) & 0.7--0.8 & fuse $\iit_{tot}$ at actual $U_2$ \\
-$\hat U_{arc}$ & $\le\VRSM$ & conservative \\
+$\hat U_{arc}$ & $\le\VRSM - 0.87\,\hat V_{2,max}$ & per fuse, both loop fuses arcing \\
 $f_0$ & $\le 2f$ (i.e. $6f/3$), away from $f$, $2f$ & attenuation $\ge 8$ at $6f$ \\
 $\zeta_{min}$ & 0.3--0.5 & at minimum load \\
+$R_d$--$C_d$ & $n = 3\ldots5$, $R_d\approx R_0$ & $|H|_{max} = 1+2/n$ \\
 $L$ & $(1.2\ldots1.5)\,L_{min}$ & continuous conduction at $I_{d,min}$ \\
 $V_C$ & $(1.1\ldots1.2)\,\Vdo(1+\Delta V_+)$ & control fault at $\alpha\to0$ \\
 $THD_i$ & \SI{31}{\percent} & ideal six-pulse; $I_h\approx I_1/h$ \\
@@ -549,7 +483,7 @@ Start & soft-start from $\alpha\approx\SI{90}{\degree}$ & or precharge circuit \
 \end{center}
 
 %=====================================================================
-\section{Worked example}
+\section{Worked example}\label{sec:example}
 Specification: $\Vd = \SI{440}{V}$, $\Id = \SI{1000}{A}$, $I_{d,min} = \SI{100}{A}$, overload $1.5\times$ for \SI{60}{s}, grid $\SI{400}{V}\pm\SI{10}{\percent}$, \SI{50}{Hz}, transformer $\uk = \SI{6}{\percent}$, $\ur = \SI{1}{\percent}$, $i_0 = \SI{1.5}{\percent}$ (assumed), $\alpha_{min} = \SI{10}{\degree}$, $r_{pp} = \SI{3}{\percent}$, soft start from $\alpha\approx\SI{90}{\degree}$. Representative thyristor data (not a specific part): $V_{T0} = \SI{0.85}{V}$, $r_T = \SI{0.35}{m\ohm}$, $R_{thJC} = \SI{0.030}{K/W}$, $R_{thCH} = \SI{0.010}{K/W}$, $\ITSM = \SI{15}{kA}$ (\SI{10}{ms}) $\Rightarrow$ $\iit_T = \SI{1.13e6}{A^2 s}$; $Q_{rr} = \SI{1.0}{mC}$ at \SI{10}{A/\micro s} and $T_{j,max}$, $S = 0.3$, $(dv/dt)_{crit} = \SI{500}{V/\micro s}$, $(di/dt)_{crit} = \SI{150}{A/\micro s}$. All figures are reproduced by \texttt{b6c\_example\_calc.py}; \texttt{b6c\_snubber\_sim.py} simulates the bridge with its snubbers.
 
 {\small
@@ -573,15 +507,16 @@ S7 & \eqref{eq:didt} & $(di/dt)_{on} = 0.8\ldots\SI{3.4}{A/\micro s}$ ($\alpha =
 S8 & \eqref{eq:Vcom}--\eqref{eq:EL} & Design point $\alpha+\mu = \SI{90}{\degree}$ (soft start, current limit) at $\Id = \SI{1000}{A}$: $V_{com} = \SI{602}{V}$, $(di/dt)_{off} = \SI{5.8}{A/\micro s}$, $Q_{rr} = \SI{0.76}{mC}$, $I_{RM} = \SI{82}{A}$, $E_L = \SI{0.35}{J}$ \\
  & \eqref{eq:budget}--\eqref{eq:Rs}, Table~\ref{tab:snubF} & $V_{RM,adm} = 0.55\times1600 = \SI{880}{V}$, $\rho = 1.46$ $\Rightarrow$ $\chi_{max} = 0.94$, $C_s \ge \SI{2.2}{\micro F}$ (energy bound \SI{9.1}{\micro F}) $\Rightarrow$ $C_s = \SI{2.7}{\micro F}$; $Z_0 = \SI{6.2}{\ohm}$, $\chi = 0.85$, $\zeta_{opt} = 0.72$ $\Rightarrow$ $R_s = \SI{8.2}{\ohm}$ ($\zeta_s = 0.66$, $f_{0s} = \SI{9.5}{kHz}$); $V_{RM} = \SI{847}{V} = 0.53\,\VRRM$ \\
  & \eqref{eq:dvdt}, \eqref{eq:Idis} & $(dv/dt)_{max} = \SI{47}{V/\micro s}$ ($R_s \le \SI{43}{\ohm}$ with $k_{dv} = 2$); $I_{dis} = \SI{73}{A}$, $E_{dis} = \SI{0.49}{J}$; at the S4 points ($\alpha+\mu = 23/34/\SI{41}{\degree}$): $V_{RM} = 314/465/\SI{582}{V}$ \\
- & \eqref{eq:PRs}--\eqref{eq:Rrat} & $P_{Rs} = 9/25/\SI{43}{W}$ at the S4 points, \SI{103}{W} at $\alpha = \SI{90}{\degree}$ (six snubbers: \SI{0.26}{kW} in steady state); $I_{Cs,rms} = \SI{2.3}{A}$ (\SI{3.6}{A} at \SI{90}{\degree}), $\hat\imath_C = \SI{82}{A}$, $E_{pulse} = \SI{0.84}{J}$ $\Rightarrow$ $C_s$: \SI{2.7}{\micro F} PP film, $\ge\SI{1.2}{kV}$ DC, snubber-rated; $R_s$: \SI{8.2}{\ohm}, \SI{100}{W} class, non-inductive \\
+ & \eqref{eq:PRs}--\eqref{eq:Rrat} & $P_{Rs} = 9/25/\SI{43}{W}$ at the S4 points (with the $E_L$ of each point, $0.06/0.13/\SI{0.19}{J}$), \SI{103}{W} at $\alpha = \SI{90}{\degree}$ (six snubbers: \SI{0.26}{kW} in steady state); $I_{Cs,rms} = \SI{2.3}{A}$ (\SI{3.6}{A} at \SI{90}{\degree}), $\hat\imath_C = \SI{82}{A}$, $E_{pulse} = \SI{0.84}{J}$ $\Rightarrow$ $C_s$: \SI{2.7}{\micro F} PP film, $\ge\SI{1.2}{kV}$ DC, snubber-rated; $R_s$: \SI{8.2}{\ohm}, \SI{100}{W} class, non-inductive \\
  & Alternative & \SI{1800}{V} class: $V_{RM,adm} = \SI{990}{V}$, $\rho = 1.64$ $\Rightarrow$ $C_s = \SI{1.5}{\micro F}$, $R_s = \SI{10}{\ohm}$, $V_{RM} = \SI{967}{V}$, $P_{Rs} = \SI{28}{W}$ (\SI{65}{W} at \SI{90}{\degree}) \\
  & \eqref{eq:Wm}, \eqref{eq:CY} & $W_m = \SI{13}{J}$; arm snubbers alone ($C_Y = 2C_s = \SI{5.4}{\micro F}$): up to \SI{3.2}{kV} $\Rightarrow$ AC-side RC with $C_Y \ge \SI{49}{\micro F}$ per phase for $\hat V_{max} = 0.75\,\VRRM = \SI{1.2}{kV}$ ($Q_C = \SI{2.3}{kvar}$), or MOVs $\ge\SI{13}{J}$ per operation with margin \\
-S9 & \eqref{eq:Ik3}--\eqref{eq:didtf} at $V_{1,max}$ & $Z_k = \SI{16.7}{m\ohm}$, $X/R = 6$; $I''_{k3} = \SI{14.8}{kA}$, $I''_{k2} = \SI{12.8}{kA}$; $\kappa = 1.61$, $i_p = \SI{29}{kA}$; device-fault $di/dt = \SI{5.8}{A/\micro s}$; DC-side short $di/dt \approx \SI{0.55}{A/\micro s}$ with $L = \SI{1}{mH}$ \\
+S9 & \eqref{eq:Ik3}--\eqref{eq:didtf} at $V_{1,max}$ & $Z_k = \SI{16.7}{m\ohm}$, $X/R = 6$; $I''_{k3} = \SI{14.8}{kA}$, $I''_{k2} = \SI{12.8}{kA}$; $\kappa = 1.61$, $i_p = \SI{29}{kA}$ (two-phase), \SI{34}{kA} (three-phase); device-fault $di/dt = \SI{5.8}{A/\micro s}$; DC-side short $di/dt \approx \SI{0.55}{A/\micro s}$ with $L = \SI{1}{mH}$ \\
 S10 & \eqref{eq:IFn}--\eqref{eq:Uarc} & $I_{Fn} \ge 1.3\times577 = \SI{751}{A} \Rightarrow \SI{800}{A}$; $U_{Fn} \ge \SI{426}{V} \Rightarrow$ 500 or \SI{690}{V} class; $I_{cn} \ge \SI{15}{kA}$ \\
-S11 & \eqref{eq:coord}--\eqref{eq:nomelt} & Requirement: $\iit_{tot,F}(\SI{426}{V},\,\SI{12.8}{kA}) \le 0.8\times\num{1.13e6} = \SI{0.90e6}{A^2 s}$, $\hat\imath_c \le \SI{15}{kA}$, $\hat U_{arc} \le \VRSM$, $t_m(\SI{866}{A}) \ge \SIrange{3}{5}{min}$ -- verify on the fuse curves \\
+S11 & \eqref{eq:coord}--\eqref{eq:nomelt} & Requirement: $\iit_{tot,F}(\SI{426}{V},\,\SI{12.8}{kA}) \le 0.8\times\num{1.13e6} = \SI{0.90e6}{A^2 s}$, $\hat\imath_c \le \SI{15}{kA}$, $\hat U_{arc} \le \VRSM - \SI{0.52}{kV}$ per fuse (both arcing), $t_m(\SI{866}{A}) \ge \SIrange{3}{5}{min}$ -- verify on the fuse curves \\
 S12 & \eqref{eq:An}, \eqref{eq:LC}, \eqref{eq:Lmin}, \eqref{eq:f0} & $\alpha_{max} = \SI{36.3}{\degree}$, $\Vdo = \SI{575}{V}$: $A_6 = \SI{120}{V}$, $A_{12} = \SI{57}{V}$; $\Delta\hat v_{target} = \SI{6.6}{V}$ $\Rightarrow$ $LC \ge \SI{5.4e-6}{s^2}$ ($f_0 \le \SI{69}{Hz}$); $L_{min} = \SI{0.64}{mH}$ $\Rightarrow$ $L = \SI{1.0}{mH}$, $C = \SI{5.6}{mF}$, $f_0 = \SI{67}{Hz}$ \\
 Check & \eqref{eq:H}, \eqref{eq:zeta} & $|H(6f)| = 0.052$: ripple \SI{12.4}{V} pp = \SI{2.8}{\percent}; 12th adds \SI{0.7}{V}; $\zeta = 0.48$ at full load, $0.05$ at \SI{10}{\percent} load $\Rightarrow$ damping network required; $|H(f)| = 1.2$ (2.2 at \SI{10}{\percent}), $|H(2f)| = 0.53$ (0.82): components at $f$, $2f$ pass -- limit unbalance/asymmetry or move $f_0$ (e.g. $\le\SI{35}{Hz}$ with $C \approx \SI{20}{mF}$) \\
-S13 & \eqref{eq:Lrat}--\eqref{eq:inrush} & $\Delta\hat I_L = \SI{67}{A}$, $I_{C,rms} \approx \SI{47}{A}$; $V_C \ge 1.1\times575 = \SI{633}{V}$ $\Rightarrow$ 700--\SI{800}{V} class; hard start $\hat I_L \approx 1360 + 1000 = \SI{2360}{A}$ $\Rightarrow$ soft-start; undamped load rejection up to \SI{423}{V} $\Rightarrow$ damping + control \\
+ & \eqref{eq:Rd} & $R_0 = \SI{0.42}{\ohm}$; $n = 4$: $C_d = \SI{22}{mF}$ (same voltage class as $C$), $R_d = \SI{0.41}{\ohm}$ $\Rightarrow$ $|H|_{max} = 1.5$ at no load; with the output-impedance optimum $R_d = \SI{0.26}{\ohm}$: $\|Z_o\|_{max} = \SI{0.37}{\ohm}$, $|H|_{max} = 1.69$. $C_d = 4C$ is large: an $R_p$--$L_p$ branch across $L$ or active damping may cost less \\
+S13 & \eqref{eq:Lrat}--\eqref{eq:inrush} & $\Delta\hat I_L = \SI{67}{A}$, $I_{C,rms} \approx \SI{47}{A}$; $V_C \ge 1.1\times575 = \SI{633}{V}$ $\Rightarrow$ 700--\SI{800}{V} class; hard start $\hat I_L \approx 1360 + 1000 = \SI{2360}{A}$ $\Rightarrow$ soft-start; undamped load rejection: $\Delta\hat v_C\approx\SI{423}{V}$ $\Rightarrow$ damping and control; $I_{sat} > i_{L,f} \approx \SI{1}{kA} + \SI{0.545}{A/\micro s}\times\SI{10}{ms} = \SI{6.5}{kA}$ ($t_{prot} = \SI{10}{ms}$; $I_{ol} = \SI{1.5}{kA}$) \\
 S14 & \eqref{eq:I1}--\eqref{eq:THD} & $I_1 = \SI{780}{A}$, $I_5 = \SI{156}{A}$, $I_7 = \SI{111}{A}$, $I_{11} = \SI{71}{A}$, $THD_i = \SI{31}{\percent}$ \\
 \end{longtable}}
 
