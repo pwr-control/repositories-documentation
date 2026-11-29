@@ -104,21 +104,33 @@ print(f"S2-S3: {it+1} iterations  Vdo={Vdo:.1f} V  V2={V2:.1f} V  n={V1/V2:.3f} 
 print(f"       Xk={Xk*1e3:.2f} mOhm  Lk={Lk*1e6:.1f} uH  Rk={Rk*1e3:.2f} mOhm  Dx={Dx:.1f} V  Dr={Dr:.1f} V  Dt={Dt:.2f} V")
 
 # ---------------- S4: operating points (Sec. 3) ----------------
-A6max = 0.0
-ops = []
-for g, lab in [(1-dVm, 'min'), (1.0, 'nom'), (1+dVp, 'max')]:
+def op_point(g, Idc):
+    """Firing angle, overlap, displacement factor, reactive power and output harmonics at the grid voltage
+    g*V1 and the DC current Idc (drops at that current)."""
     Vdog, V2g = Vdo*g, V2*g
-    a = np.arccos((Vd + Dx + Dr + Dt)/Vdog)
-    mu = np.arccos(np.cos(a) - np.sqrt(2)*Xk*Id/V2g) - a
+    a = np.arccos((Vd + 3/pi*Xk*Idc + 2*Rk*Idc + 2*(VT0 + rT*Idc))/Vdog)
+    mu = np.arccos(np.cos(a) - np.sqrt(2)*Xk*Idc/V2g) - a
     cosphi = (np.cos(a) + np.cos(a+mu))/2
-    Q = Vd*Id*np.tan(np.arccos(cosphi))
+    Q = Vd*Idc*np.tan(np.arccos(cosphi))
     A6 = 2*Vdog*np.sqrt(1 + 35*np.sin(a)**2)/35
     A12 = 2*Vdog*np.sqrt(1 + 143*np.sin(a)**2)/143
     didt = np.sqrt(2)*V2g*np.sin(a)/(2*Lk)
-    ops.append((lab, V2g, a, mu))
-    print(f"S4 grid {lab}: alpha={np.rad2deg(a):.1f} deg  mu={np.rad2deg(mu):.1f} deg  cosphi1={cosphi:.3f}  Q1={Q/1e3:.0f} kvar  A6={A6:.1f} V  A12={A12:.1f} V  di/dt_on={didt/1e6:.1f} A/us")
+    return dict(V2=V2g, Vdo=Vdog, a=a, mu=mu, cosphi=cosphi, Q=Q, A6=A6, A12=A12, didt=didt, Id=Idc)
+
+
+ops = []                                     # the three grid voltages at rated current
+for g, lab in [(1-dVm, 'min'), (1.0, 'nom'), (1+dVp, 'max')]:
+    o = op_point(g, Id)
+    ops.append((lab, o['V2'], o['a'], o['mu']))
+    print(f"S4 grid {lab}, Id={Id:.0f} A: alpha={np.rad2deg(o['a']):.1f} deg  mu={np.rad2deg(o['mu']):.1f} deg  cosphi1={o['cosphi']:.3f}"
+          f"  Q1={o['Q']/1e3:.0f} kvar  A6={o['A6']:.1f} V  A12={o['A12']:.1f} V  di/dt_on={o['didt']/1e6:.1f} A/us")
     if lab == 'max':
-        amax, Vdomax, A6max, A12max = a, Vdog, A6, A12
+        opfl = o                             # full load at the highest grid voltage
+# largest firing angle in steady state: highest grid voltage, lightest load (eq. alpha); the filter is sized here
+opll = op_point(1+dVp, Idmin)
+amax, mumax, Vdomax, A6max, A12max = opll['a'], opll['mu'], opll['Vdo'], opll['A6'], opll['A12']
+print(f"S4 grid max, Id={Idmin:.0f} A: alpha_max={np.rad2deg(amax):.1f} deg  mu={np.rad2deg(mumax):.1f} deg  cosphi1={opll['cosphi']:.3f}"
+      f"  Q1={opll['Q']/1e3:.0f} kvar  A6={A6max:.1f} V  A12={A12max:.1f} V  di/dt_on={opll['didt']/1e6:.1f} A/us")
 
 # ---------------- S5-S6: thyristor (Sec. 4) ----------------
 Vpk = np.sqrt(2)*V2*(1+dVp)
@@ -180,16 +192,28 @@ for lab, V2g, a, mu in ops:
     P = snubber_loss(Cs, np.sqrt(2)*V2g, a, mu, EL)
     print(f"    grid {lab}: alpha+mu={np.rad2deg(a+mu):.1f} deg  Vcom={Vc:.0f} V  IRM={IRM:.0f} A  chi={IRM*Z0/Vc:.2f}"
           f"  VRM={F*Vc:.0f} V  EL={EL:.2f} J  P_Rs={P:.0f} W")
+# largest firing angle (highest grid voltage, lightest load): Q_rr of the rated current is kept, hence conservative
+Vc = Vpk*np.sin(amax+mumax)
+didt, Qrr, IRM, EL = recovery(Vc, Lk)
+F, _ = snap_off(zeta, IRM*Z0/Vc)
+print(f"    grid max, Id={Idmin:.0f} A: alpha+mu={np.rad2deg(amax+mumax):.1f} deg  Vcom={Vc:.0f} V  IRM={IRM:.0f} A"
+      f"  chi={IRM*Z0/Vc:.2f}  VRM={F*Vc:.0f} V  EL={EL:.2f} J  P_Rs={snubber_loss(Cs, Vpk, amax, mumax, EL):.0f} W")
+
+
+def loss_ss(Cs_):
+    """Largest steady-state P_Rs: full load and lightest load at the highest grid voltage."""
+    return max(snubber_loss(Cs_, Vpk, o['a'], o['mu'], recovery(Vpk*np.sin(o['a']+o['mu']), Lk)[3]) for o in (opfl, opll))
+
+
 P90 = snubber_loss(Cs, Vpk, pi/2, 0.0, sd['EL'])
-Pmax = snubber_loss(Cs, Vpk, ops[2][2], ops[2][3], recovery(Vpk*np.sin(ops[2][2]+ops[2][3]), Lk)[3])
-print(f"    P_Rs at alpha=90 deg: {P90:.0f} W ; steady state (alpha_max): {Pmax:.0f} W -> I_Cs,rms={np.sqrt(Pmax/Rs):.2f} A"
+Pmax = loss_ss(Cs)
+print(f"    P_Rs at alpha=90 deg: {P90:.0f} W ; steady state (worst S4 point): {Pmax:.0f} W -> I_Cs,rms={np.sqrt(Pmax/Rs):.2f} A"
       f" ({np.sqrt(P90/Rs):.2f} A at 90 deg)  pulse energy {max(0.5*Cs*Vpk**2, sd['EL'] + 0.5*Cs*Vcom**2):.2f} J"
       f"  Ipk={max(sd['IRM'], Vpk/Rs):.0f} A  six snubbers {6*Pmax:.0f} W")
 for V_, lab in [(1600.0, 'class 1600 V'), (1800.0, 'class 1800 V')]:
     d = snubber_design(V_, Vcom)
     print(f"    trade-off {lab}: VRM,adm={k_rep*V_:.0f} V  Cs={d['Cs']*1e6:.2f} uF  Rs={d['Rs']:.1f} Ohm  VRM={d['VRM']:.0f} V"
-          f"  P_Rs(alpha_max)={snubber_loss(d['Cs'], Vpk, ops[2][2], ops[2][3], recovery(Vpk*np.sin(ops[2][2]+ops[2][3]), Lk)[3]):.0f} W"
-          f"  P_Rs(90)={snubber_loss(d['Cs'], Vpk, pi/2, 0.0, d['EL']):.0f} W")
+          f"  P_Rs(steady)={loss_ss(d['Cs']):.0f} W  P_Rs(90)={snubber_loss(d['Cs'], Vpk, pi/2, 0.0, d['EL']):.0f} W")
 # bridge level: magnetizing energy at primary switch-off, upper bound (all energy into the capacitors,
 # worst distribution among the phases): Vmax^2 = Vpk^2 + 4 Wm/CY
 Wm = i0*ST/(2*w)
@@ -217,20 +241,28 @@ print(f"S11: I2t_T={I2tT:.3e} A2s -> fuse I2t_tot(U2={V2max:.0f} V, {Ik2/1e3:.1f
 # ---------------- S12: filter (Sec. 7) ----------------
 dv = rpp*Vd/2
 LC = (A6max/dv + 1)/w6**2
-Lmin = A6max/(w6*Idmin)
-print(f"S12: alpha_max={np.rad2deg(amax):.1f} deg  A6={A6max:.1f} V  A12={A12max:.1f} V  target amp={dv:.1f} V  LC >= {LC:.3e} s2 (f0 <= {1/(2*pi*np.sqrt(LC)):.1f} Hz)  Lmin={Lmin*1e3:.2f} mH")
-L, C = 1.0e-3, 5.6e-3
+kcc = 3/pi - np.sqrt(3)/2                       # trough of the inductor current below its mean, stiff output voltage
+Lmin = kcc*Vpk*np.sin(amax)/(w*Idmin)           # exact for tan(alpha) >= 2 kcc, i.e. alpha >= 10.1 deg (eq. Lmin)
+Lmin6 = A6max/(w6*Idmin)                        # sixth harmonic alone: exact only for alpha -> 0
+print(f"S12: alpha_max={np.rad2deg(amax):.1f} deg  Vdo={Vdomax:.1f} V  A6={A6max:.1f} V  A12={A12max:.1f} V  target amp={dv:.1f} V"
+      f"  LC >= {LC:.3e} s2 (f0 <= {1/(2*pi*np.sqrt(LC)):.1f} Hz)")
+print(f"     Lmin={Lmin*1e3:.3f} mH (0.0931 Vdo sin(alpha)/(w Idmin); valid above {np.rad2deg(np.arctan(2*kcc)):.1f} deg)"
+      f"  sixth harmonic alone {Lmin6*1e3:.3f} mH  alpha=0: Rmax/(105 w)={Vd/Idmin/(105*w)*1e3:.3f} mH")
+L, C = 1.5e-3, 3.9e-3
 R = Vd/Id
 H = lambda wx, R: 1/abs(1 - wx**2*L*C + 1j*wx*L/R)
 f0 = 1/(2*pi*np.sqrt(L*C))
-print(f"     L={L*1e3} mH  C={C*1e3} mF  f0={f0:.1f} Hz  |H(6f)|={H(w6,R):.4f} -> ripple pp={2*A6max*H(w6,R):.1f} V ({2*A6max*H(w6,R)/Vd*100:.2f} %)  12th amp={A12max*H(w12,R):.2f} V")
+R0 = np.sqrt(L/C)
+print(f"     L={L*1e3} mH ({L/Lmin:.2f} Lmin)  C={C*1e3} mF  LC={L*C:.3e} s2  f0={f0:.1f} Hz  R0={R0:.3f} Ohm")
+for lab, o, Rx in (('minimum load', opll, Vd/Idmin), ('full load', opfl, R)):
+    print(f"     sixth harmonic, {lab}: |H(6f)|={H(w6,Rx):.4f} -> ripple pp={2*o['A6']*H(w6,Rx):.1f} V"
+          f" ({2*o['A6']*H(w6,Rx)/Vd*100:.2f} %)  12th amplitude={o['A12']*H(w12,Rx):.2f} V")
 zeta_f = lambda R: 0.5/R*np.sqrt(L/C)
 print(f"     zeta full={zeta_f(R):.3f}  zeta 10%={zeta_f(10*R):.3f}  |H(f)|={H(w,R):.2f} ({H(w,10*R):.2f} @10%)  |H(2f)|={H(2*w,R):.2f} ({H(2*w,10*R):.2f} @10%)")
-R0 = np.sqrt(L/C)
 
 
 def damped(wx, Rd, Cd, R=np.inf):
-    """|H| = |v_C/v_d| and |Z_o| (output impedance seen by the load, source shorted) with the
+    """|H| = |v_C/v_d| and |Z_out| (output impedance seen by the load, source shorted) with the
     R_d-C_d branch across C (Sec. 7, eq. Rd)."""
     s = 1j*wx
     Y = s*C + 1/(Rd + 1/(s*Cd)) + (0.0 if np.isinf(R) else 1/R)
@@ -238,24 +270,79 @@ def damped(wx, Rd, Cd, R=np.inf):
 
 
 wg = 2*pi*np.linspace(5.0, 400.0, 40001)
-for n in (3, 4, 5):
-    Cd = n*C
-    RdH = R0*np.sqrt((n+1)*(n+2)/(2*n**2))                       # minimum peak of |H|, = 1 + 2/n
-    RdE = R0*np.sqrt((2+n)*(4+3*n)/(2*n**2*(4+n)))               # minimum peak of |Z_o| (Erickson)
+for nd in (3, 4, 5):
+    Cd = nd*C
+    RdH = R0*np.sqrt((nd+1)*(nd+2)/(2*nd**2))                    # minimum peak of |H|, = 1 + 2/nd
+    RdE = R0*np.sqrt((2+nd)*(4+3*nd)/(2*nd**2*(4+nd)))           # minimum peak of |Z_out| (Erickson)
     HH = max(damped(x, RdH, Cd)[0] for x in wg)
     HE, ZE = (max(v) for v in zip(*(damped(x, RdE, Cd) for x in wg)))
-    print(f"     damping n=Cd/C={n} (Cd={Cd*1e3:.1f} mF): Rd={RdH*1e3:.0f} mOhm -> |H|max={HH:.3f} (1+2/n={1+2/n:.3f});"
-          f"  Erickson Rd={RdE*1e3:.0f} mOhm -> |Zo|max={ZE*1e3:.0f} mOhm (R0 sqrt(2(2+n))/n={R0*np.sqrt(2*(2+n))/n*1e3:.0f}),"
+    print(f"     damping nd=Cd/C={nd} (Cd={Cd*1e3:.1f} mF): Rd={RdH*1e3:.0f} mOhm -> |H|max={HH:.3f} (1+2/nd={1+2/nd:.3f});"
+          f"  Erickson Rd={RdE*1e3:.0f} mOhm -> |Zout|max={ZE*1e3:.0f} mOhm (R0 sqrt(2(2+nd))/nd={R0*np.sqrt(2*(2+nd))/nd*1e3:.0f}),"
           f" |H|max={HE:.2f}")
+nd = 4
+Cd, Rd = nd*C, R0*np.sqrt((nd+1)*(nd+2)/(2*nd**2))
+
+
+def ripple(a, Vdog, Rload, damping, N=3600):
+    """Fourier synthesis over one sixth of the period (ideal commutation): the bridge voltage harmonics of order 6k
+    through the filter. Returns the peak-to-peak output ripple, the trough and the crest of the inductor current
+    about its mean, and the RMS currents of C and of the damping branch."""
+    th = (np.arange(N) + 0.5)*(pi/3)/N
+    X = np.fft.rfft(Vdog*pi/3*np.cos(th + a - pi/6))/N
+    k = np.arange(len(X))
+    s = 1j*6*k*w
+    s[0] = 1.0                                                      # DC term removed below
+    Yd = 1/(Rd + 1/(s*Cd)) if damping else 0.0
+    Y = s*C + Yd + 1/Rload
+    Hk = 1/(1 + s*L*Y)
+    Hk[0] = 0.0
+    vC, iL = (np.fft.irfft(X*Hk*g, N)*N for g in (1.0, Y))
+    rms = lambda Z: np.sqrt(2*np.sum(np.abs(X*Hk*Z)**2))
+    return vC.max() - vC.min(), -iL.min(), iL.max(), rms(s*C), rms(Yd*np.ones(len(X)))
+
+
+for dmp in (False, True):
+    for lab, o, Rx, Ix in (('minimum load', opll, Vd/Idmin, Idmin), ('full load', opfl, R, Id)):
+        pp, tr, cr, ICr, ICdr = ripple(o['a'], o['Vdo'], Rx, dmp)
+        print(f"     waveform, {lab}, {'with' if dmp else 'no'} damping branch: ripple pp={pp:.2f} V ({pp/Vd*100:.2f} %)"
+              f"  inductor trough -{tr:.1f} A / crest +{cr:.1f} A about {Ix:.0f} A  I_C,rms={ICr:.1f} A"
+              + (f"  I_Cd,rms={ICdr:.1f} A  P_Rd={Rd*ICdr**2:.0f} W" if dmp else ""))
+
 # ---------------- S13: ratings (Sec. 7) ----------------
 ILamp = A6max/abs(w6*L - 1/(w6*C))
-print(f"S13: dIL={ILamp:.0f} A  ICrms~{ILamp/np.sqrt(2):.0f} A  VC >= {1.1*Vdomax:.0f} V  hard start Ihat={Vdomax*np.sqrt(C/L)+Id:.0f} A  load rejection dv={Id*np.sqrt(L/C):.0f} V")
+print(f"S13: dIL={ILamp:.1f} A (sixth harmonic at alpha_max)  ICrms~{ILamp/np.sqrt(2):.1f} A  VC >= {1.1*Vdomax:.0f} V"
+      f"  hard start Ihat={Vdomax*np.sqrt(C/L)+Id:.0f} A ({Vdomax*np.sqrt(C/L):.0f} + {Id:.0f})")
+
+
+def load_rejection(I0, Rd_=None, dt=2e-6, tend=30e-3):
+    """Load current I0 removed at t = 0, constant bridge voltage Vd, no reverse inductor current: peak of v_C - Vd.
+    Rd_ = None: no damping branch; otherwise the Rd_-Cd branch across C."""
+    f_ = lambda x: np.array([-x[1]/L,
+                             (x[0] - (0.0 if Rd_ is None else (x[1] - x[2])/Rd_))/C,
+                             0.0 if Rd_ is None else (x[1] - x[2])/(Rd_*Cd)])
+    x, vmax = np.array([I0, 0.0, 0.0]), 0.0      # inductor current, v_C - Vd, v_Cd - Vd
+    for _ in range(int(tend/dt)):
+        k1 = f_(x)
+        k2 = f_(x + dt/2*k1)
+        k3 = f_(x + dt/2*k2)
+        x = x + dt/6*(k1 + 2*k2 + 2*k3 + f_(x + dt*k3))
+        vmax = max(vmax, x[1])
+        if x[0] <= 0.0:
+            break
+    return vmax
+
+
+RdZ = R0*np.sqrt((2+nd)*(4+3*nd)/(2*nd**2*(4+nd)))
+dvu, dvH, dvZ = load_rejection(Id), load_rejection(Id, Rd), load_rejection(Id, RdZ)
+print(f"     load rejection {Id:.0f} A: undamped dv=Id*R0={Id*R0:.0f} V (simulated {dvu:.0f} V) -> v_C up to {Vd+dvu:.0f} V;"
+      f" with Cd={Cd*1e3:.1f} mF and Rd={Rd*1e3:.0f} mOhm: {dvH:.0f} V -> {Vd+dvH:.0f} V; Rd={RdZ*1e3:.0f} mOhm: {dvZ:.0f} V -> {Vd+dvZ:.0f} V;"
+      f" quarter period {1/(4*f0)*1e3:.1f} ms")
 didt_dc = np.sqrt(2)*V2max/(2*Lk+L)
 tprot = 10e-3                                   # DC-side short until the pulses are blocked / phased back
 iLf = min(Id + didt_dc*tprot, ip3)
 print(f"     DC-side short di/dt={didt_dc/1e6:.3f} A/us  device fault di/dt={np.sqrt(2)*V2max/(2*Lk)/1e6:.2f} A/us")
 print(f"     inductor saturation: I_sat > max(I_ol={kol*Id:.0f} A, i_L,f={iLf/1e3:.2f} kA) with t_prot={tprot*1e3:.0f} ms"
-      f" (bound kappa sqrt2 Ik3''={ip3/1e3:.1f} kA)")
+      f" (bound kappa sqrt2 Ik3''={ip3/1e3:.1f} kA)  W_L={0.5*L*Id**2:.0f} J")
 # ---------------- S14: grid (Sec. 8) ----------------
 I1 = np.sqrt(6)/pi*Id
 print(f"S14: I1={I1:.0f} A  I5={I1/5:.0f}  I7={I1/7:.0f}  I11={I1/11:.0f} A  THDi={np.sqrt((I2/I1)**2-1)*100:.1f} %")

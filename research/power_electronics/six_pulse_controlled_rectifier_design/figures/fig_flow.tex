@@ -19,7 +19,7 @@
   $\Vdo = \dfrac{\Vd+\Dx+\Dr+\Dt}{\cos\alpha_{min}\,(1-\Delta V_-)}$, \quad $\Vll=\dfrac{\pi\Vdo}{3\sqrt2}$};
 \node[blk, below=of s2] (s3) {\textbf{S3 -- \EnIt{Transformer}{Trasformatore}.} $I_2=\num{0.816}\,\Id$, $S_T=\num{1.047}\,\Vdo\Id$, $\Xk=\uk\Vll^2/S_T$, $\Rk$, $\Lk$\\ $\Dx=(3/\pi)\Xk\Id$, $\Dr=2\Rk\Id$};
 \node[dec, below=of s3] (d1) {\EnIt{$\Vdo$ converged?}{$\Vdo$ a convergenza?}};
-\node[blk, below=of d1] (s4) {\textbf{S4 -- \EnIt{Operating points}{Punti di lavoro}} \EnIt{at}{a} $V_{1,min}$, $V_1$, $V_{1,max}$: $\alpha$, $\mu$, $\cos\varphi_1$, $Q_1$; $\alpha_{max}=\alpha(V_{1,max})$};
+\node[blk, below=of d1] (s4) {\textbf{S4 -- \EnIt{Operating points}{Punti di lavoro}} \EnIt{at}{a} $V_{1,min}$, $V_1$, $V_{1,max}$: $\alpha$, $\mu$, $\cos\varphi_1$, $Q_1$; $\alpha_{max}=\alpha(V_{1,max},\,I_{d,min})$};
 \node[dec, below=of s4] (d2) {$\alpha\ge\alpha_{min}$?\\ $\alpha_{max}$, $Q_1$ \EnIt{acceptable}{accettabili}?};
 \node[blk, below=of d2] (s5) {\textbf{S5 -- \EnIt{Thyristor voltage}{Tensione del tiristore}.} $\VRRM\ge k_v\sqrt2\,\Vll(1+\Delta V_+)$; \EnIt{transient clamp level (snubber, MOV)}{livello di limitazione dei transitori (snubber, MOV)}};
 \node[blk, below=of s5] (s6) {\textbf{S6 -- \EnIt{Thyristor current and thermal}{Corrente e termica del tiristore}.} $\ITav=\Id/3$, $\ITrms=\Id/\sqrt3$, $P_T$, $\Tj$ (\EnIt{nominal, overload}{nominale, sovraccarico}), $R_{thHA}$};
@@ -31,9 +31,9 @@
 \node[blk, below=of d6] (s9) {\textbf{S9 -- \EnIt{Fault currents}{Correnti di guasto}.} $Z_k$, $I''_{k3}$, $I''_{k2}$ (\EnIt{shorted device}{dispositivo in corto}), $\kappa$, $i_p$; \EnIt{DC-side short through $2\Lk+L$}{corto lato DC attraverso $2\Lk+L$}};
 \node[blk, below=of s9] (s10) {\textbf{S10 -- \EnIt{Fuse pre-selection}{Preselezione del fusibile}.} $I_{Fn}\ge k_F\,\ITrms$, $U_{Fn}\ge\Vll(1+\Delta V_+)$, \EnIt{breaking capacity}{potere di interruzione} $\ge I''_k$, $\hat U_{arc}$};
 \node[dec, text width=4.4cm, below=of s10] (d4) {\textbf{S11:} $\iit_{tot,F}(U_2,I''_{k2})\le k_s\iit_T$?\\ $\tfrac{\sqrt3}{2}\hat V_{2,max}+\tfrac12\sum\hat U_{arc}\le\VRSM$?\\ \EnIt{no melting at $I_{ol}$, $t_{ol}$?}{nessuna fusione a $I_{ol}$, $t_{ol}$?}};
-\node[blk, below=of d4] (s12) {\textbf{S12 -- \EnIt{DC filter}{Filtro DC}.} $A_6(\alpha_{max})$; $LC\ge(A_6/\Delta\hat v+1)/\omega_6^2$; $L\ge A_6/(\omega_6 I_{d,min})$; $f_0$ \EnIt{vs}{rispetto a} $f$, $2f$, $6f$, $f_c$; $\zeta_{min}$};
+\node[blk, below=of d4] (s12) {\textbf{S12 -- \EnIt{DC filter}{Filtro DC}.} $A_6(\alpha_{max})$; $LC\ge(A_6/\Delta\hat v+1)/\omega_6^2$; $L\ge L_{min}(\alpha_{max},\,I_{d,min})$; $f_0$ \EnIt{vs}{rispetto a} $f$, $2f$, $6f$, $f_c$; $\zeta_{min}$};
 \node[dec, below=of s12] (d5) {\EnIt{$f_0$ placement and $\zeta_{min}$ acceptable?}{Posizione di $f_0$ e $\zeta_{min}$ accettabili?}};
-\node[blk, below=of d5] (s13) {\textbf{S13 -- \EnIt{Filter ratings}{Dimensionamento dei componenti del filtro}.} $L$: $\Id$, $\Delta\hat I_L$, $I_{sat}>\max(I_{ol},\,i_{L,f})$; $C$: $V_C\ge k_C\Vdo(1+\Delta V_+)$, $I_{C,rms}$, ESR; \EnIt{precharge or soft start}{precarica o soft start}};
+\node[blk, below=of d5] (s13) {\textbf{S13 -- \EnIt{Filter ratings}{Dimensionamento dei componenti del filtro}.} $L$: $\Id$, $\Delta\hat I_L$, $I_{sat}>\max(I_{ol},\,i_{L,f})$; $C$: $V_C\ge k_C\Vdo(1+\Delta V_+)$, $V_C\ge\Vd+\Delta\hat v_C$, $I_{C,rms}$, ESR; \EnIt{precharge or soft start}{precarica o soft start}};
 \node[blk, below=of s13] (s14) {\textbf{S14 -- \EnIt{Verification}{Verifica}.} $I_1$, $I_h$, THD$_i$, \EnIt{$Q_1$ compensation, upstream selectivity, snubber ($v_T$ measured), EMC}{compensazione di $Q_1$, selettività a monte, snubber ($v_T$ misurata), EMC}};
 \node[term, below=of s14] (end) {\textbf{\EnIt{Design frozen}{Progetto congelato}}};
 % ---------- forward steps ----------

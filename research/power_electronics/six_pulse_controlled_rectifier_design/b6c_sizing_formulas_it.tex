@@ -2,24 +2,30 @@
 % Formulario: dimensionamento di un ponte AC/DC a tiristori a sei impulsi (B6C) con fusibili di ramo, snubber RC e filtro LC in uscita
 % Versione italiana di b6c_sizing_formulas.tex (stessa struttura, stesse etichette, stesse equazioni, stessi numeri; l'inglese resta il riferimento).
 % Template pwr-control (AAA_template_latex_settings); numeri dell'esempio svolto: b6c_example_calc.py;
-% figure: figures/*.tex (condivise con la versione inglese, etichette italiane tramite \EnIt), dati scritti da b6c_theory_figs.py
-% Compilazione: pdflatex b6c_sizing_formulas_it.tex  (due volte, per i riferimenti)
+% figure: figures/*.tex (condivise con la versione inglese, etichette italiane tramite \EnIt), dati scritti da b6c_theory_figs.py;
+% nomenclatura: b6c_nomenclature.tex (condivisa con la versione inglese e con la nota di teoria)
+% Compilazione: pdflatex b6c_sizing_formulas_it.tex  (tre volte: riferimenti e larghezze delle colonne delle longtable)
 % Rev. 02 - 2026-11-29 - prima emissione della versione italiana (contenuto della Rev. 02 inglese)
+% Rev. 03 - 2026-11-29 - leggibilità e secondo controllo, come la Rev. 03 inglese: nomenclatura, osservazioni in elenchi, esempio svolto
+%                        in tabelle; induttanza per la conduzione continua (7.5), distacco del carico in (7.14), esponente delle perdite
+%                        del fusibile (6.4); filtro dell'esempio ridimensionato all'alpha_max del carico minimo; simboli n_d, v_Cs, Z_out,
+%                        X_lr; numerazione delle equazioni invariata
 \documentclass[10pt,a4paper]{scrartcl}
 \PassOptionsToPackage{main=italian}{babel}   % settings.tex carica babel con [british]: l'italiano diventa la lingua principale
 \input{../../../AAA_template_latex_settings/settings}
 % il documento sta tre livelli sotto la radice del repository: percorso del logo di settings.tex corretto qui
 \rhead{\includegraphics[height=0.75cm]{../../../AAA_template_latex_settings/pwr-control_logo_doc.png}}
-\rfoot{\small Rev.~02}
+\rfoot{\small Rev.~03}
 % formulario: stessa larghezza del testo della versione inglese (17 cm)
 \geometry{left=2.0cm, right=2.0cm}
-% selettore di lingua dei file di figura condivisi (figures/*.tex): edizione italiana
+% selettore di lingua dei file condivisi (figures/*.tex, b6c_nomenclature.tex): edizione italiana
 \newcommand{\EnIt}[2]{#2}
 \input{figures/b6c_figstyle}
 \pgfplotsset{/pgf/number format/use comma}
 \usepackage{icomma}   % virgola decimale nelle formule: 0,35 senza lo spazio della punteggiatura
 \babelhyphenation[italian]{data-sheet snap-off soft-ness}   % prestiti inglesi
 \captionsetup{font=small,labelfont=bf}
+\setlength{\LTcapwidth}{\textwidth}
 
 \sisetup{output-decimal-marker={,},per-mode=symbol,range-phrase={\text{--}},range-units=single}
 \setlist{nosep}
@@ -50,6 +56,8 @@
 \newcommand{\Tj}{T_{j}}
 \newcommand{\chk}[1]{\quad\Rightarrow\quad\text{#1}}
 \newcommand{\rt}[1]{\text{\small\color{blue!60!black} #1}}
+% titolo di gruppo all'interno di una tabella
+\newcommand{\tabgroup}[2]{\multicolumn{#1}{@{}l}{\emph{#2}} \\*}
 
 % =============================================================
 %  DATI DEL DOCUMENTO (frontespizio: AAA_template_latex_settings/titlepage.tex)
@@ -62,15 +70,16 @@
 }
 \newcommand{\DocSubtitle}{Formulario di dimensionamento e percorso di progetto}
 \newcommand{\DocAuthor}{Davide Bagnara}
-\newcommand{\DocRevision}{02}
+\newcommand{\DocRevision}{03}
 \newcommand{\DocDate}{Novembre 2026}
 \newcommand{\DocAbstract}{%
-Formulario e percorso di progetto per un ponte a tiristori trifase a sei impulsi completamente controllato (B6C), alimentato da un trasformatore, con un fusibile in serie a ogni tiristore, uno snubber RC in parallelo a ogni tiristore e un filtro LC in uscita. Il formulario raccoglie, senza dimostrazioni, le relazioni che servono a dimensionare il trasformatore e la tensione a vuoto, il campo dell'angolo di innesco, i tiristori (tensione, corrente, termica, sovracorrente), gli snubber RC, i fusibili di ramo e il loro coordinamento $I^2t$, il filtro lato DC e le grandezze lato rete, organizzate in un percorso di dimensionamento iterativo in quattordici passi. La revisione~01 aggiunge i criteri di progetto dello snubber: sovratensione da reverse recovery con un transitorio di snap-off normalizzato, budget di tensione, capacità e smorzamento ottimo, $dv/dt$, scarica all'accensione, perdite e dati nominali, e la protezione a livello di ponte contro l'energia magnetizzante del trasformatore. La revisione~02 corregge la condizione sulla tensione di blocco durante l'intervento dei fusibili di ramo e le formule della rete di smorzamento, aggiunge il criterio di saturazione dell'induttore DC, precisa quando il limite energetico sulla capacità dello snubber è dalla parte della sicurezza e ridisegna le figure; la numerazione delle equazioni non cambia. Un esempio svolto (\SI{440}{V}, \SI{1000}{A}) percorre l'intero percorso; i suoi numeri sono riprodotti dallo script Python di accompagnamento.
+Formulario e percorso di progetto per un ponte a tiristori trifase a sei impulsi completamente controllato (B6C), alimentato da un trasformatore, con un fusibile in serie a ogni tiristore, uno snubber RC in parallelo a ogni tiristore e un filtro LC in uscita. Il formulario raccoglie, senza dimostrazioni, le relazioni che dimensionano il trasformatore e la sua tensione a vuoto, il campo dell'angolo di innesco, i tiristori (tensione, corrente, termica, sovracorrente), gli snubber RC e la protezione a livello di ponte, i fusibili di ramo con il loro coordinamento $I^2t$, il filtro lato DC e le grandezze lato rete, organizzate in un percorso di dimensionamento iterativo in quattordici passi. Una nomenclatura apre il formulario; lo chiude un esempio svolto (\SI{440}{V}, \SI{1000}{A}), i cui numeri sono riprodotti dallo script Python di accompagnamento. Le derivazioni sono nella nota di accompagnamento \emph{Teoria e derivazione delle relazioni di dimensionamento}.
 }
 \newcommand{\RevisionHistory}{%
 	00 & Settembre 2026 & Prima emissione (solo in inglese). & \DocAuthor \\
-	01 & Ottobre 2026 & Criteri di progetto degli snubber RC (Sez.~5, passo S8), protezione a livello di ponte, esempio svolto esteso; percorso rinumerato S1--S14; template pwr-control (solo in inglese). & \DocAuthor \\
-	02 & Novembre 2026 & Revisione: tensione di blocco durante l'intervento dei fusibili (6.3), rete di smorzamento (7.10), saturazione dell'induttore (7.13), validità del limite energetico (C2); figure ridisegnate; numerazione delle equazioni invariata. Prima emissione della versione italiana. & \DocAuthor \\
+	01 & Ottobre 2026 & Criteri di progetto degli snubber RC (Sez.~5, passo S8), protezione a livello di ponte, esempio esteso; percorso S1--S14; template pwr-control (solo in inglese). & \DocAuthor \\
+	02 & Novembre 2026 & Revisione: tensione di blocco durante l'intervento dei fusibili (6.3), rete di smorzamento (7.10), saturazione dell'induttore (7.13), limite energetico (C2); figure ridisegnate. Prima emissione in italiano. & \DocAuthor \\
+	03 & Novembre 2026 & Leggibilità e secondo controllo: nomenclatura all'inizio, simboli univoci ($n_d$, $v_{Cs}$, $Z_{out}$, $X_{lr}$), elenchi, esempio in tabelle. Correzioni: induttanza per la conduzione continua (7.5), ripple picco-picco (7.4), distacco del carico (7.14), perdite del fusibile (6.4); filtro dell'esempio ridimensionato all'$\alpha_{max}$ del carico minimo. Numeri delle equazioni invariati. & \DocAuthor \\
 }
 \newcommand{\MetaLabelA}{Repository}
 \newcommand{\MetaValueAUrl}{https://github.com/pwr-control/repositories-documentation.git}
@@ -83,53 +92,46 @@ Formulario e percorso di progetto per un ponte a tiristori trifase a sei impulsi
 \tableofcontents
 \newpage
 
-\section*{Oggetto}
-Ponte trifase a sei impulsi completamente controllato (B6C, DIN~41761) alimentato da un trasformatore (o da una reattanza di linea), con un fusibile in serie a ogni tiristore (fusibile di ramo), uno snubber RC in parallelo a ogni tiristore e un filtro LC in uscita che alimenta un carico con un ripple di tensione DC specificato. Frequenza fondamentale $f$, $\omega = 2\pi f$. Le formule sono riportate senza dimostrazione; la commutazione è supposta ideale salvo dove compare esplicitamente l'angolo di sovrapposizione $\mu$. Tutte le grandezze AC sono valori efficaci concatenati salvo diversa indicazione; il cappello indica un valore di picco.
+\section*{Oggetto}\markboth{Oggetto}{Oggetto}
+Ponte trifase a sei impulsi completamente controllato (B6C, DIN~41761) alimentato da un trasformatore (o da una reattanza di linea), con
+\begin{itemize}[leftmargin=*]
+\item un fusibile in serie a ogni tiristore (fusibile di ramo);
+\item uno snubber RC in parallelo a ogni tiristore;
+\item un filtro LC in uscita che alimenta un carico con un ripple di tensione DC specificato.
+\end{itemize}
+Le formule sono riportate senza dimostrazione: ciascuna è derivata, con le sue ipotesi, nella nota di teoria \cite{b6c_theory}. La commutazione è supposta ideale salvo dove compare esplicitamente l'angolo di sovrapposizione $\mu$. La Sezione~\ref{sec:path} riporta il percorso di dimensionamento S1--S14 con i riferimenti alle equazioni; le Sezioni da~2 a~8 riportano le formule nell'ordine del percorso; la Sezione~\ref{sec:rules} raccoglie le regole pratiche e la Sezione~\ref{sec:example} applica l'intero percorso a un esempio.
 
-\section*{Simboli}
-\begin{center}\footnotesize
-\begin{tabular}{@{}>{$}l<{$}>{\raggedright\arraybackslash}p{5.2cm}>{$}l<{$}>{\raggedright\arraybackslash}p{5.2cm}@{}}
-\toprule
-\Vd,\Id & tensione, corrente DC di uscita (valori medi) & V_1,\Vll & tensione concatenata primaria, secondaria (efficace) \\
-\Vdo & tensione DC ideale a vuoto con $\alpha=0$ & \Delta V_\pm & tolleranza di rete ($+$/$-$), p.u. \\
-\alpha,\mu,\gamma & angolo di innesco, di sovrapposizione, margine di estinzione & \uk,\ur & caduta reattiva, resistiva p.u. del trasformatore \\
-\Xk,\Lk,\Rk & reattanza / induttanza / resistenza di commutazione (per fase, riportate al secondario) & S_T,I_2 & potenza nominale del trasformatore, corrente secondaria \\
-\Dx,\Dr,\Dt & cadute di tensione induttiva, resistiva, dei semiconduttori & V_{T0},r_T & threshold voltage, slope resistance del tiristore \\
-I_{T(AV)},I_{T(RMS)} & corrente media, efficace nel tiristore & \ITSM,\iit_T & surge current (\SI{10}{ms}), $\iit$ del tiristore \\
-I_{Fn},U_{Fn} & corrente, tensione nominale del fusibile & \iit_{pa},\iit_{tot} & pre-arcing $\iit$, total clearing $\iit$ del fusibile \\
-I''_{k3},I''_{k2} & corrente iniziale di cortocircuito trifase, bifase & \hat U_{arc} & arc voltage di picco del fusibile \\
-R_s,C_s & resistenza, capacità dello snubber di ramo & Z_0,\omega_{0s},\zeta_s & impedenza caratteristica, pulsazione naturale, coefficiente di smorzamento dello snubber \\
-Q_{rr},I_{RM},S & recovered charge, peak reverse-recovery current, softness factor $t_b/t_a$ & V_{com},\chi & tensione di commutazione allo spegnimento, fattore di corrente iniziale \\
-V_{RM},k_{rep} & tensione di picco ripetitiva allo spegnimento, suo budget (p.u.\ di $\VRRM$) & L_\sigma,I_{dis} & induttanza della maglia dello snubber, corrente di scarica all'accensione \\
-i_0,W_m & corrente a vuoto del trasformatore (p.u.), energia magnetizzante & C_Y & capacità a stella equivalente ai morsetti AC del ponte \\
-L,C,R & induttanza, capacità del filtro, resistenza di carico $\Vd/\Id$ & f_0,\zeta & frequenza di risonanza, coefficiente di smorzamento del filtro \\
-A_n & ampiezza di picco dell'armonica $n$-esima della tensione di uscita del ponte & r_{pp} & ripple picco-picco specificato, p.u. di $\Vd$ \\
-I_1,I_h & fondamentale, armonica $h$-esima della corrente di linea (efficaci) & T_{j,max} & temperatura di giunzione massima (datasheet) \\
-C_d,R_d & ramo di smorzamento in parallelo a $C$, $n = C_d/C$ & R_0 & impedenza caratteristica del filtro $\sqrt{L/C}$ \\
-t_{prot} & durata di un corto lato DC fino al blocco degli impulsi o al loro arretramento & i_{L,f} & corrente nell'induttore alla fine di $t_{prot}$ \\
-\bottomrule
-\end{tabular}
-\end{center}
+\section*{Nomenclatura}\markboth{Nomenclatura}{Nomenclatura}
+\addcontentsline{toc}{section}{Nomenclatura}
+\label{sec:nomenclature}
+\input{b6c_nomenclature}
 
 %=====================================================================
-\section{Percorso di dimensionamento}
-Il percorso è iterativo: la tensione a vuoto del trasformatore dipende dalle cadute, che dipendono dal trasformatore; lo snubber dipende dall'induttanza di commutazione, dal campo dell'angolo di innesco e dalla classe di tensione, e a sua volta può spostare la classe di tensione; il coordinamento dei fusibili dipende dalla classe del tiristore, che dipende dalle verifiche termiche e di guasto; il filtro dipende dall'angolo di innesco nel caso peggiore, che è fissato solo dopo la scelta del trasformatore. La Figura~\ref{fig:flow} mostra la struttura dei cicli; l'elenco dei passi qui sotto riporta i riferimenti alle equazioni.
+\section{Percorso di dimensionamento}\label{sec:path}
+Il percorso è iterativo perché le grandezze da dimensionare sono accoppiate:
+\begin{itemize}[leftmargin=*]
+\item la tensione a vuoto del trasformatore dipende dalle cadute, che dipendono dal trasformatore (S2--S3);
+\item lo snubber dipende dall'induttanza di commutazione, dal campo dell'angolo di innesco e dalla classe di tensione, e a sua volta può spostare la classe di tensione (S5--S8);
+\item il coordinamento dei fusibili dipende dal tiristore, che dipende dalle verifiche termiche e di guasto (S6--S11);
+\item il filtro dipende dall'angolo di innesco massimo, che è fissato solo dopo la scelta del trasformatore (S4--S12).
+\end{itemize}
+La Figura~\ref{fig:flow} mostra la struttura dei cicli; l'elenco riporta i riferimenti alle equazioni di ogni passo.
 
-\begin{enumerate}[label=\textbf{S\arabic*},leftmargin=*]
-\item Specifica: $\Vd$ (min/max da regolare), $\Id$ (nominale, minima, profilo di sovraccarico $I_{ol},t_{ol}$), $r_{pp}$, $V_1 \pm \Delta V$, $f$, $S_{sc}$ della rete, temperatura ambiente $T_a$, raffreddamento, funzionamento rigenerativo sì/no.
-\item Tensione a vuoto: prima stima $d_x = \uk/2$, $d_r \approx 1,05\,\ur$, $\Dt \approx \SIrange{2}{3}{V}$; calcolare $\Vdo$ con \eqref{eq:Vdoreq}, $\Vll$ con \eqref{eq:V2}.
-\item Trasformatore: $I_2$, $S_T$ \eqref{eq:ST}; $\Xk,\Rk,\Lk$ \eqref{eq:Xk}; ricalcolare $\Dx,\Dr$ in volt \eqref{eq:Dx}--\eqref{eq:Dr}; tornare a S2 fino alla convergenza di $\Vdo$ (2--4 iterazioni).
-\item Punti di lavoro a $V_1(1-\Delta V_-)$, $V_1$, $V_1(1+\Delta V_+)$: $\alpha$ \eqref{eq:alpha}, $\mu$ \eqref{eq:mu}, $\cos\varphi_1$, $Q$ \eqref{eq:pf}. Verificare $\alpha \ge \alpha_{min}$ nel punto peggiore; se $\alpha_{max}$ o $Q$ non sono accettabili, cambiare $\Vll$, aggiungere prese o cambiare $\uk$ e tornare a S2.
-\item Classe di tensione del tiristore \eqref{eq:VRRM}; primo livello di limitazione dei transitori (snubber, MOV), confermato in S8.
-\item Corrente e perdite del tiristore \eqref{eq:IT}--\eqref{eq:PT}; temperatura di giunzione nominale e in sovraccarico \eqref{eq:Tj}--\eqref{eq:Tjol}; requisito sul dissipatore \eqref{eq:Rth}. Esito negativo $\Rightarrow$ dispositivo più grande, dispositivi in parallelo, raffreddamento migliore.
-\item Dati di guasto e dinamici del tiristore dal datasheet: $\ITSM$, $\iit_T$ \eqref{eq:i2tT}, $(di/dt)_{crit}$, $(dv/dt)_{crit}$, $Q_{rr}$ e $I_{RM}$ in funzione del $di/dt$ a $T_{j,max}$, $t_q$; verificare \eqref{eq:didt} con la scarica dello snubber di S8.
-\item Snubber RC (Sez.~\ref{sec:snubber}): punto di progetto \eqref{eq:Vcom}--\eqref{eq:EL}; $C_s$ dal budget di tensione \eqref{eq:budget}--\eqref{eq:Cs} e dalla Tabella~\ref{tab:snubF}, $R_s$ \eqref{eq:Rs}; verifiche di $dv/dt$ \eqref{eq:dvdt}, scarica all'accensione \eqref{eq:Idis}, $V_{RM}$ nei punti di S4; perdite e dati nominali \eqref{eq:PRs}--\eqref{eq:Rrat}; protezione a livello di ponte \eqref{eq:Wm}--\eqref{eq:CY}. Esito negativo $\Rightarrow$ altri $C_s$/$R_s$, classe di tensione più alta (S5), dispositivo con $Q_{rr}$ minore (S7).
-\item Correnti di guasto presunte \eqref{eq:Ik3}--\eqref{eq:ip} per i casi di guasto della Sez.~\ref{sec:faults}.
-\item Preselezione del fusibile: $I_{Fn}$ \eqref{eq:IFn}, $U_{Fn}$ \eqref{eq:UFn}, potere di interruzione, $\hat U_{arc}$ \eqref{eq:Uarc}.
-\item Coordinamento \eqref{eq:coord}--\eqref{eq:cutoff}: $\iit_{tot}$ del fusibile alla tensione e alla corrente di guasto effettive confrontato con $k_s\,\iit_T$; nessuna fusione con il profilo di sovraccarico \eqref{eq:nomelt}. Esito negativo $\Rightarrow$ altro fusibile, tiristore più grande (S7) o $\Xk$ maggiore (S3).
-\item Filtro DC: $A_6(\alpha_{max})$ \eqref{eq:An}, prodotto $LC$ \eqref{eq:LC}, $L_{min}$ per la conduzione continua \eqref{eq:Lmin}, posizione di $f_0$ \eqref{eq:f0}, smorzamento \eqref{eq:zeta}. Esito negativo $\Rightarrow$ cambiare la ripartizione $L/C$, aggiungere smorzamento, rivedere $r_{pp}$ o $\alpha_{max}$ (S4).
-\item Dati nominali dei componenti del filtro \eqref{eq:Lrat}--\eqref{eq:inrush}; precarica / soft start.
-\item Verifica: correnti di rete e armoniche \eqref{eq:I1}--\eqref{eq:THD}, compensazione della potenza reattiva, selettività con la protezione a monte, snubber (simulazione con un modello di dispositivo con reverse recovery, $v_T$ misurata alla messa in servizio), EMC.
+\begin{enumerate}[label=\textbf{S\arabic*},leftmargin=*,itemsep=2pt]
+\item \emph{Specifica.} $\Vd$ (min/max da regolare), $\Id$ (nominale, minima, profilo di sovraccarico $I_{ol},t_{ol}$), $r_{pp}$, $V_1 \pm \Delta V$, $f$, $S_{sc}$ della rete, temperatura ambiente $T_a$, raffreddamento, funzionamento rigenerativo sì/no.
+\item \emph{Tensione a vuoto.} Prima stima $d_x = \uk/2$, $d_r \approx 1,05\,\ur$, $\Dt \approx \SIrange{2}{3}{V}$; calcolare $\Vdo$ con \eqref{eq:Vdoreq}, $\Vll$ con \eqref{eq:V2}.
+\item \emph{Trasformatore.} $I_2$, $S_T$ \eqref{eq:ST}; $\Xk,\Rk,\Lk$ \eqref{eq:Xk}; ricalcolare $\Dx,\Dr$ in volt \eqref{eq:Dx}--\eqref{eq:Dr}; tornare a S2 fino alla convergenza di $\Vdo$ (2--4 iterazioni).
+\item \emph{Punti di lavoro.} A $V_{1,min}$, $V_1$ e $V_{1,max}$ con la corrente nominale, e a $V_{1,max}$ con $I_{d,min}$: $\alpha$ \eqref{eq:alpha}, $\mu$ \eqref{eq:mu}, $\cos\varphi_1$, $Q_1$ \eqref{eq:pf}. Verificare $\alpha \ge \alpha_{min}$ nel punto peggiore. Se $\alpha_{max}$ o $Q_1$ non sono accettabili: cambiare $\Vll$, aggiungere prese o cambiare $\uk$, e tornare a S2.
+\item \emph{Classe di tensione del tiristore} \eqref{eq:VRRM}; primo livello di limitazione dei transitori (snubber, MOV), confermato in S8.
+\item \emph{Corrente, perdite e temperatura del tiristore.} Correnti e perdite \eqref{eq:IT}--\eqref{eq:PT}; temperatura di giunzione nominale e in sovraccarico \eqref{eq:Tj}--\eqref{eq:Tjol}; requisito sul dissipatore \eqref{eq:Rth}. Esito negativo: dispositivo più grande, dispositivi in parallelo, raffreddamento migliore.
+\item \emph{Dati di guasto e dinamici del tiristore} dal datasheet: $\ITSM$, $\iit_T$ \eqref{eq:i2tT}, $(di/dt)_{crit}$, $(dv/dt)_{crit}$, $Q_{rr}$ e $I_{RM}$ in funzione del $di/dt$ a $T_{j,max}$, $t_q$; verificare \eqref{eq:didt} con la scarica dello snubber di S8.
+\item \emph{Snubber RC} (Sez.~\ref{sec:snubber}). Punto di progetto \eqref{eq:Vcom}--\eqref{eq:EL}; $C_s$ dal budget di tensione \eqref{eq:budget}--\eqref{eq:Cs} e dalla Tabella~\ref{tab:snubF}, $R_s$ \eqref{eq:Rs}; verifiche di $dv/dt$ \eqref{eq:dvdt}, scarica all'accensione \eqref{eq:Idis}, $V_{RM}$ nei punti di S4; perdite e dati nominali \eqref{eq:PRs}--\eqref{eq:Rrat}; protezione a livello di ponte \eqref{eq:Wm}--\eqref{eq:CY}. Esito negativo: altri $C_s$/$R_s$, classe di tensione più alta (S5), dispositivo con $Q_{rr}$ minore (S7).
+\item \emph{Correnti di guasto presunte} \eqref{eq:Ik3}--\eqref{eq:ip} per i casi di guasto della Sez.~\ref{sec:faults}.
+\item \emph{Preselezione del fusibile.} $I_{Fn}$ \eqref{eq:IFn}, $U_{Fn}$ \eqref{eq:UFn}, potere di interruzione, $\hat U_{arc}$ \eqref{eq:Uarc}.
+\item \emph{Coordinamento} \eqref{eq:coord}--\eqref{eq:cutoff}: $\iit_{tot}$ del fusibile alla tensione e alla corrente di guasto effettive confrontato con $k_s\,\iit_T$; nessuna fusione con il profilo di sovraccarico \eqref{eq:nomelt}. Esito negativo: altro fusibile, tiristore più grande (S7) o $\Xk$ maggiore (S3).
+\item \emph{Filtro DC.} $A_6(\alpha_{max})$ \eqref{eq:An}, prodotto $LC$ \eqref{eq:LC}, $L_{min}$ per la conduzione continua \eqref{eq:Lmin}, posizione di $f_0$ \eqref{eq:f0}, smorzamento \eqref{eq:zeta}. Esito negativo: cambiare la ripartizione $L/C$, aggiungere smorzamento, rivedere $r_{pp}$ o $\alpha_{max}$ (S4).
+\item \emph{Dati nominali dei componenti del filtro} \eqref{eq:Lrat}--\eqref{eq:inrush}, distacco del carico compreso; precarica / soft start.
+\item \emph{Verifica.} Correnti di rete e armoniche \eqref{eq:I1}--\eqref{eq:THD}, compensazione della potenza reattiva, selettività con la protezione a monte, snubber (simulazione con un modello di dispositivo con reverse recovery, $v_T$ misurata alla messa in servizio), EMC.
 \end{enumerate}
 
 \begin{figure}[p]
@@ -158,12 +160,15 @@ Dati nominali del trasformatore (entrambi gli avvolgimenti, Dy o Yy, ponte B6) e
 \begin{align}
 I_2 &= \sqrt{\tfrac{2}{3}}\,\Id = 0,816\,\Id, \qquad
 S_T = \sqrt3\,\Vll I_2 = \frac{\pi}{3}\Vdo\Id = 1,047\,P_{d0} \label{eq:ST}\\
-\Xk &= \uk\frac{\Vll^2}{S_T} + X_{L} + X_{grid}, \qquad
+\Xk &= \uk\frac{\Vll^2}{S_T} + X_{lr} + X_{grid}, \qquad
 \Rk = \ur\frac{\Vll^2}{S_T}, \qquad
 \Lk = \frac{\Xk}{\omega}, \qquad
 X_{grid} = \frac{\Vll^2}{S_{sc}}\;\rt{(riportata al secondario)} \label{eq:Xk}
 \end{align}
-$\Xk$ è la reattanza di commutazione totale per fase: dispersione del trasformatore, reattanza di linea e impedenza di rete riportate ai morsetti del ponte. Il dimensionamento termico del trasformatore deve coprire anche il profilo di sovraccarico e il contenuto armonico (fattore K o declassamento del costruttore).
+\begin{itemize}[leftmargin=*]
+\item $\Xk$ è la reattanza di commutazione totale per fase: dispersione del trasformatore, reattanza di linea ($X_{lr}$) e impedenza di rete, riportate ai morsetti del ponte.
+\item Il dimensionamento termico del trasformatore deve coprire anche il profilo di sovraccarico e il contenuto armonico (fattore K o declassamento del costruttore).
+\end{itemize}
 
 %=====================================================================
 \section{Commutazione, angolo di controllo, fattore di potenza}
@@ -172,9 +177,11 @@ $\Xk$ è la reattanza di commutazione totale per fase: dispersione del trasforma
 \alpha(V_1) &= \arccos\frac{\Vd + \Dx + \Dr + \Dt}{\Vdo(V_1)}, \qquad
 \alpha_{max} = \alpha(V_{1,max},\,I_{d,min}) \;\rt{(ripple massimo)} \label{eq:alpha}\\
 \cos\varphi_1 &\approx \frac{\cos\alpha + \cos(\alpha+\mu)}{2}, \qquad
-\lambda = \frac{P}{S} \approx \frac{3}{\pi}\cos\varphi_1 = 0,955\cos\varphi_1, \quad
-Q_1 = P\tan\varphi_1,\quad P = \Vd\Id \label{eq:pf}
+\lambda = \frac{P}{S} \approx \frac{3}{\pi}\cos\varphi_1 = 0,955\cos\varphi_1 \notag\\
+Q_1 &= P\tan\varphi_1, \qquad P = \Vd\Id \label{eq:pf}
 \end{align}
+Le cadute in \eqref{eq:alpha} sono quelle della corrente DC effettiva: l'angolo di innesco massimo appartiene alla tensione di rete più alta con il carico minimo, la potenza reattiva massima alla tensione di rete più alta con la corrente nominale.
+
 Limiti di $\alpha$:
 \begin{align}
 \alpha_{min} &\approx \SIrange{5}{10}{\degree} \;\rt{(affidabilità dell'innesco, margine di controllo a $V_{1,min}$)} \\
@@ -182,7 +189,7 @@ Limiti di $\alpha$:
 \end{align}
 Con un condensatore di filtro unipolare sul lato DC il funzionamento da inverter ($\Vd<0$) non è possibile; $\alpha$ resta allora limitato al campo da raddrizzatore e $\gamma$ non è un vincolo.
 
-Pendenza di corrente all'accensione del tiristore entrante (commutazione naturale; la scarica dello snubber \eqref{eq:Idis} si aggiunge a parte):
+$di/dt$ all'accensione del tiristore entrante (commutazione naturale; la scarica dello snubber \eqref{eq:Idis} si aggiunge a parte):
 \begin{equation}
 \left(\frac{di}{dt}\right)_{on} = \frac{\sqrt2\,\Vll\sin\alpha}{2\Lk} + \left(\frac{di}{dt}\right)_{snubber} \le \left(\frac{di}{dt}\right)_{crit} \label{eq:didt}
 \end{equation}
@@ -193,10 +200,13 @@ Pendenza di corrente all'accensione del tiristore entrante (commutazione natural
 \begin{align}
 \hat V_{2,max} &= \sqrt2\,\Vll(1+\Delta V_+), \qquad
 \VRRM = \VDRM \ge k_v\,\hat V_{2,max}, \qquad k_v = 2,0\ldots2,5 \label{eq:VRRM}\\
-V_{clamp} &\le \VRRM \;\rt{(limitazione con MOV / snubber)}, \qquad
-\VRSM \ge \tfrac{\sqrt3}{2}\hat V_{2,max} + \tfrac12\textstyle\sum\hat U_{arc} \;\rt{(fusibili in arco, \eqref{eq:Uarc})}
+V_{clamp} &\le \VRRM \;\rt{(livello del MOV o della rete RC lato AC sui transitori non ripetitivi)} \notag\\
+\VRSM &\ge \tfrac{\sqrt3}{2}\hat V_{2,max} + \tfrac12\textstyle\sum\hat U_{arc} \;\rt{(intervento dei fusibili, \eqref{eq:Uarc})}
 \end{align}
-$k_v\approx2,0$ è accettabile quando i transitori sono limitati e verificati; altrimenti $k_v\approx2,5$. Classi standard: 1200, 1400, 1600, 1800, 2200, 2800, 4500, 6500~V. La classe fissa anche lo spazio lasciato allo snubber: il picco ripetitivo allo spegnimento è $F\,\hat V_{2,max}\sin(\alpha+\mu)_{max}$ con $F \approx 1,2\ldots1,5$ (Sez.~\ref{sec:snubber}), per cui con $k_v = 2$ e un ponte che può lavorare con $\alpha+\mu \approx \SI{90}{\degree}$ il budget \eqref{eq:budget} non si rispetta con uno snubber realizzabile.
+\begin{itemize}[leftmargin=*]
+\item $k_v\approx2,0$ è accettabile quando i transitori sono limitati e verificati; altrimenti $k_v\approx2,5$. Classi standard: 1200, 1400, 1600, 1800, 2200, 2800, 4500, 6500~V.
+\item La classe fissa anche lo spazio per lo snubber. Il picco ripetitivo allo spegnimento è $F\,\hat V_{2,max}\sin(\alpha+\mu)_{max}$ con $F \approx 1,2\ldots1,5$ (Sez.~\ref{sec:snubber}): con $k_v = 2$ e un ponte che può lavorare con $\alpha+\mu \approx \SI{90}{\degree}$ il budget \eqref{eq:budget} non si rispetta con uno snubber realizzabile.
+\end{itemize}
 
 \subsection{Corrente e perdite}
 \begin{align}
@@ -205,7 +215,7 @@ $k_v\approx2,0$ è accettabile quando i transitori sono limitati e verificati; a
 \text{fattore di forma} = \sqrt3 \;\rt{(rettangolare a \SI{120}{\degree})} \label{eq:IT}\\
 P_T &= V_{T0}\ITav + r_T\ITrms^2 = \frac{V_{T0}\Id}{3} + \frac{r_T\Id^2}{3} \;(+P_{sw}+P_G,\ \rt{trascurabili a \SI{50}{Hz}}) \label{eq:PT}
 \end{align}
-La $\ITav$ del datasheet è definita per una semisinusoide a \SI{180}{\degree} a una data temperatura di case; non va confrontata direttamente con $\Id/3$: si usa \eqref{eq:PT} con la catena termica.
+La $\ITav$ del datasheet è definita per una semisinusoide a \SI{180}{\degree} a una data temperatura di case: non va confrontata direttamente con $\Id/3$, si usa invece \eqref{eq:PT} con la catena termica.
 
 \subsection{Termica}
 \begin{align}
@@ -213,7 +223,11 @@ La $\ITav$ del datasheet è definita per una semisinusoide a \SI{180}{\degree} a
 R_{thHA} &\le \frac{T_{j,max} - \Delta T_m - T_a}{P_T} - R_{thJC} - R_{thCH}, \qquad \Delta T_m = \SIrange{15}{25}{K} \label{eq:Rth}\\
 \Tj(t_{ol}) &= T_{hs} + P_T R_{thJH} + (P_{ol} - P_T)\,Z_{thJH}(t_{ol}), \qquad P_{ol} = \frac{V_{T0}I_{ol}}{3} + \frac{r_T I_{ol}^2}{3} \label{eq:Tjol}
 \end{align}
-$T_{hs}$ costante se $t_{ol}\ll\tau_{hs}$; altrimenti aggiungere $(P_{ol}-P_T)\,Z_{thHA}(t_{ol})$. Con carichi ciclici verificare $\Delta\Tj$ rispetto alla capacità di power cycling. Con $N_p$ dispositivi in parallelo usare $\Id/N_p$ con un fattore di ripartizione della corrente (tip.\ 1,1--1,2).
+\begin{itemize}[leftmargin=*]
+\item $T_{hs}$ è costante se $t_{ol}\ll\tau_{hs}$; altrimenti aggiungere $(P_{ol}-P_T)\,Z_{thHA}(t_{ol})$.
+\item Con carichi ciclici verificare $\Delta\Tj$ rispetto alla capacità di power cycling.
+\item Con $N_p$ dispositivi in parallelo usare $\Id/N_p$ con un fattore di ripartizione della corrente (tip.\ 1,1--1,2).
+\end{itemize}
 
 \subsection{\texorpdfstring{Sovracorrente, $\iit$, $t_q$}{Sovracorrente, I2t, tq}}
 \begin{align}
@@ -221,7 +235,10 @@ $T_{hs}$ costante se $t_{ol}\ll\tau_{hs}$; altrimenti aggiungere $(P_{ol}-P_T)\,
 \iit_T(t) \approx \iit_T\sqrt{\frac{t}{\SI{10}{ms}}} \quad \rt{($t > \SI{10}{ms}$, regola $I^2\sqrt t$)} \label{eq:i2tT}\\
 t_q &\le \frac{\gamma_{min}}{\omega} \;\rt{(funzionamento da inverter)}
 \end{align}
-I dati dinamici che dimensionano lo snubber, $(dv/dt)_{crit}$, $(di/dt)_{crit}$, $Q_{rr}$ e $I_{RM}$ in funzione del $di/dt$ a $T_{j,max}$, si usano nella Sez.~\ref{sec:snubber}.
+\begin{itemize}[leftmargin=*]
+\item Il valore a \SI{10}{ms} di $\iit_T$ è il riferimento del coordinamento con i fusibili \eqref{eq:coord} anche per tempi di interruzione inferiori a \SI{10}{ms}. I datasheet che riportano la capacità di sovracorrente per impulsi più brevi mostrano lì un integrale leggermente minore; lo copre il margine $k_s$.
+\item I dati dinamici che dimensionano lo snubber, $(dv/dt)_{crit}$, $(di/dt)_{crit}$, $Q_{rr}$ e $I_{RM}$ in funzione del $di/dt$ a $T_{j,max}$, si usano nella Sez.~\ref{sec:snubber}.
+\end{itemize}
 
 %=====================================================================
 \section{Snubber RC}\label{sec:snubber}
@@ -232,19 +249,30 @@ Un ramo serie $R_s$--$C_s$ in parallelo a ogni tiristore (snubber di ramo), mont
 \item mantenere la velocità di salita della tensione diretta sui tiristori in blocco (notch di commutazione degli altri rami, transitori rapidi di rete) sotto $(dv/dt)_{crit}$;
 \item farlo senza sovraccaricare il tiristore all'accensione (scarica del condensatore) né il resistore (perdite).
 \end{enumerate}
-Le sovratensioni non ripetitive (manovre del trasformatore, sovratensioni di rete) portano molta più energia di quanta gli snubber di ramo possano assorbire e sono affidate alla protezione a livello di ponte della Sez.~\ref{sec:snubbridge}. All'interno del fusibile, la scarica all'accensione passa solo nel tiristore e un ramo il cui fusibile è intervenuto resta isolato; uno snubber in parallelo a fusibile e tiristore lascerebbe un percorso $R_s$--$C_s$ ($\approx\omega C_s\Vll$) sul ramo aperto. Gli snubber di ramo non limitano la arc voltage del fusibile: la verifica resta \eqref{eq:Uarc}. L'induttanza $L_\sigma$ della maglia tiristore--$C_s$--$R_s$ non è coperta dallo snubber ($L_\sigma\,di/dt$ compare direttamente sul dispositivo): va contenuta in decine di nH.
+Che cosa lo snubber di ramo non fa, e come va collegato:
+\begin{itemize}[leftmargin=*]
+\item \emph{Sovratensioni non ripetitive} (manovre del trasformatore, sovratensioni di rete): portano molta più energia di quanta gli snubber di ramo possano assorbire e sono affidate alla protezione a livello di ponte della Sez.~\ref{sec:snubbridge}.
+\item \emph{All'interno del fusibile.} La scarica all'accensione passa così solo nel tiristore e un ramo il cui fusibile è intervenuto resta isolato; uno snubber in parallelo a fusibile e tiristore lascerebbe un percorso $R_s$--$C_s$ ($\approx\omega C_s\Vll$) sul ramo aperto.
+\item \emph{Arc voltage del fusibile.} Gli snubber di ramo non la limitano: la verifica resta \eqref{eq:Uarc}.
+\item \emph{Induttanza parassita.} L'induttanza $L_\sigma$ della maglia tiristore--$C_s$--$R_s$ non è coperta dallo snubber ($L_\sigma\,di/dt$ compare direttamente sul dispositivo): va contenuta in decine di nH.
+\end{itemize}
 
 \subsection{Transitorio di recovery}
 \begin{align}
 V_{com} &= \sqrt2\,\Vll\sin(\alpha+\mu), \qquad
 \left(\frac{di}{dt}\right)_{off} = \frac{V_{com}}{2\Lk} \;\rt{(tiristore uscente alla fine della sovrapposizione)} \label{eq:Vcom}\\
 I_{RM} &\approx \sqrt{\frac{2\,Q_{rr}\,(di/dt)_{off}}{1+S}}, \qquad
-Q_{rr} \approx Q_{rr,ref}\sqrt{\frac{(di/dt)_{off}}{(di/dt)_{ref}}} \;\rt{(datasheet a $T_{j,max}$; scalare se il punto è unico)} \label{eq:IRM}\\
-E_L &= \tfrac12\,(2\Lk)\,I_{RM}^2 = \frac{Q_{rr}V_{com}}{1+S} \;\rt{(energia allo snap-off, per commutazione)} \label{eq:EL}
+Q_{rr} \approx Q_{rr,ref}\sqrt{\frac{(di/dt)_{off}}{(di/dt)_{ref}}} \;\rt{(se il datasheet dà un solo punto)} \label{eq:IRM}\\
+E_L &= \tfrac12\,(2\Lk)\,I_{RM}^2 = \frac{Q_{rr}V_{com}}{1+S} \;\rt{(energia liberata allo snap-off, per commutazione)} \label{eq:EL}
 \end{align}
-$V_{com}$, $(di/dt)_{off}$ e $I_{RM}$ crescono tutti con $\alpha+\mu$. Se il ponte può lavorare con $\alpha\approx\SI{90}{\degree}$ (soft start da $\alpha\approx\SI{90}{\degree}$, limitazione di corrente, transitori), il punto di progetto è $\alpha+\mu = \SI{90}{\degree}$: $V_{com,max} = \hat V_{2,max}$, con la $\Id$ di quella condizione (nominale o di limitazione) e $Q_{rr}$ a $T_{j,max}$; altrimenti $(\alpha+\mu)_{max}$ da S4. Gli altri punti di lavoro si verificano con gli $R_s$, $C_s$ scelti.
+$Q_{rr}$ si legge sulla curva del datasheet a $T_{j,max}$ e al $(di/dt)_{off}$ effettivo. $V_{com}$, $(di/dt)_{off}$ e $I_{RM}$ crescono tutti con $\alpha+\mu$, che fissa il punto di progetto:
+\begin{itemize}[leftmargin=*]
+\item se il ponte può lavorare con $\alpha\approx\SI{90}{\degree}$ (soft start da $\alpha\approx\SI{90}{\degree}$, limitazione di corrente, transitori): $\alpha+\mu = \SI{90}{\degree}$, quindi $V_{com,max} = \hat V_{2,max}$, con la $\Id$ di quella condizione (nominale o di limitazione);
+\item altrimenti: $(\alpha+\mu)_{max}$ da S4.
+\end{itemize}
+Gli altri punti di lavoro si verificano con gli $R_s$, $C_s$ scelti.
 
-Il metodo segue \cite{mcmurray,mohan,abb5sya2020} e la nota sui ponti a diodi \cite{bagnara_snub}, estesa all'angolo di innesco. Allo snap-off la corrente di recovery viene deviata nello snubber (snap-off ideale: cautelativo per i dispositivi a recovery soft). Circuito equivalente: $V_{com}$, $2\Lk$, $R_s$, $C_s$ in serie, $i(0) = I_{RM}$, $v_C(0) = 0$:
+Il metodo segue \cite{mcmurray,mohan,abb5sya2020} e la nota sui ponti a diodi \cite{bagnara_snub}, estesa all'angolo di innesco. Allo snap-off la corrente di recovery viene deviata nello snubber (snap-off ideale: cautelativo per i dispositivi a recovery soft). Circuito equivalente: $V_{com}$, $2\Lk$, $R_s$, $C_s$ in serie, con $i(0) = I_{RM}$ e $v_{Cs}(0) = 0$:
 \begin{align}
 Z_0 &= \sqrt{\frac{2\Lk}{C_s}}, \qquad
 \omega_{0s} = \frac{1}{\sqrt{2\Lk C_s}}, \qquad
@@ -254,10 +282,15 @@ v_T(0^+) &= R_sI_{RM}, \qquad
 V_{RM} = F(\zeta_s,\chi)\,V_{com}, \qquad
 F\big|_{R_s=0} = 1+\sqrt{1+\chi^2} \;\rt{(limite senza smorzamento)} \label{eq:VRM}
 \end{align}
-$F(\zeta_s,\chi)$ è riportata nella Tabella~\ref{tab:snubF} e nella Fig.~\ref{fig:snubF} (normalizzazione di McMurray \cite{mcmurray}). Per $\chi\gtrsim0,5$ esiste uno smorzamento ottimo $\zeta_{opt}(\chi)$: al di sotto il picco è dominato dall'oscillazione $2\Lk$--$C_s$, al di sopra dal gradino iniziale $R_sI_{RM}$. Per $\chi<0,5$ ($V_{com}$ grande, recovered charge piccola) il picco decresce in modo monotono con $\zeta_s$ e lo smorzamento è limitato invece da \eqref{eq:dvdt} e \eqref{eq:Idis}. La tabella riproduce i punti di riferimento di \cite{mohan} ($\chi = 1$: $F_{min} = 1,5$ con $R_s\approx1,3\,Z_0$).
+$F(\zeta_s,\chi)$ è riportata nella Tabella~\ref{tab:snubF} e nella Fig.~\ref{fig:snubF} (normalizzazione di McMurray \cite{mcmurray}):
+\begin{itemize}[leftmargin=*]
+\item per $\chi\gtrsim0,5$ esiste uno smorzamento ottimo $\zeta_{opt}(\chi)$: al di sotto il picco è dominato dall'oscillazione $2\Lk$--$C_s$, al di sopra dal gradino iniziale $R_sI_{RM}$;
+\item per $\chi<0,5$ ($V_{com}$ grande, recovered charge piccola) il picco decresce in modo monotono con $\zeta_s$ e lo smorzamento è limitato invece da \eqref{eq:dvdt} e \eqref{eq:Idis};
+\item la tabella riproduce i punti di riferimento di \cite{mohan} ($\chi = 1$: $F_{min} = 1,5$ con $R_s\approx1,3\,Z_0$).
+\end{itemize}
 
 \begin{table}[htb]
-\centering\footnotesize
+\centering\small
 \caption{Picco ripetitivo normalizzato $F = V_{RM}/V_{com}$ del transitorio di snap-off \eqref{eq:VRM} e smorzamento ottimo. Calcolati con \texttt{b6c\_example\_calc.py}.}
 \label{tab:snubF}
 \begin{tabular}{@{}c*{10}{c}@{}}
@@ -286,24 +319,29 @@ $F_{min}$ & -- & -- & 1,18 & 1,33 & 1,51 & 1,69 & 1,88 & 2,26 & 2,65 & 3,05 \\
 \end{figure}
 
 \subsection{Criteri di dimensionamento}
-\begin{enumerate}[label=\textbf{C\arabic*},leftmargin=*]
-\item \textbf{Budget di tensione.} Il picco ripetitivo lascia un margine per i transitori non ripetitivi limitati a livello di ponte, per la dispersione di $Q_{rr}$ e per $L_\sigma$:
+\begin{enumerate}[label=\textbf{C\arabic*},leftmargin=*,itemsep=3pt]
+\item \emph{Budget di tensione.} Il picco ripetitivo lascia un margine per i transitori non ripetitivi limitati a livello di ponte, per la dispersione di $Q_{rr}$ e per $L_\sigma$:
 \begin{equation}
 V_{RM} \le V_{RM,adm} = k_{rep}\VRRM, \quad k_{rep} = 0,5\ldots0,6, \qquad
 \rho = \frac{V_{RM,adm}}{V_{com,max}} = \frac{k_{rep}\,k_v}{\sin(\alpha+\mu)_{max}} \label{eq:budget}
 \end{equation}
-\item \textbf{Capacità.} Massimo $\chi$ ammissibile da $F_{min}(\chi_{max}) = \rho$ (Tabella~\ref{tab:snubF}), quindi
+\item \emph{Capacità.} Massimo $\chi$ ammissibile da $F_{min}(\chi_{max}) = \rho$ (Tabella~\ref{tab:snubF}), quindi
 \begin{equation}
 C_s \ge 2\Lk\left(\frac{I_{RM}}{\chi_{max}V_{com,max}}\right)^{2}, \qquad
-C_s \ge 2\Lk\left(\frac{I_{RM}}{\Delta V_C}\right)^{2},\ \Delta V_C = V_{RM,adm}-V_{com} \;\rt{(limite energetico)} \label{eq:Cs}
+C_s \ge 2\Lk\left(\frac{I_{RM}}{\Delta V_{Cs}}\right)^{2},\ \Delta V_{Cs} = V_{RM,adm}-V_{com} \;\rt{(limite energetico)} \label{eq:Cs}
 \end{equation}
-Il limite energetico non richiede la tabella e, con $R_s$ scelta secondo C3, è dalla parte della sicurezza di un fattore 3--5 circa su $C_s$ per $\rho = 1,3\ldots2$: corrisponde a $\chi = \rho-1$, e $F_{min}(\chi) < 1+\chi$. Non è un limite per uno snubber non smorzato o fortemente sovrasmorzato (con $R_s = 0$, $F = 1+\sqrt{1+\chi^2} > 1+\chi$). È la scelta naturale per i ponti a diodi e per $\alpha$ piccoli, dove $V_{com}$ è piccola e $\chi$ grande. Per $V_{com}\to\hat V_{2,max}$ il solo gradino $V_{com}$ produce una sovraelongazione ($F\ge1,2$ con gli smorzamenti realizzabili) e sotto $\rho\approx1,3$ nessuno snubber realizzabile rispetta il budget: aumentare la classe (S5).
-\item \textbf{Resistenza.} Smorzamento ottimo per la $C_s$ scelta:
+Il limite energetico non richiede la tabella. Con $R_s$ scelta secondo C3 è dalla parte della sicurezza, di un fattore da 3 a 5 circa su $C_s$ per $\rho = 1,3\ldots2$: corrisponde a $\chi = \rho-1$, e $F_{min}(\chi) < 1+\chi$.
+\begin{itemize}[leftmargin=*]
+\item Non è un limite per uno snubber non smorzato o fortemente sovrasmorzato (con $R_s = 0$, $F = 1+\sqrt{1+\chi^2} > 1+\chi$).
+\item È la scelta naturale per i ponti a diodi e per $\alpha$ piccoli, dove $V_{com}$ è piccola e $\chi$ grande.
+\item Per $V_{com}\to\hat V_{2,max}$ il solo gradino $V_{com}$ produce una sovraelongazione ($F\ge1,2$ con gli smorzamenti realizzabili) e sotto $\rho\approx1,3$ nessuno snubber realizzabile rispetta il budget: aumentare la classe (S5).
+\end{itemize}
+\item \emph{Resistenza.} Smorzamento ottimo per la $C_s$ scelta:
 \begin{equation}
 R_s = 2\,\zeta_{opt}(\chi)\,Z_0 \;\rt{($\zeta_{opt}\approx0,5\ldots0,8$, cioè $R_s\approx(1\ldots1,6)\,Z_0$, per $\chi = 0,75\ldots1,5$)} \label{eq:Rs}
 \end{equation}
 Una $R_s$ maggiore (come nelle tabelle per ponti piccoli) genera essa stessa la sovratensione attraverso il gradino $R_sI_{RM}$.
-\item \textbf{$dv/dt$.} Gradini di tensione diretta $\Delta V$ applicati attraverso $2\Lk$ a un tiristore in blocco (corrente iniziale nulla):
+\item \emph{$dv/dt$.} Gradini di tensione diretta $\Delta V$ applicati attraverso $2\Lk$ a un tiristore in blocco (corrente iniziale nulla):
 \begin{equation}
 \begin{gathered}
 \left(\frac{dv}{dt}\right)_{max} = g(\zeta_s)\,\omega_{0s}\Delta V \le \frac{(dv/dt)_{crit}}{k_{dv}}, \qquad k_{dv}\approx2\\
@@ -311,28 +349,44 @@ Una $R_s$ maggiore (come nelle tabelle per ponti piccoli) genera essa stessa la 
 \end{gathered}
 \label{eq:dvdt}
 \end{equation}
-$g = 2\zeta_s$ per $\zeta_s\ge0,5$ (massimo a $t=0^+$), $g\approx0,8\ldots0,9$ per $\zeta_s = 0,3\ldots0,4$. $\Delta V = \hat V_{2,max}$ è cautelativo: i notch dovuti alle commutazioni degli altri rami valgono circa $\tfrac12\hat V_2\sin\alpha$ per gradino. Il gradino $R_sI_{RM}$ allo snap-off è in senso inverso ed è coperto da C1; nel funzionamento da raddrizzatore la tensione diretta torna sul dispositivo uscente con la lentezza della rete.
-\item \textbf{Scarica all'accensione.} All'innesco $C_s$, carico a $V_T(\alpha)\approx\hat V_2\sin\alpha$, si scarica attraverso $R_s$ e il tiristore:
+\begin{itemize}[leftmargin=*]
+\item $g = 2\zeta_s$ per $\zeta_s\ge0,5$ (massimo a $t=0^+$), $g\approx0,8\ldots0,9$ per $\zeta_s = 0,3\ldots0,4$.
+\item $\Delta V = \hat V_{2,max}$ è cautelativo: i notch dovuti alle commutazioni degli altri rami valgono circa $\tfrac12\hat V_2\sin\alpha$ per gradino.
+\item Il gradino $R_sI_{RM}$ allo snap-off è in senso inverso ed è coperto da C1; nel funzionamento da raddrizzatore la tensione diretta torna sul dispositivo uscente con la lentezza della rete.
+\end{itemize}
+\item \emph{Scarica all'accensione.} All'innesco $C_s$, carico a $v_T(\alpha)\approx\hat V_2\sin\alpha$, si scarica attraverso $R_s$ e il tiristore:
 \begin{equation}
-I_{dis} = \frac{V_T(\alpha)}{R_s} \le \frac{\hat V_{2,max}}{R_s}, \qquad
-\left(\frac{di}{dt}\right)_{dis} \approx \frac{V_T}{L_\sigma}\ \text{per}\ t \lesssim \frac{L_\sigma}{R_s}, \qquad
-E_{dis} = \tfrac12 C_sV_T^2 \label{eq:Idis}
+I_{dis} = \frac{v_T(\alpha)}{R_s} \le \frac{\hat V_{2,max}}{R_s}, \qquad
+\left(\frac{di}{dt}\right)_{dis} \approx \frac{v_T(\alpha)}{L_\sigma}\ \text{per}\ t \lesssim \frac{L_\sigma}{R_s}, \qquad
+E_{dis} = \tfrac12 C_sv_T^2(\alpha) \label{eq:Idis}
 \end{equation}
-$I_{dis}$ si somma a \eqref{eq:didt}; deve restare piccola rispetto alla corrente in conduzione a cui è specificato $(di/dt)_{crit}$ ed entro la raccomandazione del costruttore, che dà un limite inferiore $R_s \ge \hat V_{2,max}/I_{dis,adm}$. Una $I_{dis}$ superiore alla latching current aiuta l'innesco a carico leggero con una grande induttanza DC. $R_s$ deve cadere nella finestra fissata da \eqref{eq:Idis} e \eqref{eq:dvdt}.
-\item \textbf{Perdite.} In ogni periodo ciascuno snubber vede la scarica all'accensione, il gradino allo spegnimento e due mezzi gradini per ciascuna delle tre commutazioni degli altri rami che spostano la tensione del dispositivo in blocco; un gradino $\Delta V$ dissipa $\tfrac12C_s\Delta V^2$ in $R_s$ qualunque sia $R_s$:
+\begin{itemize}[leftmargin=*]
+\item $I_{dis}$ si somma a \eqref{eq:didt}. Deve restare piccola rispetto alla corrente in conduzione a cui è specificato $(di/dt)_{crit}$ ed entro la raccomandazione del costruttore, che dà un limite inferiore $R_s \ge \hat V_{2,max}/I_{dis,adm}$.
+\item Una $I_{dis}$ superiore alla latching current aiuta l'innesco a carico leggero con una grande induttanza DC.
+\item $R_s$ deve cadere nella finestra fissata da \eqref{eq:Idis} e \eqref{eq:dvdt}.
+\end{itemize}
+\item \emph{Perdite.} In ogni periodo ciascuno snubber vede la scarica all'accensione, il gradino allo spegnimento e due mezzi gradini per ciascuna delle tre commutazioni degli altri rami che spostano la tensione del dispositivo in blocco; un gradino $\Delta V$ dissipa $\tfrac12C_s\Delta V^2$ in $R_s$ qualunque sia $R_s$:
 \begin{equation}
 P_{Rs} \approx f\left[\tfrac78\,C_s\hat V_2^2\left(\sin^2\alpha + \sin^2(\alpha+\mu)\right) + E_L\right] \le f\left(1,75\,C_s\hat V_2^2 + E_L\right) \label{eq:PRs}
 \end{equation}
-La corrente di carica alla frequenza di rete, $\omega C_s\hat V_2$, aggiunge $R_s(\omega C_s\hat V_2)^2/2$ (circa \SI{1}{W} nell'esempio, trascurabile). Dimensionare $R_s$ per il caso peggiore a regime ($\alpha_{max}$) e verificarne il transitorio termico a $\alpha\approx\SI{90}{\degree}$ (soft start, limitazione di corrente). Una simulazione a commutazione del ponte con tiristori ideali e i dati dell'esempio svolto (\texttt{b6c\_snubber\_sim.py}) dà $P_{Rs}$ entro il \SI{6}{\percent} di \eqref{eq:PRs} senza $E_L$ per $\alpha = 10\ldots\SI{80}{\degree}$, un $dv/dt$ diretto sotto il \SI{40}{\percent} del limite \eqref{eq:dvdt} e, a $\alpha = \SI{80}{\degree}$, un picco inverso di $1,24\,\hat V_2$ senza recovery, contro $1,22\,\hat V_2$ dalla Tabella~\ref{tab:snubF} ($\chi = 0$).
-\item \textbf{Dati nominali.}
+\begin{itemize}[leftmargin=*]
+\item La corrente di carica alla frequenza di rete, $\omega C_s\hat V_2$, aggiunge $R_s(\omega C_s\hat V_2)^2/2$ (circa \SI{1}{W} nell'esempio, trascurabile).
+\item Dimensionare $R_s$ per il caso peggiore a regime ($\alpha_{max}$) e verificarne il transitorio termico a $\alpha\approx\SI{90}{\degree}$ (soft start, limitazione di corrente).
+\item Verifica per simulazione: un modello a commutazione del ponte con tiristori ideali e i dati dell'esempio svolto (\texttt{b6c\_snubber\_sim.py}) dà $P_{Rs}$ entro il \SI{5}{\percent} di \eqref{eq:PRs} senza $E_L$ per $\alpha = 10\ldots\SI{80}{\degree}$, un $dv/dt$ diretto sotto il \SI{40}{\percent} del limite \eqref{eq:dvdt} e, a $\alpha = \SI{80}{\degree}$, un picco inverso di $1,24\,\hat V_2$ senza recovery, contro $1,22\,\hat V_2$ dalla Tabella~\ref{tab:snubF} ($\chi = 0$).
+\end{itemize}
+\item \emph{Dati nominali.}
 \begin{align}
-C_s:&\quad V_{C} \ge V_{RM}\ \rt{(picco ripetitivo; componente AC $\approx\hat V_{2,max}$)}, \qquad
-\hat\imath_C = \max(I_{RM},\,I_{dis}) \notag\\
+C_s:&\quad V_{Cs} \ge V_{RM}\ \rt{(picco ripetitivo; componente AC $\approx\hat V_{2,max}$)}, \qquad
+\hat\imath_{Cs} = \max(I_{RM},\,I_{dis}) \notag\\
 &\quad I_{Cs,rms} = I_{Rs,rms} = \sqrt{P_{Rs}/R_s} \label{eq:Csrat}\\
 R_s:&\quad P_{Rs}\ \text{a}\ \alpha_{max}, \qquad
-E_{pulse} = \max\!\left(\tfrac12C_s\hat V_{2,max}^2,\ E_L + \tfrac12C_sV_{com}^2\right), \qquad \text{antinduttiva} \label{eq:Rrat}
+E_{pulse} = \max\!\left(\tfrac12C_s\hat V_{2,max}^2,\ E_L + \tfrac12C_sV_{com}^2\right) \label{eq:Rrat}
 \end{align}
-Film di polipropilene, autorigenerante, adatto a snubber ($dv/dt$ di impulso $\ge \hat\imath_C/C_s$), bassa ESL. Con $N_p$ dispositivi in parallelo e uno snubber per dispositivo, dimensionare ciascuno con $2\Lk\to N_p\,2\Lk$ e $(di/dt)_{off}\to(di/dt)_{off}/N_p$ (ripartizione uniforme).
+\begin{itemize}[leftmargin=*]
+\item $C_s$: film di polipropilene, autorigenerante, adatto a snubber ($dv/dt$ di impulso $\ge \hat\imath_{Cs}/C_s$), bassa ESL.
+\item $R_s$: antinduttiva, dimensionata per il singolo impulso $E_{pulse}$.
+\item Con $N_p$ dispositivi in parallelo, ciascuno con il proprio snubber, dimensionare ogni snubber con $2\Lk\to N_p\,2\Lk$ e $(di/dt)_{off}\to(di/dt)_{off}/N_p$ (ripartizione uniforme).
+\end{itemize}
 \end{enumerate}
 Se C1 non si rispetta con $C_s$ e perdite accettabili: classe di tensione più alta (S5), dispositivo con $Q_{rr}$ minore o recovery più soft (S7). I valori appartengono alla coppia snubber--induttanza di commutazione: un cambio di trasformatore, di reattanza di linea o di potenza di cortocircuito della rete cambia $\Lk$ e richiede una nuova verifica.
 
@@ -341,9 +395,14 @@ L'apertura del trasformatore a vuoto (interruttore primario) scarica l'energia m
 \begin{align}
 W_m &\approx \frac{i_0\,S_T}{2\omega} \;\rt{(trifase, induttanza magnetizzante lineare)}, \qquad
 \hat V_{max}^2 = \hat V_{2,max}^2 + \frac{4W_m}{C_Y} \label{eq:Wm}\\
-C_Y &\ge \frac{2\,i_0\,S_T}{\omega\,(\hat V_{max}^2 - \hat V_{2,max}^2)} \;\rt{(capacità a stella equivalente per fase ai morsetti AC del ponte, $\hat V$ concatenata)} \label{eq:CY}
+C_Y &\ge \frac{2\,i_0\,S_T}{\omega\,(\hat V_{max}^2 - \hat V_{2,max}^2)} \;\rt{(per fase, a stella equivalente, ai morsetti AC; $\hat V$ concatenata)} \label{eq:CY}
 \end{align}
-I sei snubber di ramo danno $C_Y\approx2C_s$ (con $p$ e $n$ al potenziale di neutro), di solito troppo poco. Serve una rete RC lato AC (a stella o a triangolo, con un resistore serie di smorzamento) dimensionata con \eqref{eq:CY}, oppure MOV con energia nominale $\ge W_m$ (con margine per il numero di manovre) e tensione di limitazione inferiore a $\VRSM$. $\hat V_{max}\approx(0,7\ldots0,8)\,\VRRM$ è un obiettivo ragionevole per un evento che si ripete a ogni apertura. I MOV o la rete RC lato AC limitano anche le sovratensioni di rete; uno schermo a terra tra gli avvolgimenti limita i transitori trasferiti capacitivamente all'inserzione.
+\begin{itemize}[leftmargin=*]
+\item I sei snubber di ramo danno $C_Y\approx2C_s$ (con $p$ e $n$ al potenziale di neutro), di solito troppo poco.
+\item Rimedio: una rete RC lato AC (a stella o a triangolo, con un resistore serie di smorzamento) dimensionata con \eqref{eq:CY}, oppure MOV con energia nominale $\ge W_m$ (con margine per il numero di manovre) e tensione di limitazione inferiore a $\VRSM$.
+\item $\hat V_{max}\approx(0,7\ldots0,8)\,\VRRM$ è un obiettivo ragionevole per un evento che si ripete a ogni apertura.
+\item I MOV o la rete RC lato AC limitano anche le sovratensioni di rete; uno schermo a terra tra gli avvolgimenti limita i transitori trasferiti capacitivamente all'inserzione.
+\end{itemize}
 
 %=====================================================================
 \section{Fusibili di ramo}\label{sec:fuses}
@@ -351,36 +410,52 @@ I sei snubber di ramo danno $C_Y\approx2C_s$ (con $p$ e $n$ al potenziale di neu
 \begin{align}
 I_{Fn} &\ge k_F\,\ITrms = k_F\frac{\Id}{\sqrt3}, \qquad
 k_F = k_T\,k_{cool}\,k_{cyc} \approx 1,2\ldots1,5 \label{eq:IFn}\\
-U_{Fn} &\ge \Vll(1+\Delta V_+) \;\rt{(in AC; il ramo vede la tensione concatenata)}, \qquad
+U_{Fn} &\ge U_2 = \Vll(1+\Delta V_+) \;\rt{(in AC; il ramo vede la concatenata)}, \qquad
 I_{cn} \ge I''_{k,max} \;\rt{(potere di interruzione)} \label{eq:UFn}\\
-\VRSM &\ge \tfrac{\sqrt3}{2}\hat V_{2,max} + \tfrac12\textstyle\sum\hat U_{arc}(U_2) \;\rt{(tiristori in blocco durante l'arco dei fusibili)} \label{eq:Uarc}\\
-&\Rightarrow\ \hat U_{arc} \le 2\VRSM - \sqrt3\,\hat V_{2,max} \;\rt{(uno in arco)}, \qquad
+\VRSM &\ge \tfrac{\sqrt3}{2}\hat V_{2,max} + \tfrac12\textstyle\sum\hat U_{arc}(U_2) \;\rt{(dispositivi in blocco durante l'intervento dei fusibili)} \label{eq:Uarc}\\
+&\Rightarrow\ \hat U_{arc} \le 2\VRSM - \sqrt3\,\hat V_{2,max} \;\rt{(uno solo in arco)}, \qquad
 \hat U_{arc} \le \VRSM - 0,87\,\hat V_{2,max} \;\rt{(ciascuno, due in arco)} \notag\\
-P_F &\approx P_{Fn}\left(\frac{\ITrms}{I_{Fn}}\right)^{m},\ m\approx1,6\ldots2 \;\rt{(perdite del fusibile, nel bilancio termico; il calore riduce $\iit_{pa}$)} \label{eq:PF}
+P_F &\approx P_{Fn}\left(\frac{\ITrms}{I_{Fn}}\right)^{m},\quad m \gtrsim 2 \;\rt{(perdite del fusibile, da mettere nel bilancio termico)} \label{eq:PF}
 \end{align}
-$k_T$: temperatura ambiente / dei componenti adiacenti; $k_{cool}$: raffreddamento ad aria forzata o a liquido del fusibile (dati del costruttore); $k_{cyc}$: declassamento per fatica da carico ciclico (funzionamento a 0,6--0,8 di $I_{Fn}$ con servizio fortemente ciclico). Le due induttanze della maglia di guasto si ripartiscono la arc voltage: mentre i fusibili intervengono, i dispositivi in blocco vedono la tensione della terza fase rispetto al punto medio della coppia guasta, $\tfrac32e$ (al massimo $\tfrac{\sqrt3}{2}\hat V_2$), più metà della somma delle arc voltage della maglia, in senso inverso o diretto ($V_{DSM}$ per il secondo caso). Entrambi i fusibili di ramo della maglia portano la corrente di guasto e di solito vanno in arco insieme, ciascuno a circa $U_2/2$, con meno della arc voltage di catalogo a $U_2$; la vecchia regola $\hat U_{arc}(U_2)\le\VRSM$ copre un solo fusibile in arco. Una simulazione della maglia di guasto con il modello d'arco del costruttore sostituisce \eqref{eq:Uarc} quando il margine è piccolo.
+\begin{itemize}[leftmargin=*]
+\item \emph{Declassamento.} $k_T$: temperatura ambiente e dei componenti adiacenti; $k_{cool}$: raffreddamento ad aria forzata o a liquido del fusibile (dati del costruttore); $k_{cyc}$: fatica da carico ciclico (funzionamento a 0,6--0,8 di $I_{Fn}$ con servizio fortemente ciclico).
+\item \emph{Perdite.} La resistenza dell'elemento fusibile cresce con la sua temperatura, per cui sotto $I_{Fn}$ le perdite scendono un po' più rapidamente di $I^2$: $m = 2$ è dalla parte della sicurezza, il riferimento è la curva di perdita del costruttore. Un fusibile caldo ha una $\iit_{pa}$ minore.
+\item \emph{Arc voltage.} Le due induttanze della maglia di guasto se la ripartiscono: mentre i fusibili interrompono, i dispositivi in blocco vedono la tensione della terza fase rispetto al punto medio della coppia guasta, pari a $\tfrac32$ della sua tensione di fase (al massimo $\tfrac{\sqrt3}{2}\hat V_2$), più metà della somma delle arc voltage della maglia, in senso inverso o diretto ($V_{DSM}$ per il secondo caso).
+\item Entrambi i fusibili di ramo della maglia portano la corrente di guasto e di solito vanno in arco insieme, ciascuno a circa $U_2/2$ e con meno della arc voltage di catalogo a $U_2$; la vecchia regola $\hat U_{arc}(U_2)\le\VRSM$ copre un solo fusibile in arco.
+\item Una simulazione della maglia di guasto con il modello d'arco del costruttore sostituisce \eqref{eq:Uarc} quando il margine è piccolo.
+\end{itemize}
 
 \subsection{Casi di guasto e correnti presunte}\label{sec:faults}
 \begin{align}
-Z_k &= \sqrt{\Rk^2 + \Xk^2}, \qquad
-I''_{k3} = \frac{\Vll(1+\Delta V_+)}{\sqrt3\,Z_k} \approx \frac{I_{2N}}{\uk}(1+\Delta V_+) \;\rt{(corto lato DC attraverso il ponte)} \label{eq:Ik3}\\
-I''_{k2} &= \frac{\Vll(1+\Delta V_+)}{2Z_k} = \frac{\sqrt3}{2}I''_{k3} \;\rt{(dispositivo in corto / innesco errato: concatenata attraverso due rami)} \label{eq:Ik2}\\
+Z_k &= \sqrt{\Rk^2 + \Xk^2} \notag\\
+I''_{k3} &= \frac{\Vll(1+\Delta V_+)}{\sqrt3\,Z_k} \approx \frac{I_{2N}}{\uk}(1+\Delta V_+) \;\rt{(corto lato DC attraverso il ponte)} \label{eq:Ik3}\\
+I''_{k2} &= \frac{\Vll(1+\Delta V_+)}{2Z_k} = \frac{\sqrt3}{2}I''_{k3} \;\rt{(dispositivo in corto / innesco errato: bifase, due rami)} \label{eq:Ik2}\\
 \kappa &= 1,02 + 0,98\,e^{-3\Rk/\Xk}, \qquad
 i_p = \kappa\sqrt2\,I''_k \;\rt{(picco asimmetrico, senza limitazione del fusibile)} \label{eq:ip}\\
-\left(\frac{di}{dt}\right)_{fault} &\approx \frac{\sqrt2\,\Vll(1+\Delta V_+)}{2\Lk} \;\rt{(dispositivo in corto)}, \quad
-\left(\frac{di}{dt}\right)_{fault,DC} \approx \frac{\sqrt2\,\Vll(1+\Delta V_+)}{2\Lk + L} \;\rt{(corto lato DC, iniziale)} \label{eq:didtf}
+\left(\frac{di}{dt}\right)_{fault} &\approx \frac{\sqrt2\,\Vll(1+\Delta V_+)}{2\Lk} \;\rt{(dispositivo in corto)} \notag\\
+\left(\frac{di}{dt}\right)_{fault,DC} &\approx \frac{\sqrt2\,\Vll(1+\Delta V_+)}{2\Lk + L} \;\rt{(corto lato DC, primi istanti)} \label{eq:didtf}
 \end{align}
-Casi: (a) guasto o innesco errato di un tiristore $\to$ corto bifase attraverso il ramo guasto e il ramo innescato successivo, limitato solo da $2Z_k$ (caso peggiore per il fusibile); (b) cortocircuito lato DC $\to$ alimentato dalle tre fasi, limitato in più da $L$, ripartito tra i rami in conduzione; (c) la scarica del condensatore su un corto del carico non passa nei fusibili di ramo ma sollecita $L$ e il cablaggio del carico; (d) mancata commutazione nel funzionamento da inverter (se previsto).
+Casi di guasto:
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item guasto o innesco errato di un tiristore: corto bifase attraverso il ramo guasto e il ramo innescato successivo, limitato solo da $2Z_k$ (caso peggiore per il fusibile);
+\item cortocircuito lato DC: alimentato dalle tre fasi, limitato in più da $L$, ripartito tra i rami in conduzione;
+\item scarica del condensatore su un corto del carico: non passa nei fusibili di ramo, ma sollecita $L$ e il cablaggio del carico;
+\item mancata commutazione nel funzionamento da inverter (se previsto).
+\end{enumerate}
 
 \subsection{\texorpdfstring{Coordinamento $\iit$}{Coordinamento I2t}}
 \begin{align}
-\iit_{tot,F}(U_2) &= \iit_{pa} + \iit_{arc}(U_2) = K_U\!\left(\tfrac{U_2}{U_{Fn}}\right)\cdot \iit_{tot,F}(U_{Fn}), \qquad K_U < 1 \;\rt{(dal costruttore, incl.\ $\cos\varphi_k$)} \label{eq:KU}\\
+\iit_{tot,F}(U_2) &= \iit_{pa} + \iit_{arc}(U_2) = K_U\!\left(\tfrac{U_2}{U_{Fn}}\right)\cdot \iit_{tot,F}(U_{Fn}), \qquad K_U < 1 \;\rt{(curva del costruttore)} \label{eq:KU}\\
 \iit_{tot,F}(U_2, I''_{k2}) &\le k_s\,\iit_T, \qquad k_s = 0,7\ldots0,8 \;\rt{(tolleranze, $\Tj$ oltre la condizione di datasheet)} \label{eq:coord}\\
 \hat\imath_{c}(I''_{k2}) &\le \ITSM \;\rt{(cut-off current dalla curva di limitazione)} \label{eq:cutoff}\\
-t_m(I) &\approx \frac{\iit_{pa}}{I^2} \;\rt{($t_m \lesssim \SI{10}{ms}$, adiabatico)} \\
-t_m\!\left(\frac{I_{ol}}{\sqrt3}\right) &\ge (3\ldots5)\,t_{ol} \;\rt{(non fonde in sovraccarico; curva tempo--corrente)} \label{eq:nomelt}
+t_m(I) &\approx \frac{\iit_{pa}}{I^2} \;\rt{($t_m \lesssim \SI{10}{ms}$, fusione adiabatica dell'elemento)} \\
+t_m\!\left(\frac{I_{ol}}{\sqrt3}\right) &\ge (3\ldots5)\,t_{ol} \;\rt{(nessuna fusione in sovraccarico; curva tempo--corrente)} \label{eq:nomelt}
 \end{align}
-Per durate del guasto oltre un semiperiodo confrontare la caratteristica tempo--corrente del fusibile con la curva $I^2\sqrt t$ del tiristore \eqref{eq:i2tT}, non con una $\iit_T$ costante. Selettività a monte: il fusibile di ramo deve interrompere un guasto interno prima che intervenga l'interruttore a monte o il fusibile del trasformatore; il dispositivo a monte deve eliminare i guasti che il fusibile di ramo non vede (trasformatore, sbarre).
+\begin{itemize}[leftmargin=*]
+\item $K_U$ dipende da $U_2/U_{Fn}$ e dal fattore di potenza $\cos\varphi_k$ della maglia di guasto.
+\item Per durate del guasto oltre un semiperiodo confrontare la caratteristica tempo--corrente del fusibile con la curva $I^2\sqrt t$ del tiristore \eqref{eq:i2tT}, non con una $\iit_T$ costante.
+\item Selettività a monte: il fusibile di ramo deve interrompere un guasto interno prima che intervenga l'interruttore a monte o il fusibile del trasformatore; il dispositivo a monte deve eliminare i guasti che il fusibile di ramo non vede (trasformatore, sbarre).
+\end{itemize}
 
 %=====================================================================
 \section{Filtro LC di uscita}
@@ -391,7 +466,10 @@ A_n(\alpha) &= \frac{2\Vdo}{n^2-1}\sqrt{1 + (n^2-1)\sin^2\alpha}, \qquad
 \omega_n = n\omega, \qquad
 A_6(0) = 0,0571\,\Vdo,\quad A_6(\SI{90}{\degree}) = 0,343\,\Vdo \label{eq:An}
 \end{align}
-Valutare a $\alpha_{max}$ (tensione di rete massima, carico minimo) con $\Vdo(V_{1,max})$; domina la sesta armonica. Ripple picco-picco non filtrato $\approx 2A_6$. Componenti non caratteristiche a $f$ e $2f$ compaiono con lo squilibrio della rete e l'asimmetria degli inneschi e \emph{non} sono attenuate da un filtro accordato sotto $6f$; tenere $f_0$ lontana da esse.
+\begin{itemize}[leftmargin=*]
+\item Valutare a $\alpha_{max}$ (tensione di rete massima, carico minimo) con $\Vdo(V_{1,max})$; domina la sesta armonica. Ripple picco-picco non filtrato $\approx 2A_6$.
+\item Componenti non caratteristiche a $f$ e $2f$ compaiono con lo squilibrio della rete e l'asimmetria degli inneschi e \emph{non} sono attenuate da un filtro accordato sotto $6f$: tenere $f_0$ lontana da esse.
+\end{itemize}
 
 \subsection{\texorpdfstring{Attenuazione e prodotto $LC$}{Attenuazione e prodotto LC}}
 Carico approssimato con $R = \Vd/\Id$ in parallelo a $C$:
@@ -400,42 +478,62 @@ H(j\omega) &= \frac{\hat v_{C}}{\hat v_{d}} = \frac{1}{1 - \omega^2 LC + j\omega
 |H(\omega_n)| \approx \frac{1}{\omega_n^2 LC - 1} \;\rt{($\omega_n\gg\omega_0$)} \label{eq:H}\\
 \Delta\hat v_{target} &= \frac{r_{pp}\Vd}{2}, \qquad
 LC \ge \frac{1}{\omega_6^2}\left(\frac{A_6(\alpha_{max})}{\Delta\hat v_{target}} + 1\right) \label{eq:LC}\\
-\Delta v_{pp} &\approx 2\sum_{k} A_{6k}\,|H(\omega_{6k})| \;\rt{(verificare la 12\textsuperscript{a}; di solito $<10\,\%$ del contributo della 6\textsuperscript{a})}
+\Delta v_{pp} &\approx 2A_6\,|H(\omega_6)| \;\le\; 2\sum_{k} A_{6k}\,|H(\omega_{6k})| \;\rt{(la somma è un limite superiore)}
 \end{align}
+\begin{itemize}[leftmargin=*]
+\item Sopra la risonanza l'attenuazione dipende solo dal prodotto $LC$: la specifica di ripple fissa il prodotto, gli altri vincoli fissano la ripartizione tra $L$ e $C$.
+\item Il ripple picco-picco è quello della sesta armonica entro il \SI{2}{\percent}. La dodicesima, circa un decimo della sesta dopo il filtro, sposta nello stesso verso i due estremi della forma d'onda e non la allarga.
+\end{itemize}
 
 \subsection{Induttanza: conduzione continua e corrente di ripple}
 \begin{align}
+L &\ge L_{min} = \left(\frac{3}{\pi}-\frac{\sqrt3}{2}\right)\frac{\hat V_2\sin\alpha}{\omega\,I_{d,min}} = 0,093\,\frac{\Vdo\sin\alpha}{\omega\,I_{d,min}} \;\rt{($\alpha\ge\SI{10}{\degree}$)}, \qquad
+L \approx (1,2\ldots1,5)\,L_{min} \label{eq:Lmin}\\
 \Delta\hat I_{L} &= \frac{A_6}{\left|\omega_6 L - 1/(\omega_6 C)\right|} \approx \frac{A_6}{\omega_6 L}, \qquad
-L \ge L_{min} = \frac{A_6(\alpha)}{\omega_6\,I_{d,min}} \;\rt{(conduzione continua a $I_{d,min}$)} \label{eq:Lmin}\\
-L_{min}\big|_{\alpha=0,\ \text{carico resistivo}} &= \frac{R_{max}}{105\,\omega} \;\rt{(induttanza critica classica)}, \qquad
-L \approx (1,2\ldots1,5)\,L_{min} \;\rt{(tolleranza, saturazione)} \label{eq:ILrip}
+L_{min} \approx \frac{A_6(\alpha)}{\omega_6\,I_{d,min}} \;\rt{($\alpha<\SI{10}{\degree}$)} \;\to\; \frac{R_{max}}{105\,\omega} \;\rt{($\alpha = 0$)} \label{eq:ILrip}
 \end{align}
+\begin{itemize}[leftmargin=*]
+\item \emph{Conduzione continua.} La corrente nell'induttore è minima agli istanti di commutazione, dove tutte le sue armoniche si sommano: per $\alpha\ge\SI{10}{\degree}$ il suo minimo sta $0,093\,\Vdo\sin\alpha/(\omega L)$ sotto il valore medio, fino a 1,6 volte l'ampiezza $\Delta\hat I_L$ della sesta armonica. \eqref{eq:Lmin} si valuta a $\alpha_{max}$, con $\hat V_2$ e $\Vdo$ a $V_{1,max}$.
+\item Sotto \SI{10}{\degree} il minimo si allontana dall'istante di commutazione e tende a quello della sola sesta armonica: il maggiore tra \eqref{eq:Lmin} e \eqref{eq:ILrip} è entro il \SI{6}{\percent} del valore esatto. Con $\alpha = 0$ e carico resistivo è la classica induttanza critica $R_{max}/(105\,\omega)$.
+\item Il margine su $L_{min}$ copre la tolleranza, il calo dell'induttanza con la corrente e la $C$ finita, che abbassa il minimo di qualche percento.
+\item $\Delta\hat I_L$ dimensiona le correnti di ripple di $L$ e $C$ in \eqref{eq:Lrat} e seguenti.
+\end{itemize}
 
 \subsection{Posizione della risonanza e smorzamento}
 \begin{align}
 f_0 &= \frac{1}{2\pi\sqrt{LC}}, \qquad
 f_0 \le \frac{6f}{3} \;\rt{(attenuazione $\ge 8$ a $6f$)} \label{eq:f0}\\
 f_0 &\notin (0,8\ldots1,25)\times\{f,\,2f\} \;\rt{(componenti non caratteristiche)}, \qquad
-f_0 \ge (3\ldots5)\,f_{c} \;\rt{(banda dell'anello di $I_d$)} \\
-\zeta &= \frac{1}{2R}\sqrt{\frac{L}{C}} \;\rt{(dovuto al carico, minimo a $R_{max}$)}, \qquad
-\zeta_{min} \ge 0,3\ldots0,5, \qquad
+f_0 \ge (3\ldots5)\,f_{c} \\
+\zeta &= \frac{1}{2R}\sqrt{\frac{L}{C}} \;\rt{(dal carico)}, \qquad
+\zeta_{min} \ge 0,3\ldots0,5 \;\rt{(a $R_{max}$)}, \qquad
 |H|_{max} \approx \frac{1}{2\zeta\sqrt{1-\zeta^2}} \label{eq:zeta}\\
-R_{d} &= R_0\sqrt{\frac{(n+1)(n+2)}{2n^2}} \;\Rightarrow\; |H|_{max} = 1+\frac{2}{n} \;\rt{(picco minimo di $|H|$)}, \qquad n = \frac{C_d}{C},\quad R_0 = \sqrt{\frac{L}{C}} \notag\\
-R_{d} &= R_0\sqrt{\frac{(2+n)(4+3n)}{2n^2(4+n)}} \;\Rightarrow\; \|Z_o\|_{max} = R_0\,\frac{\sqrt{2(2+n)}}{n} \;\rt{(picco minimo dell'impedenza di uscita \cite{erickson})} \label{eq:Rd}\\
+n_d &= \frac{C_d}{C}, \qquad R_0 = \sqrt{\frac{L}{C}} \notag\\
+R_{d} &= R_0\sqrt{\frac{(n_d+1)(n_d+2)}{2n_d^2}} \;\Rightarrow\; |H|_{max} = 1+\frac{2}{n_d} \;\rt{(picco minimo di $|H|$)} \notag\\
+R_{d} &= R_0\sqrt{\frac{(2+n_d)(4+3n_d)}{2n_d^2(4+n_d)}} \;\Rightarrow\; \|Z_{out}\|_{max} = R_0\,\frac{\sqrt{2(2+n_d)}}{n_d} \;\rt{(picco minimo di $Z_{out}$ \cite{erickson})} \label{eq:Rd}\\
 \zeta_{p} &= \frac{1}{2R_{p}}\sqrt{\frac{L}{C}} \;\rt{($R_p$ in parallelo a $L$; zero a $R_p/L$, poi attenuazione $\to 1/(\omega R_p C)$)} \\
-|H(j\omega)|,\ &|H(j2\omega)| \;\rt{con $\zeta_{min}$ (componenti a $f$, $2f$: squilibrio, asimmetria degli inneschi)}
+|H(j\omega)|,\ &|H(j2\omega)| \;\rt{valutate con $\zeta_{min}$ (componenti a $f$, $2f$ da squilibrio e asimmetria degli inneschi)}
 \end{align}
-La prima $R_d$ minimizza il picco della funzione di trasferimento di tensione $|H|$ (tutte le curve a vuoto si incrociano in $|H| = 1+2/n$); la seconda, il picco dell'impedenza di uscita vista dal carico, e dà $|H|_{max}\approx\sqrt{2(2+n)/n}$ ($1,83/1,69/1,62$ per $n = 3/4/5$). Se il carico da solo non garantisce $\zeta_{min}$, aggiungere una rete di smorzamento (il ramo $R_d$--$C_d$ con $n = 3\ldots5$ è la scelta usuale, con $C_d$ dimensionato per la stessa tensione DC di $C$ e per la sua quota della corrente di ripple; $R_p$--$L_p$ in parallelo a $L$ se la capacità lato DC deve restare piccola, vedi \cite{erickson}) oppure realizzare uno smorzamento attivo nel regolatore di corrente. La banda del regolatore di un ponte a commutazione di rete è limitata dal ritardo di innesco ($T_d\approx 1/(12f)\ldots1/(6f)$), per cui $f_c$ vale tipicamente \SIrange{10}{30}{Hz} a \SI{50}{Hz}; la finestra $f_c \ll f_0 \ll 6f$ è stretta e va verificata esplicitamente.
+\begin{itemize}[leftmargin=*]
+\item \emph{Posizione.} Con \eqref{eq:f0} le finestre ammissibili sono $f_0 < 0,8f$ e $1,25f < f_0 < 1,6f$; $f_c$ è la banda dell'anello di corrente. La banda del regolatore di un ponte a commutazione di rete è limitata dal ritardo di innesco ($T_d\approx 1/(12f)\ldots1/(6f)$), per cui $f_c$ vale tipicamente \SIrange{10}{30}{Hz} a \SI{50}{Hz}: la finestra $f_c \ll f_0 \ll 6f$ è stretta e va verificata esplicitamente.
+\item \emph{I due ottimi di $R_d$.} Il primo minimizza il picco della funzione di trasferimento di tensione $|H|$ (tutte le curve a vuoto si incrociano in $|H| = 1+2/n_d$). Il secondo minimizza il picco dell'impedenza di uscita vista dal carico, che governa i gradini di carico \eqref{eq:step}; il suo $|H|_{max}$ è un po' più alto ($1,83/1,69/1,62$ per $n_d = 3/4/5$).
+\item \emph{Rete di smorzamento.} Se il carico da solo non garantisce $\zeta_{min}$, aggiungerne una. Il ramo $R_d$--$C_d$ con $n_d = 3\ldots5$ è la scelta usuale, con $C_d$ dimensionato per la stessa tensione DC di $C$ e per la sua quota della corrente di ripple; un ramo $R_p$--$L_p$ in parallelo a $L$ se la capacità lato DC deve restare piccola \cite{erickson}; oppure uno smorzamento attivo nel regolatore di corrente.
+\end{itemize}
 
 \subsection{Dati nominali dei componenti, precarica}
 \begin{align}
 \text{Induttore:}\quad & I_{L,dc} = \Id, \qquad I_{L,rms}^2 = \Id^2 + \tfrac12\Delta\hat I_L^2, \qquad W_L = \tfrac12 L\Id^2 \notag\\
-& I_{sat} > \max(I_{ol},\ i_{L,f}), \qquad i_{L,f} \approx \Id + \left(\frac{di}{dt}\right)_{fault,DC} t_{prot} \le \kappa\sqrt2\,I''_{k3} \;\rt{(corto lato DC, \eqref{eq:didtf})} \label{eq:Lrat}\\
-\text{Condensatore:}\quad & V_{C} \ge k_C\,\Vdo(1+\Delta V_+),\ k_C=1,1\ldots1,2 \;\rt{(guasto del controllo con $\alpha\to0$)} \label{eq:Crat}\\
-& I_{C,rms} \approx \frac{\Delta\hat I_L}{\sqrt2} \;\rt{(armonica dominante)}, \qquad P_C = I_{C,rms}^2\,ESR, \qquad \Delta v_{C,pp} = 2A_6|H(\omega_6)| \\
-\text{Gradino di carico:}\quad & \Delta\hat v_C \approx \Delta I\sqrt{\frac{L}{C}} \;\rt{(distacco del carico, non smorzato; minore con smorzamento e controllo)} \label{eq:step}\\
-\text{Avviamento diretto:}\quad & \hat I_{L} \approx \Vdo\sqrt{\frac{C}{L}} + \Id \;\rt{($\alpha=0$; verificare $\ITSM$, $\iit$ del fusibile, $I_{sat}$; o soft start da $\alpha\approx\SI{90}{\degree}$)} \label{eq:inrush}
+& I_{sat} > \max(I_{ol},\ i_{L,f}), \qquad i_{L,f} \approx \Id + \left(\frac{di}{dt}\right)_{fault,DC} t_{prot} \le \kappa\sqrt2\,I''_{k3} \;\rt{(corto lato DC)} \label{eq:Lrat}\\
+\text{Condensatore:}\quad & V_{C} \ge k_C\,\Vdo(1+\Delta V_+), \qquad k_C=1,1\ldots1,2 \;\rt{(guasto del controllo, $\alpha\to0$)} \notag\\
+& V_C \ge \Vd + \Delta\hat v_C \;\rt{(distacco del carico, con $\Delta\hat v_C$ da \eqref{eq:step})} \label{eq:Crat}\\
+& I_{C,rms} \approx \frac{\Delta\hat I_L}{\sqrt2} \;\rt{(6\textsuperscript{a} armonica)}, \qquad P_C = I_{C,rms}^2\,ESR, \qquad \Delta v_{C,pp} = 2A_6|H(\omega_6)| \\
+\text{Gradino:}\quad & \Delta\hat v_C \approx \Delta I\sqrt{\frac{L}{C}} = \Delta I\,R_0 \;\rt{(distacco del carico, non smorzato)} \label{eq:step}\\
+\text{Avviamento:}\quad & \hat I_{L} \approx \Vdo\sqrt{\frac{C}{L}} + \Id \;\rt{(diretto, $\alpha=0$; verificare $\ITSM$, $\iit$ del fusibile, $I_{sat}$; o soft start)} \label{eq:inrush}
 \end{align}
+\begin{itemize}[leftmargin=*]
+\item \emph{Saturazione.} Un induttore saturo non limita più un corto lato DC: $I_{sat}$ è fissata da $i_{L,f}$, con $t_{prot}$ il tempo fino al blocco o all'arretramento degli impulsi (rilevamento, poi fino a mezzo periodo); vedi \eqref{eq:didtf}.
+\item \emph{Distacco del carico.} La corrente dell'induttore continua a fluire in $C$ mentre il ponte eroga ancora $\Vd$: la sovraelongazione si somma a $\Vd$ e si sviluppa in un quarto del periodo di risonanza, $1/(4f_0)$, di solito troppo in fretta per il controllo. Il ramo $R_d$--$C_d$ la riduce a circa $0,6\,\Delta I\,R_0$ con la prima $R_d$ di \eqref{eq:Rd} e a $0,5\,\Delta I\,R_0$ con la seconda ($n_d = 3\ldots5$). Se il risultato non è accettabile per $C$ e per il carico: $C$ più grande, oppure un limitatore di tensione sul lato DC.
+\end{itemize}
 
 %=====================================================================
 \section{Grandezze lato rete}
@@ -445,86 +543,206 @@ I_1 = \frac{\sqrt6}{\pi}\Id = 0,780\,\Id, \qquad
 I_h = \frac{I_1}{h},\ h = 6k\pm1 \;\rt{(ideale: $\mu=0$, $\Id$ livellata)} \label{eq:I1}\\
 THD_i &= \sqrt{\frac{I_2^2}{I_1^2}-1} = 0,311, \qquad
 S_1 = \sqrt3\,\Vll I_1, \qquad
-Q_1 = S_1\sin\varphi_1 \;\rt{(compensazione / progetto del filtro AC)} \label{eq:THD}
+Q_1 = S_1\sin\varphi_1 \;\rt{(compensazione, filtro AC)} \label{eq:THD}
 \end{align}
 La sovrapposizione riduce le $I_h$ di ordine elevato; la corrente di ripple DC aumenta la 5\textsuperscript{a} e la 7\textsuperscript{a}. Potenza lato rete $P_{ac} = \Vd\Id + P_{loss}$.
 
 %=====================================================================
-\section{Regole pratiche}
-\begin{center}\small
-\begin{tabularx}{\linewidth}{@{}ll>{\raggedright\arraybackslash}X@{}}
+\section{Regole pratiche}\label{sec:rules}
+{\small\renewcommand{\theHtable}{rules.\arabic{table}}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.2\textwidth}>{\raggedright\arraybackslash}p{0.31\textwidth}>{\raggedright\arraybackslash}p{0.43\textwidth}@{}}
 \toprule
 Grandezza & Valore tipico & Nota \\
 \midrule
-$\alpha_{min}$ & \SIrange{5}{10}{\degree} & affidabilità dell'innesco, riserva di controllo a $V_{1,min}$ \\
-$\gamma_{min}$ (inverter) & \SIrange{15}{20}{\degree} & $\ge\omega t_q$ + margine \\
-$d_x$, $d_r$, $\Dt$ & $\uk/2$, $1,05\,\ur$, \SIrange{2}{3}{V} & cadute di primo tentativo \\
+\endhead
+\tabgroup{3}{Trasformatore e angoli di controllo}
+$\alpha_{min}$ & \SIrange{5}{10}{\degree} & affidabilità dell'innesco, riserva di controllo a $V_{1,min}$ \\*
+$\alpha_{max}$ & a $V_{1,max}$ e $I_{d,min}$ & dimensiona il filtro; prese se è troppo grande \\*
+$\gamma_{min}$ (inverter) & \SIrange{15}{20}{\degree} & $\ge\omega t_q$ + margine \\*
+$d_x$, $d_r$, $\Dt$ & $\uk/2$, $1,05\,\ur$, \SIrange{2}{3}{V} & cadute di primo tentativo \\*
 $S_T$ & $1,05\,P_{d0}$ & B6, entrambi gli avvolgimenti \\
-$k_v = \VRRM/\hat V_{2,max}$ & 2,0--2,5 & 2,0 solo con limitazione verificata e $\alpha+\mu\ll\SI{90}{\degree}$ \\
+\addlinespace
+\tabgroup{3}{Tiristore}
+$k_v = \VRRM/\hat V_{2,max}$ & 2,0--2,5 & 2,0 solo con limitazione verificata e $\alpha+\mu\ll\SI{90}{\degree}$ \\*
 Margine su $\Tj$ & \SIrange{15}{25}{K} sotto $T_{j,max}$ & più la verifica di power cycling \\
-Punto di progetto dello snubber & $\alpha+\mu = \SI{90}{\degree}$ & se soft start o limitazione di corrente lo raggiungono \\
-$k_{rep} = V_{RM}/\VRRM$ & 0,5--0,6 & picco ripetitivo allo spegnimento \\
-$\zeta_s$, $R_s$ & 0,5--0,8, $(1\ldots1,6)\,Z_0$ & $\zeta_{opt}(\chi)$, Tabella~\ref{tab:snubF} \\
-$C_s$ & $2\Lk\,(I_{RM}/\chi_{max}V_{com})^2$ & limite energetico 3--5 volte più grande \\
-$(dv/dt)_{max}$ & $R_s\hat V_{2,max}/(2\Lk)$ & $\le(dv/dt)_{crit}/2$ \\
-$P_{Rs}$ & $\le f\,(1,75\,C_s\hat V_2^2 + E_L)$ & massima a $\alpha\approx\SI{90}{\degree}$ \\
-$L_\sigma$ (maglia dello snubber) & decine di nH & al dispositivo, all'interno del fusibile \\
+\addlinespace
+\tabgroup{3}{Snubber RC}
+Punto di progetto & $\alpha+\mu = \SI{90}{\degree}$ & se soft start o limitazione di corrente lo raggiungono \\*
+$k_{rep} = V_{RM}/\VRRM$ & 0,5--0,6 & picco ripetitivo allo spegnimento \\*
+$\zeta_s$, $R_s$ & 0,5--0,8, $(1\ldots1,6)\,Z_0$ & $\zeta_{opt}(\chi)$, Tabella~\ref{tab:snubF} \\*
+$C_s$ & $2\Lk\,(I_{RM}/\chi_{max}V_{com})^2$ & limite energetico 3--5 volte più grande \\*
+$(dv/dt)_{max}$ & $R_s\hat V_{2,max}/(2\Lk)$ & $\le(dv/dt)_{crit}/2$ \\*
+$P_{Rs}$ & $\le f\,(1,75\,C_s\hat V_2^2 + E_L)$ & massime a $\alpha\approx\SI{90}{\degree}$ \\*
+$L_\sigma$ (maglia dello snubber) & decine di nH & al dispositivo, all'interno del fusibile \\*
 Lato AC & RC o MOV per $W_m = i_0S_T/(2\omega)$ & i soli snubber di ramo non bastano \\
-$k_F$ (declassamento del fusibile) & 1,2--1,5 & temperatura, raffreddamento, servizio ciclico \\
-$k_s$ (margine su $\iit$) & 0,7--0,8 & $\iit_{tot}$ del fusibile alla $U_2$ effettiva \\
+\addlinespace
+\tabgroup{3}{Fusibili di ramo}
+$k_F$ (declassamento del fusibile) & 1,2--1,5 & temperatura, raffreddamento, servizio ciclico \\*
+$k_s$ (margine su $\iit$) & 0,7--0,8 & $\iit_{tot}$ del fusibile alla $U_2$ effettiva \\*
 $\hat U_{arc}$ & $\le\VRSM - 0,87\,\hat V_{2,max}$ & per fusibile, entrambi i fusibili della maglia in arco \\
-$f_0$ & $\le 2f$ (cioè $6f/3$), lontana da $f$, $2f$ & attenuazione $\ge 8$ a $6f$ \\
-$\zeta_{min}$ & 0,3--0,5 & al carico minimo \\
-$R_d$--$C_d$ & $n = 3\ldots5$, $R_d\approx R_0$ & $|H|_{max} = 1+2/n$ \\
-$L$ & $(1,2\ldots1,5)\,L_{min}$ & conduzione continua a $I_{d,min}$ \\
-$V_C$ & $(1,1\ldots1,2)\,\Vdo(1+\Delta V_+)$ & guasto del controllo con $\alpha\to0$ \\
-$THD_i$ & \SI{31}{\percent} & sei impulsi ideale; $I_h\approx I_1/h$ \\
+\addlinespace
+\tabgroup{3}{Filtro di uscita}
+$f_0$ & $\le 2f$ (cioè $6f/3$), lontana da $f$, $2f$ & attenuazione $\ge 8$ a $6f$; finestre $f_0<0,8f$, $1,25f<f_0<1,6f$ \\*
+$\Delta v_{pp}$ & $2A_6|H(\omega_6)|$ a $\alpha_{max}$ & la 12\textsuperscript{a} non allarga il ripple \\*
+$L$ & $(1,2\ldots1,5)\,L_{min}$ & $L_{min} = 0,093\,\Vdo\sin\alpha_{max}/(\omega I_{d,min})$ \\*
+$\zeta_{min}$ & 0,3--0,5 & al carico minimo \\*
+$R_d$--$C_d$ & $n_d = 3\ldots5$, $R_d\approx(0,6\ldots1)\,R_0$ & $|H|_{max} = 1+2/n_d$ \\*
+Distacco del carico & $\Delta\hat v_C\approx\Delta I\,R_0$ & si somma a $\Vd$; circa la metà con il ramo $R_d$--$C_d$ \\*
+$V_C$ & $(1,1\ldots1,2)\,\Vdo(1+\Delta V_+)$ & guasto del controllo con $\alpha\to0$; e $\ge\Vd+\Delta\hat v_C$ \\
+\addlinespace
+\tabgroup{3}{Lato rete e avviamento}
+$THD_i$ & \SI{31}{\percent} & sei impulsi ideale; $I_h\approx I_1/h$ \\*
 Avviamento & soft start da $\alpha\approx\SI{90}{\degree}$ & o circuito di precarica \\
 \bottomrule
-\end{tabularx}
-\end{center}
+\end{longtable}\addtocounter{table}{-1}}
 
 %=====================================================================
 \section{Esempio svolto}\label{sec:example}
-Specifica: $\Vd = \SI{440}{V}$, $\Id = \SI{1000}{A}$, $I_{d,min} = \SI{100}{A}$, sovraccarico $1,5\times$ per \SI{60}{s}, rete $\SI{400}{V}\pm\SI{10}{\percent}$, \SI{50}{Hz}, trasformatore con $\uk = \SI{6}{\percent}$, $\ur = \SI{1}{\percent}$, $i_0 = \SI{1.5}{\percent}$ (ipotizzata), $\alpha_{min} = \SI{10}{\degree}$, $r_{pp} = \SI{3}{\percent}$, soft start da $\alpha\approx\SI{90}{\degree}$. Dati rappresentativi del tiristore (non di un componente specifico): $V_{T0} = \SI{0.85}{V}$, $r_T = \SI{0.35}{m\ohm}$, $R_{thJC} = \SI{0.030}{K/W}$, $R_{thCH} = \SI{0.010}{K/W}$, $\ITSM = \SI{15}{kA}$ (\SI{10}{ms}) $\Rightarrow$ $\iit_T = \SI{1.13e6}{A^2 s}$; $Q_{rr} = \SI{1.0}{mC}$ a \SI{10}{A/\micro s} e $T_{j,max}$, $S = 0,3$, $(dv/dt)_{crit} = \SI{500}{V/\micro s}$, $(di/dt)_{crit} = \SI{150}{A/\micro s}$. Tutti i valori sono riprodotti da \texttt{b6c\_example\_calc.py}; \texttt{b6c\_snubber\_sim.py} simula il ponte con i suoi snubber.
+L'esempio applica il percorso S1--S14 a un alimentatore da \SI{440}{V}, \SI{1000}{A}. Lo script \texttt{b6c\_example\_calc.py} riproduce tutti i numeri e \texttt{b6c\_snubber\_sim.py} simula il ponte con i suoi snubber. I dati del tiristore sono rappresentativi, non quelli di un componente specifico.
 
+\subsection{Specifica e dati del dispositivo (S1, S7)}
 {\small
-\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{0.26\textwidth}>{\raggedright\arraybackslash}p{0.62\textwidth}@{}}
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{0.27\textwidth}l>{\raggedright\arraybackslash}p{0.33\textwidth}@{}}
+\caption{Esempio svolto: specifica e dati del tiristore.}\label{tab:exspec}\\
 \toprule
-Passo & Equazione & Risultato \\
+\multicolumn{2}{@{}l}{\emph{Specifica}} & \multicolumn{2}{l}{\emph{Tiristore (dati rappresentativi)}} \\
+\midrule
+$\Vd$, $\Id$ & \SI{440}{V}, \SI{1000}{A} & $V_{T0}$, $r_T$ & \SI{0.85}{V}, \SI{0.35}{m\ohm} \\
+$I_{d,min}$ & \SI{100}{A} & $R_{thJC}$, $R_{thCH}$ & \SI{0.030}{K/W}, \SI{0.010}{K/W} \\
+Sovraccarico & $1,5\times$ per \SI{60}{s} & $T_{j,max}$ & \SI{125}{\celsius} \\
+Rete & $\SI{400}{V}\pm\SI{10}{\percent}$, \SI{50}{Hz} & $\ITSM$ (\SI{10}{ms}) & \SI{15}{kA} $\Rightarrow$ $\iit_T = \SI{1.13e6}{A^2 s}$ \\
+Trasformatore & $\uk = \SI{6}{\percent}$, $\ur = \SI{1}{\percent}$, $i_0 = \SI{1.5}{\percent}$ (ipotizzata) & $Q_{rr}$ & \SI{1.0}{mC} a \SI{10}{A/\micro s}, $T_{j,max}$ \\
+$\alpha_{min}$, $r_{pp}$ & \SI{10}{\degree}, \SI{3}{\percent} & $S$ & 0,3 \\
+Raffreddamento & $T_a = \SI{40}{\celsius}$, $T_{hs} = \SI{70}{\celsius}$ & $(dv/dt)_{crit}$ & \SI{500}{V/\micro s} \\
+Avviamento & soft start da $\alpha\approx\SI{90}{\degree}$ & $(di/dt)_{crit}$ & \SI{150}{A/\micro s} \\
+\bottomrule
+\end{longtable}}
+
+\subsection{Trasformatore e punti di lavoro (S2--S4)}
+\begin{itemize}[leftmargin=*]
+\item \emph{S2--S3}, \eqref{eq:Vdoreq}, \eqref{eq:V2}, \eqref{eq:ST}, \eqref{eq:Xk} iterate: $\Vdo = \SI{523}{V}$ (primo tentativo \SI{447}{V}, 5 iterazioni fino a \SI{1}{mV}); $\Vll = \SI{387}{V}$, $n_{tr} = 1,033$; $I_2 = \SI{816}{A}$, $S_T = \SI{548}{kVA}$; $\Xk = \SI{16.4}{m\ohm}$, $\Lk = \SI{52}{\micro H}$, $\Rk = \SI{2.7}{m\ohm}$.
+\item \emph{Cadute} a \SI{1000}{A}, \eqref{eq:Dx}--\eqref{eq:Dt}: $\Dx = \SI{15.7}{V}$ ($d_x = \SI{3.0}{\percent}$), $\Dr = \SI{5.5}{V}$ ($d_r = \SI{1.05}{\percent}$), $\Dt = \SI{2.4}{V}$.
+\item \emph{S4}: Tabella~\ref{tab:exop}. L'ultima colonna, il carico minimo alla tensione di rete più alta, dà $\alpha_{max} = \SI{39.5}{\degree}$, che dimensiona il filtro. $Q_1 = \SI{355}{kvar}$ a $V_{1,max}$: consigliabili prese o compensazione.
+\end{itemize}
+{\small
+\begin{longtable}{@{}llcccc@{}}
+\caption{Esempio svolto: punti di lavoro (S4) e spegnimento del tiristore uscente con lo snubber scelto in S8 ($C_s = \SI{2.7}{\micro F}$, $R_s = \SI{8.2}{\ohm}$). L'ultima colonna mantiene la $Q_{rr}$ della corrente nominale, il che è cautelativo.}\label{tab:exop}\\
+\toprule
+Tensione di rete $V_1$ & & \SI{360}{V} & \SI{400}{V} & \SI{440}{V} & \SI{440}{V} \\
+Corrente DC $\Id$ & & \SI{1000}{A} & \SI{1000}{A} & \SI{1000}{A} & \SI{100}{A} \\
+\midrule
+$\Vdo(V_1)$ & \eqref{eq:V2} & \SI{471}{V} & \SI{523}{V} & \SI{575}{V} & \SI{575}{V} \\
+$\alpha$ & \eqref{eq:alpha} & \SI{10.0}{\degree} & \SI{27.6}{\degree} & \SI{36.3}{\degree} & \SI{39.5}{\degree} \\
+$\mu$ & \eqref{eq:mu} & \SI{13.3}{\degree} & \SI{6.7}{\degree} & \SI{5.0}{\degree} & \SI{0.5}{\degree} \\
+$\cos\varphi_1$ & \eqref{eq:pf} & 0,951 & 0,856 & 0,778 & 0,769 \\
+$Q_1$ & \eqref{eq:pf} & \SI{142}{kvar} & \SI{265}{kvar} & \SI{355}{kvar} & \SI{37}{kvar} \\
+$(di/dt)_{on}$, senza scarica dello snubber & \eqref{eq:didt} & \SI{0.8}{A/\micro s} & \SI{2.4}{A/\micro s} & \SI{3.4}{A/\micro s} & \SI{3.7}{A/\micro s} \\
+$A_6$ & \eqref{eq:An} & \SI{39}{V} & \SI{87}{V} & \SI{120}{V} & \SI{128}{V} \\
+\midrule
+$\alpha+\mu$ & & \SI{23.3}{\degree} & \SI{34.3}{\degree} & \SI{41.3}{\degree} & \SI{40.0}{\degree} \\
+$V_{com}$ & \eqref{eq:Vcom} & \SI{195}{V} & \SI{308}{V} & \SI{398}{V} & \SI{387}{V} \\
+$I_{RM}$ & \eqref{eq:IRM} & \SI{35}{A} & \SI{50}{A} & \SI{60}{A} & \SI{59}{A} \\
+$E_L$ & \eqref{eq:EL} & \SI{0.06}{J} & \SI{0.13}{J} & \SI{0.19}{J} & \SI{0.18}{J} \\
+$\chi$ & \eqref{eq:snubpar} & 1,12 & 1,00 & 0,94 & 0,95 \\
+$V_{RM}$ & \eqref{eq:VRM} & \SI{314}{V} & \SI{465}{V} & \SI{582}{V} & \SI{569}{V} \\
+$P_{Rs}$ & \eqref{eq:PRs} & \SI{9}{W} & \SI{25}{W} & \SI{43}{W} & \SI{44}{W} \\
+\bottomrule
+\end{longtable}}
+
+\subsection{Tiristore (S5--S7)}
+{\small
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{0.2\textwidth}>{\raggedright\arraybackslash}p{0.68\textwidth}@{}}
+\caption{Esempio svolto: tiristore.}\label{tab:exthy}\\
+\toprule
+Passo & Equazioni & Risultato \\
+\midrule
+S5 & \eqref{eq:VRRM} & $\hat V_{2,max} = \SI{602}{V}$; $\VRRM \ge \SI{1205}{V}$ ($k_v = 2$) \ldots\ \SI{1506}{V} ($k_v = 2,5$) $\Rightarrow$ classe \SI{1600}{V} ($k_v = 2,66$; \SI{1800}{V} se $\hat U_{arc}$ o lo snubber lo richiedono) \\
+S6 & \eqref{eq:IT}, \eqref{eq:PT} & $\ITav = \SI{333}{A}$, $\ITrms = \SI{577}{A}$, $P_T = \SI{400}{W}$; sovraccarico $500/\SI{866}{A}$, $P_{ol} = \SI{688}{W}$ \\
+ & \eqref{eq:Tj}--\eqref{eq:Tjol} & $\Tj = \SI{86}{\celsius}$ con $T_{hs} = \SI{70}{\celsius}$, \SI{98}{\celsius} in sovraccarico ($T_{hs}$ costante); $R_{thHA} \le \SI{0.135}{K/W}$ per dispositivo con $T_a = \SI{40}{\celsius}$ e $\Tj \le \SI{110}{\celsius}$ \\
+S7 & \eqref{eq:didt} & $(di/dt)_{on} = 0,8\ldots\SI{3.7}{A/\micro s}$ nei punti di S4, più la scarica dello snubber di S8 ($I_{dis}\le\SI{73}{A}$): molto al di sotto di $(di/dt)_{crit}$ \\
+\bottomrule
+\end{longtable}}
+
+\subsection{Snubber RC e protezione a livello di ponte (S8)}
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.15\textwidth}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.61\textwidth}@{}}
+\caption{Esempio svolto: snubber RC e protezione a livello di ponte.}\label{tab:exsnub}\\
+\toprule
+Voce & Equazioni & Risultato \\
 \midrule
 \endfirsthead
 \toprule
-Passo & Equazione & Risultato \\
+Voce & Equazioni & Risultato \\
 \midrule
 \endhead
 \bottomrule
 \endlastfoot
-S2--S3 & \eqref{eq:Vdoreq}, \eqref{eq:V2}, \eqref{eq:ST}, \eqref{eq:Xk}, iterate & $\Vdo = \SI{523}{V}$ (primo tentativo \SI{447}{V}, 5 iterazioni fino a \SI{1}{mV}); $\Vll = \SI{387}{V}$, $n_{tr} = 1,033$; $I_2 = \SI{816}{A}$, $S_T = \SI{548}{kVA}$; $\Xk = \SI{16.4}{m\ohm}$, $\Lk = \SI{52}{\micro H}$, $\Rk = \SI{2.7}{m\ohm}$ \\
-Cadute & \eqref{eq:Dx}--\eqref{eq:Dt} & $\Dx = \SI{15.7}{V}$ ($d_x = \SI{3.0}{\percent}$), $\Dr = \SI{5.5}{V}$ ($d_r = \SI{1.05}{\percent}$), $\Dt = \SI{2.4}{V}$ \\
-S4 & \eqref{eq:alpha}, \eqref{eq:mu}, \eqref{eq:pf} a $V_1 = 360/400/\SI{440}{V}$ & $\alpha = 10,0/27,6/\SI{36.3}{\degree}$; $\mu = 13,3/6,7/\SI{5.0}{\degree}$; $\cos\varphi_1 = 0,951/0,856/0,778$; $Q_1 = 142/265/\SI{355}{kvar}$ (consigliabili prese o compensazione) \\
-S5 & \eqref{eq:VRRM} & $\hat V_{2,max} = \SI{602}{V}$; $\VRRM \ge 1205$ ($k_v = 2$) \ldots\ \SI{1506}{V} ($k_v = 2,5$) $\Rightarrow$ classe \SI{1600}{V} ($k_v = 2,66$; \SI{1800}{V} se $\hat U_{arc}$ o lo snubber lo richiedono) \\
-S6 & \eqref{eq:IT}, \eqref{eq:PT}, \eqref{eq:Tj}--\eqref{eq:Tjol} & $\ITav = \SI{333}{A}$, $\ITrms = \SI{577}{A}$, $P_T = \SI{400}{W}$; sovraccarico $500/\SI{866}{A}$, $P_{ol} = \SI{688}{W}$; $\Tj = \SI{86}{\celsius}$ con $T_{hs} = \SI{70}{\celsius}$, \SI{98}{\celsius} in sovraccarico ($T_{hs}$ costante); $R_{thHA} \le \SI{0.135}{K/W}$ per dispositivo con $T_a = \SI{40}{\celsius}$, $\Tj \le \SI{110}{\celsius}$ \\
-S7 & \eqref{eq:didt} & $(di/dt)_{on} = 0,8\ldots\SI{3.4}{A/\micro s}$ ($\alpha = 10\ldots\SI{36}{\degree}$), più la scarica dello snubber di S8 ($I_{dis}\le\SI{73}{A}$) \\
-S8 & \eqref{eq:Vcom}--\eqref{eq:EL} & Punto di progetto $\alpha+\mu = \SI{90}{\degree}$ (soft start, limitazione di corrente) con $\Id = \SI{1000}{A}$: $V_{com} = \SI{602}{V}$, $(di/dt)_{off} = \SI{5.8}{A/\micro s}$, $Q_{rr} = \SI{0.76}{mC}$, $I_{RM} = \SI{82}{A}$, $E_L = \SI{0.35}{J}$ \\
- & \eqref{eq:budget}--\eqref{eq:Rs}, Tabella~\ref{tab:snubF} & $V_{RM,adm} = 0,55\times1600 = \SI{880}{V}$, $\rho = 1,46$ $\Rightarrow$ $\chi_{max} = 0,94$, $C_s \ge \SI{2.2}{\micro F}$ (limite energetico \SI{9.1}{\micro F}) $\Rightarrow$ $C_s = \SI{2.7}{\micro F}$; $Z_0 = \SI{6.2}{\ohm}$, $\chi = 0,85$, $\zeta_{opt} = 0,72$ $\Rightarrow$ $R_s = \SI{8.2}{\ohm}$ ($\zeta_s = 0,66$, $f_{0s} = \SI{9.5}{kHz}$); $V_{RM} = \SI{847}{V} = 0,53\,\VRRM$ \\
- & \eqref{eq:dvdt}, \eqref{eq:Idis} & $(dv/dt)_{max} = \SI{47}{V/\micro s}$ ($R_s \le \SI{43}{\ohm}$ con $k_{dv} = 2$); $I_{dis} = \SI{73}{A}$, $E_{dis} = \SI{0.49}{J}$; nei punti di S4 ($\alpha+\mu = 23/34/\SI{41}{\degree}$): $V_{RM} = 314/465/\SI{582}{V}$ \\
- & \eqref{eq:PRs}--\eqref{eq:Rrat} & $P_{Rs} = 9/25/\SI{43}{W}$ nei punti di S4 (con la $E_L$ di ciascun punto, $0,06/0,13/\SI{0.19}{J}$), \SI{103}{W} a $\alpha = \SI{90}{\degree}$ (sei snubber: \SI{0.26}{kW} a regime); $I_{Cs,rms} = \SI{2.3}{A}$ (\SI{3.6}{A} a \SI{90}{\degree}), $\hat\imath_C = \SI{82}{A}$, $E_{pulse} = \SI{0.84}{J}$ $\Rightarrow$ $C_s$: \SI{2.7}{\micro F} a film PP, $\ge\SI{1.2}{kV}$ DC, specifico per snubber; $R_s$: \SI{8.2}{\ohm}, classe \SI{100}{W}, antinduttivo \\
- & Alternativa & Classe \SI{1800}{V}: $V_{RM,adm} = \SI{990}{V}$, $\rho = 1,64$ $\Rightarrow$ $C_s = \SI{1.5}{\micro F}$, $R_s = \SI{10}{\ohm}$, $V_{RM} = \SI{967}{V}$, $P_{Rs} = \SI{28}{W}$ (\SI{65}{W} a \SI{90}{\degree}) \\
- & \eqref{eq:Wm}, \eqref{eq:CY} & $W_m = \SI{13}{J}$; con i soli snubber di ramo ($C_Y = 2C_s = \SI{5.4}{\micro F}$): fino a \SI{3.2}{kV} $\Rightarrow$ RC lato AC con $C_Y \ge \SI{49}{\micro F}$ per fase per $\hat V_{max} = 0,75\,\VRRM = \SI{1.2}{kV}$ ($Q_C = \SI{2.3}{kvar}$), oppure MOV da $\ge\SI{13}{J}$ per manovra, con margine \\
-S9 & \eqref{eq:Ik3}--\eqref{eq:didtf} a $V_{1,max}$ & $Z_k = \SI{16.7}{m\ohm}$, $X/R = 6$; $I''_{k3} = \SI{14.8}{kA}$, $I''_{k2} = \SI{12.8}{kA}$; $\kappa = 1,61$, $i_p = \SI{29}{kA}$ (bifase), \SI{34}{kA} (trifase); dispositivo in corto: $di/dt = \SI{5.8}{A/\micro s}$; corto lato DC: $di/dt \approx \SI{0.55}{A/\micro s}$ con $L = \SI{1}{mH}$ \\
-S10 & \eqref{eq:IFn}--\eqref{eq:Uarc} & $I_{Fn} \ge 1,3\times577 = \SI{751}{A} \Rightarrow \SI{800}{A}$; $U_{Fn} \ge \SI{426}{V} \Rightarrow$ classe 500 o \SI{690}{V}; $I_{cn} \ge \SI{15}{kA}$ \\
-S11 & \eqref{eq:coord}--\eqref{eq:nomelt} & Requisito: $\iit_{tot,F}(\SI{426}{V};\,\SI{12.8}{kA}) \le 0,8\times\num{1.13e6} = \SI{0.90e6}{A^2 s}$, $\hat\imath_c \le \SI{15}{kA}$, $\hat U_{arc} \le \VRSM - \SI{0.52}{kV}$ per fusibile (entrambi in arco), $t_m(\SI{866}{A}) \ge \SIrange{3}{5}{min}$ -- da verificare sulle curve del fusibile \\
-S12 & \eqref{eq:An}, \eqref{eq:LC}, \eqref{eq:Lmin}, \eqref{eq:f0} & $\alpha_{max} = \SI{36.3}{\degree}$, $\Vdo = \SI{575}{V}$: $A_6 = \SI{120}{V}$, $A_{12} = \SI{57}{V}$; $\Delta\hat v_{target} = \SI{6.6}{V}$ $\Rightarrow$ $LC \ge \SI{5.4e-6}{s^2}$ ($f_0 \le \SI{69}{Hz}$); $L_{min} = \SI{0.64}{mH}$ $\Rightarrow$ $L = \SI{1.0}{mH}$, $C = \SI{5.6}{mF}$, $f_0 = \SI{67}{Hz}$ \\
-Verifica & \eqref{eq:H}, \eqref{eq:zeta} & $|H(6f)| = 0,052$: ripple \SI{12.4}{V} picco-picco = \SI{2.8}{\percent}; la 12\textsuperscript{a} aggiunge \SI{0.7}{V}; $\zeta = 0,48$ a pieno carico, $0,05$ al \SI{10}{\percent} del carico $\Rightarrow$ serve una rete di smorzamento; $|H(f)| = 1,2$ (2,2 al \SI{10}{\percent}), $|H(2f)| = 0,53$ (0,82): le componenti a $f$ e $2f$ passano -- limitare squilibri e asimmetrie o spostare $f_0$ (p.\,es.\ $\le\SI{35}{Hz}$ con $C \approx \SI{20}{mF}$) \\
- & \eqref{eq:Rd} & $R_0 = \SI{0.42}{\ohm}$; $n = 4$: $C_d = \SI{22}{mF}$ (stessa classe di tensione di $C$), $R_d = \SI{0.41}{\ohm}$ $\Rightarrow$ $|H|_{max} = 1,5$ a vuoto; con l'ottimo per l'impedenza d'uscita, $R_d = \SI{0.26}{\ohm}$: $\|Z_o\|_{max} = \SI{0.37}{\ohm}$, $|H|_{max} = 1,69$. $C_d = 4C$ è grande: un ramo $R_p$--$L_p$ in parallelo a $L$ o uno smorzamento attivo possono costare meno \\
-S13 & \eqref{eq:Lrat}--\eqref{eq:inrush} & $\Delta\hat I_L = \SI{67}{A}$, $I_{C,rms} \approx \SI{47}{A}$; $V_C \ge 1,1\times575 = \SI{633}{V}$ $\Rightarrow$ classe 700--\SI{800}{V}; avviamento diretto $\hat I_L \approx 1360 + 1000 = \SI{2360}{A}$ $\Rightarrow$ soft start; distacco del carico senza smorzamento: $\Delta\hat v_C\approx\SI{423}{V}$ $\Rightarrow$ smorzamento e controllo; $I_{sat} > i_{L,f} \approx \SI{1}{kA} + \SI{0.545}{A/\micro s}\times\SI{10}{ms} = \SI{6.5}{kA}$ ($t_{prot} = \SI{10}{ms}$; $I_{ol} = \SI{1.5}{kA}$) \\
-S14 & \eqref{eq:I1}--\eqref{eq:THD} & $I_1 = \SI{780}{A}$, $I_5 = \SI{156}{A}$, $I_7 = \SI{111}{A}$, $I_{11} = \SI{71}{A}$, $THD_i = \SI{31}{\percent}$ \\
+Punto di progetto & \eqref{eq:Vcom}--\eqref{eq:EL} & $\alpha+\mu = \SI{90}{\degree}$ (soft start, limitazione di corrente) con $\Id = \SI{1000}{A}$: $V_{com} = \SI{602}{V}$, $(di/dt)_{off} = \SI{5.8}{A/\micro s}$, $Q_{rr} = \SI{0.76}{mC}$, $I_{RM} = \SI{82}{A}$, $E_L = \SI{0.35}{J}$ \\
+Capacità & \eqref{eq:budget}, \eqref{eq:Cs}, Tabella~\ref{tab:snubF} & $V_{RM,adm} = 0,55\times1600 = \SI{880}{V}$, $\rho = 1,46$ $\Rightarrow$ $\chi_{max} = 0,94$, $C_s \ge \SI{2.2}{\micro F}$ (limite energetico: \SI{9.1}{\micro F}) $\Rightarrow$ $C_s = \SI{2.7}{\micro F}$ \\
+Resistenza & \eqref{eq:snubpar}, \eqref{eq:Rs}, \eqref{eq:VRM} & $Z_0 = \SI{6.2}{\ohm}$, $f_{0s} = \SI{9.5}{kHz}$, $\chi = 0,85$, $\zeta_{opt} = 0,72$ $\Rightarrow$ $R_s = \SI{8.2}{\ohm}$ ($\zeta_s = 0,66$); $V_{RM} = \SI{847}{V} = 0,53\,\VRRM$ \\
+$dv/dt$, scarica & \eqref{eq:dvdt}, \eqref{eq:Idis} & $(dv/dt)_{max} = \SI{47}{V/\micro s}$ ($R_s \le \SI{43}{\ohm}$ con $k_{dv} = 2$); $I_{dis} = \SI{73}{A}$, $E_{dis} = \SI{0.49}{J}$ \\
+Perdite & \eqref{eq:PRs} & $9\ldots\SI{44}{W}$ nei punti di S4 (Tabella~\ref{tab:exop}), \SI{103}{W} a $\alpha = \SI{90}{\degree}$; sei snubber: \SI{0.26}{kW} a regime \\
+Dati nominali & \eqref{eq:Csrat}, \eqref{eq:Rrat} & $I_{Cs,rms} = \SI{2.3}{A}$ (\SI{3.6}{A} a \SI{90}{\degree}), $\hat\imath_{Cs} = \SI{82}{A}$, $E_{pulse} = \SI{0.84}{J}$ $\Rightarrow$ $C_s$: \SI{2.7}{\micro F} a film PP, $\ge\SI{1.2}{kV}$ DC, specifico per snubber; $R_s$: \SI{8.2}{\ohm}, classe \SI{100}{W}, antinduttiva \\
+Alternativa & classe \SI{1800}{V} & $V_{RM,adm} = \SI{990}{V}$, $\rho = 1,64$ $\Rightarrow$ $C_s = \SI{1.5}{\micro F}$, $R_s = \SI{10}{\ohm}$, $V_{RM} = \SI{967}{V}$, $P_{Rs} = \SI{29}{W}$ (\SI{65}{W} a \SI{90}{\degree}) \\
+Livello di ponte & \eqref{eq:Wm}, \eqref{eq:CY} & $W_m = \SI{13}{J}$; con i soli snubber di ramo ($C_Y = 2C_s = \SI{5.4}{\micro F}$): fino a \SI{3.2}{kV} $\Rightarrow$ RC lato AC con $C_Y \ge \SI{49}{\micro F}$ per fase per $\hat V_{max} = 0,75\,\VRRM = \SI{1.2}{kV}$ ($Q_C = \SI{2.3}{kvar}$), oppure MOV da $\ge\SI{13}{J}$ per manovra, con margine \\
 \end{longtable}}
 
-L'esempio mostra le iterazioni tipiche. Un obiettivo di ripple del \SI{3}{\percent} con $\alpha_{max}\approx\SI{36}{\degree}$ impone $f_0\approx\SI{67}{Hz}$, tra $f$ e $2f$; le alternative sono un $\alpha_{max}$ più basso (prese sul primario, così che il filtro sia dimensionato per un $A_6$ minore), una $C$ più grande con $f_0 < \SI{40}{Hz}$, oppure un ripple più alto, accettato, con $f_0 > 2,5f$. Lo snubber è dimensionato dal soft start, che porta il ponte attraverso $\alpha+\mu = \SI{90}{\degree}$: con la classe \SI{1600}{V} il budget $\rho = 1,46$ richiede \SI{2.7}{\micro F} per ramo, mentre la classe \SI{1800}{V} dimezza circa capacità e perdite; conviene quindi scegliere la classe di tensione insieme allo snubber. Gli snubber di ramo non possono assorbire l'energia di magnetizzazione del trasformatore: il lato AC richiede una propria rete RC o dei MOV. I valori relativi ai fusibili sono requisiti da verificare sulle curve del fusibile scelto, non risultati; i valori dello snubber si basano sullo snap-off ideale e su una $Q_{rr}$ riportata al $di/dt$ effettivo, e vanno confermati con una simulazione che usi un modello del dispositivo con reverse recovery e con la misura di $v_T$ alla messa in servizio.
+\subsection{Correnti di guasto e fusibili (S9--S11)}
+{\small
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{0.2\textwidth}>{\raggedright\arraybackslash}p{0.68\textwidth}@{}}
+\caption{Esempio svolto: correnti di guasto e requisiti dei fusibili.}\label{tab:exfuse}\\
+\toprule
+Passo & Equazioni & Risultato \\
+\midrule
+S9 & \eqref{eq:Ik3}--\eqref{eq:didtf} a $V_{1,max}$ & $Z_k = \SI{16.7}{m\ohm}$, $X/R = 6$; $I''_{k3} = \SI{14.8}{kA}$, $I''_{k2} = \SI{12.8}{kA}$; $\kappa = 1,61$, $i_p = \SI{29}{kA}$ (bifase), \SI{34}{kA} (trifase); dispositivo in corto: $di/dt = \SI{5.8}{A/\micro s}$; corto lato DC: $di/dt \approx \SI{0.38}{A/\micro s}$ con $L = \SI{1.5}{mH}$ \\
+S10 & \eqref{eq:IFn}--\eqref{eq:Uarc} & $I_{Fn} \ge 1,3\times577 = \SI{751}{A} \Rightarrow \SI{800}{A}$; $U_{Fn} \ge U_2 = \SI{426}{V} \Rightarrow$ classe 500 o \SI{690}{V}; $I_{cn} \ge \SI{15}{kA}$ \\
+S11 & \eqref{eq:coord}--\eqref{eq:nomelt} & Requisiti: $\iit_{tot,F}(\SI{426}{V};\,\SI{12.8}{kA}) \le 0,8\times\num{1.13e6} = \SI{0.90e6}{A^2 s}$; $\hat\imath_c \le \SI{15}{kA}$; $\hat U_{arc} \le \VRSM - \SI{0.52}{kV}$ per fusibile (entrambi in arco); $t_m(\SI{866}{A}) \ge \SIrange{3}{5}{min}$. Da verificare sulle curve del fusibile \\
+\bottomrule
+\end{longtable}}
+
+\subsection{Filtro di uscita (S12--S13)}
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.15\textwidth}>{\raggedright\arraybackslash}p{0.13\textwidth}>{\raggedright\arraybackslash}p{0.65\textwidth}@{}}
+\caption{Esempio svolto: filtro di uscita e suoi dati nominali.}\label{tab:exfilt}\\
+\toprule
+Voce & Equazioni & Risultato \\
+\midrule
+\endfirsthead
+\toprule
+Voce & Equazioni & Risultato \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Armoniche & \eqref{eq:An} & A $\alpha_{max} = \SI{39.5}{\degree}$ ($V_1 = \SI{440}{V}$, $\Id = \SI{100}{A}$), $\Vdo = \SI{575}{V}$: $A_6 = \SI{128}{V}$, $A_{12} = \SI{62}{V}$ \\
+Prodotto $LC$ & \eqref{eq:LC} & $\Delta\hat v_{target} = \SI{6.6}{V}$ $\Rightarrow$ $LC \ge \SI{5.7e-6}{s^2}$ ($f_0 \le \SI{66}{Hz}$) \\
+Induttanza & \eqref{eq:Lmin} & $L_{min} = 0,093\times575\times\sin\SI{39.5}{\degree}/(314\times100) = \SI{1.08}{mH}$ (la sola sesta armonica darebbe \SI{0.68}{mH}) $\Rightarrow$ $L = \SI{1.5}{mH} = 1,4\,L_{min}$ \\
+Capacità & \eqref{eq:f0} & $C = \SI{3.9}{mF}$: $LC = \SI{5.85e-6}{s^2}$, $f_0 = \SI{66}{Hz}$, $R_0 = \SI{0.62}{\ohm}$ \\
+Ripple & \eqref{eq:H} & $|H(6f)| = 0,050$: \SI{12.9}{V} picco-picco (\SI{2.9}{\percent}) al carico minimo, \SI{11.5}{V} a pieno carico ($A_6 = \SI{120}{V}$); la sintesi della forma d'onda conferma entrambi: la dodicesima (ampiezza \SI{0.75}{V}) non allarga il ripple \\
+Conduzione continua & & Minimo della corrente nell'induttore a \SI{100}{A}: \SI{75}{A} sotto il valore medio (sintesi della forma d'onda con la $C$ finita; \SI{72}{A} da \eqref{eq:Lmin}) \\
+Smorzamento del carico & \eqref{eq:zeta} & $\zeta = 0,70$ a pieno carico, $0,07$ al \SI{10}{\percent} del carico $\Rightarrow$ serve una rete di smorzamento; $|H(f)| = 0,87$ (2,3 al \SI{10}{\percent}), $|H(2f)| = 0,40$ (0,75): a carico leggero le componenti a $f$ e $2f$ passano. Limitare squilibrio e asimmetria degli inneschi, oppure spostare $f_0$ (p.\,es.\ \SI{37.5}{Hz} con $C = \SI{12}{mF}$) \\
+Rete di smorzamento & \eqref{eq:Rd} & $n_d = 4$: $C_d = \SI{15.6}{mF}$ (stessa classe di tensione di $C$), $R_d = \SI{0.60}{\ohm}$ $\Rightarrow$ $|H|_{max} = 1,5$ a vuoto; ottimo per l'impedenza di uscita $R_d = \SI{0.38}{\ohm}$: $\|Z_{out}\|_{max} = \SI{0.54}{\ohm}$, $|H|_{max} = 1,69$. Con il ramo il ripple è \SI{12.3}{V}, $I_{Cd,rms}\approx\SI{7}{A}$, $P_{Rd}\approx\SI{30}{W}$. $C_d = 4C$ è grande: un ramo $R_p$--$L_p$ in parallelo a $L$ o uno smorzamento attivo possono costare meno \\
+Induttore & \eqref{eq:Lrat} & $\Delta\hat I_L = \SI{48}{A}$; $W_L = \SI{750}{J}$; $I_{sat} > i_{L,f} \approx \SI{1}{kA} + \SI{0.375}{A/\micro s}\times\SI{10}{ms} = \SI{4.75}{kA}$ ($t_{prot} = \SI{10}{ms}$; $I_{ol} = \SI{1.5}{kA}$) \\
+Distacco del carico & \eqref{eq:step} & \SI{1000}{A}: $\Delta\hat v_C = \SI{620}{V}$ senza smorzamento, in \SI{3.8}{ms}; con il ramo di smorzamento \SI{357}{V} ($R_d = \SI{0.60}{\ohm}$) o \SI{298}{V} ($R_d = \SI{0.38}{\ohm}$) \\
+Condensatore & \eqref{eq:Crat} & $I_{C,rms} \approx \SI{35}{A}$; $V_C \ge 1,1\times575 = \SI{633}{V}$ e $V_C \ge 440 + 357 = \SI{797}{V}$ $\Rightarrow$ classe \SI{800}{V} o superiore (\SI{1.06}{kV} senza il ramo di smorzamento) \\
+Avviamento diretto & \eqref{eq:inrush} & $\hat I_L \approx 928 + 1000 = \SI{1.93}{kA}$: entro $\ITSM$ e $I_{sat}$; si usa comunque il soft start \\
+\end{longtable}}
+
+\subsection{Lato rete (S14) e commenti}
+\eqref{eq:I1}--\eqref{eq:THD}: $I_1 = \SI{780}{A}$, $I_5 = \SI{156}{A}$, $I_7 = \SI{111}{A}$, $I_{11} = \SI{71}{A}$, $THD_i = \SI{31}{\percent}$.
+
+L'esempio mostra le iterazioni tipiche:
+\begin{itemize}[leftmargin=*]
+\item \emph{Filtro.} Un obiettivo di ripple del \SI{3}{\percent} con $\alpha_{max}\approx\SI{40}{\degree}$ impone $f_0\approx\SI{66}{Hz}$, tra $f$ e $2f$. Le alternative sono un $\alpha_{max}$ più basso (prese sul primario, così che il filtro sia dimensionato per un $A_6$ minore), una $C$ più grande con $f_0 < \SI{40}{Hz}$, oppure un ripple più alto, accettato, con $f_0 > 2,5f$.
+\item \emph{Induttanza.} È la conduzione continua al \SI{10}{\percent} del carico, non il ripple, a dimensionare $L$; la sola sesta armonica la sottostimerebbe di un fattore 1,6.
+\item \emph{Distacco del carico.} Con una $C$ piccola il distacco del pieno carico fissa la classe di tensione dei condensatori: \SI{620}{V} oltre i \SI{440}{V} senza smorzamento, da \SI{300}{V} a \SI{360}{V} circa con il ramo di smorzamento. Le vie d'uscita sono una $C$ più grande o un limitatore di tensione sul lato DC.
+\item \emph{Snubber.} È dimensionato dal soft start, che porta il ponte attraverso $\alpha+\mu = \SI{90}{\degree}$. Con la classe \SI{1600}{V} il budget $\rho = 1,46$ richiede \SI{2.7}{\micro F} per ramo, mentre la classe \SI{1800}{V} dimezza circa capacità e perdite: conviene scegliere la classe di tensione insieme allo snubber.
+\item \emph{Livello di ponte.} Gli snubber di ramo non possono assorbire l'energia magnetizzante del trasformatore; il lato AC richiede una propria rete RC o dei MOV.
+\item \emph{Stato dei numeri.} I valori relativi ai fusibili sono requisiti da verificare sulle curve del fusibile scelto, non risultati. I valori dello snubber si basano sullo snap-off ideale e su una $Q_{rr}$ riportata al $di/dt$ effettivo: vanno confermati con una simulazione che usi un modello del dispositivo con reverse recovery e con la misura di $v_T$ alla messa in servizio.
+\end{itemize}
 
 \begin{thebibliography}{99}\small
+\bibitem{b6c_theory} D. Bagnara, \emph{Ponte a tiristori a sei impulsi (B6C) -- Teoria e derivazione delle relazioni di dimensionamento}, Rev.~02, nota tecnica, novembre 2026 (\texttt{b6c\_sizing\_theory\_it.tex}, stessa cartella).
 \bibitem{iec60146} IEC 60146-1-1, \emph{Semiconductor converters -- General requirements and line commutated converters -- Part 1-1: Specification of basic requirements}, 2009.
 \bibitem{iec60269} IEC 60269-4, \emph{Low-voltage fuses -- Part 4: Supplementary requirements for fuse-links for the protection of semiconductor devices}, 2009.
 \bibitem{mohan} N. Mohan, T. M. Undeland, W. P. Robbins, \emph{Power Electronics: Converters, Applications, and Design}, 3\textsuperscript{a} ed., Wiley, 2003, capp.~6 e~27 (circuiti snubber).
