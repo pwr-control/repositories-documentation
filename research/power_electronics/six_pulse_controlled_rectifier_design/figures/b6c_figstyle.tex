@@ -1,0 +1,26 @@
+% Common figure style of the B6C notes (b6c_sizing_formulas, b6c_sizing_theory and their _it editions).
+% Loaded in the preamble after the template settings; the main document defines \EnIt{english}{italiano}.
+\usepackage[european resistors, american inductors]{circuitikz}
+\usetikzlibrary{shapes.geometric,shapes.symbols,calc,positioning,arrows.meta}
+\usepgfplotslibrary{groupplots,fillbetween}
+\definecolor{pha}{RGB}{196,58,36}     % phase a
+\definecolor{phb}{RGB}{38,92,178}     % phase b
+\definecolor{phc}{RGB}{36,138,72}     % phase c
+\definecolor{notch}{RGB}{245,166,35}  % lost volt-seconds, highlighted intervals
+\pgfplotsset{
+  b6c/.style={
+    grid=major, grid style={gray!22},
+    tick label style={font=\footnotesize}, label style={font=\small},
+    legend style={font=\footnotesize, draw=gray!50, fill=white, fill opacity=0.9, text opacity=1, inner sep=2pt},
+    legend cell align=left,
+    every axis plot/.append style={line width=1.1pt},
+    axis line style={gray!70!black},
+    every node near coord/.append style={font=\footnotesize},
+  },
+  b6c thin/.style={line width=0.7pt},
+}
+\tikzset{
+  b6c note/.style={font=\footnotesize, inner sep=1.5pt, align=left},
+  b6c arrow/.style={-{Latex[length=1.8mm]}, line width=0.5pt},
+  b6c dim/.style={{Latex[length=1.6mm]}-{Latex[length=1.6mm]}, line width=0.5pt},
+}

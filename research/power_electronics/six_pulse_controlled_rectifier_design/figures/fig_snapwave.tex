@@ -1,0 +1,21 @@
+% Snap-off transient for chi = 0.85 (b6c_sizing_theory, Fig. snapwave). Data: snap_off.dat (b6c_theory_figs.py).
+% Shared by the EN and IT editions (\EnIt).
+\begin{tikzpicture}
+\begin{axis}[b6c, width=0.82\textwidth, height=7.0cm, xmin=0, xmax=7.5, ymin=-0.4, ymax=2.5,
+  xlabel={$\tau = \omega_{0s}t$}, ylabel={$v_T/V_{com}$,\ \ $iZ_0/V_{com}$},
+  legend pos=north east]
+\addplot[gray!70!black, dashed, b6c thin] table[x=tau, y=vT0] {figures/snap_off.dat};
+\addlegendentry{$\zeta_s = 0$: $F = 1+\sqrt{1+\chi^2} = \num{2.31}$}
+\addplot[phb] table[x=tau, y=vT03] {figures/snap_off.dat};
+\addlegendentry{$\zeta_s = \num{0.3}$: $v_T$, $F = \num{1.64}$}
+\addplot[black, line width=1.5pt] table[x=tau, y=vT066] {figures/snap_off.dat};
+\addlegendentry{$\zeta_s = \num{0.66}$ (\EnIt{example}{esempio}): $v_T$, $F = \num{1.41}$}
+\addplot[pha] table[x=tau, y=vT12] {figures/snap_off.dat};
+\addlegendentry{$\zeta_s = \num{1.2}$: $v_T$, $F = 2\zeta_s\chi = \num{2.04}$}
+\addplot[black, densely dotted] table[x=tau, y=vC066] {figures/snap_off.dat};
+\addlegendentry{$\zeta_s = \num{0.66}$: $v_C$}
+\addplot[phc!80!black, densely dash dot] table[x=tau, y=x066] {figures/snap_off.dat};
+\addlegendentry{$\zeta_s = \num{0.66}$: $iZ_0/V_{com}$}
+\draw[gray!70!black, densely dashed, line width=0.5pt] (axis cs:0,1) -- (axis cs:7.5,1);
+\end{axis}
+\end{tikzpicture}

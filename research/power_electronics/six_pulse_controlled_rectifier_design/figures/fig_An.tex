@@ -1,0 +1,13 @@
+% Harmonic amplitudes of the six-pulse output voltage versus firing angle (b6c_sizing_theory, Fig. An).
+% Analytic, eq. Anderiv. Shared by the EN and IT editions (\EnIt).
+\begin{tikzpicture}
+\begin{axis}[b6c, width=0.74\textwidth, height=6.2cm, xmin=0, xmax=90, ymin=0, ymax=0.4, xtick={0,15,...,90},
+  ytick={0,0.1,...,0.4}, yticklabel style={/pgf/number format/fixed, /pgf/number format/precision=1},
+  xlabel={$\alpha$ (\EnIt{deg}{gradi})}, ylabel={$A_n/\Vdo$}]
+\addplot[black, domain=0:90, samples=91] {2/35*sqrt(1+35*sin(x)^2)} node[pos=0.80, anchor=south east, font=\footnotesize] {$n = 6$};
+\addplot[phb, domain=0:90, samples=91] {2/143*sqrt(1+143*sin(x)^2)} node[pos=0.80, anchor=south east, font=\footnotesize, phb] {$n = 12$};
+\addplot[pha, domain=0:90, samples=91] {2/323*sqrt(1+323*sin(x)^2)} node[pos=0.80, anchor=north west, font=\footnotesize, pha] {$n = 18$};
+\draw[gray!70!black, densely dashed, line width=0.6pt] (axis cs:36.3,0) -- (axis cs:36.3,0.4);
+\node[b6c note, anchor=north west] at (axis cs:37,0.39) {$\alpha_{max}$ \EnIt{of the example}{dell'esempio}};
+\end{axis}
+\end{tikzpicture}
