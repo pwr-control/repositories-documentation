@@ -1,0 +1,164 @@
+% b6c_nomenclature.tex
+% Nomenclature shared by the B6C formula sheet (b6c_sizing_formulas) and by its theory companion (b6c_sizing_theory),
+% English and Italian editions. The main document defines \EnIt{english}{italiano} and the shorthand of the symbols;
+% the last group (symbols of the derivations) is typeset only when the main document defines \NomTheory.
+% Each group is a caption-less longtable: the table counter is put back after each one, and the PDF anchors are
+% numbered by a counter of their own so that they do not collide with those of the numbered tables.
+\EnIt{AC voltages and currents are RMS values and voltages are line-to-line, unless noted. A hat marks a peak value, a lower-case letter an instantaneous value, a double prime an initial symmetrical short-circuit current; \emph{p.u.}\ quantities are referred to the rated values or to the quantity stated. The subscripts $max$ and $min$ of the grid-side and DC-side symbols mark the extremes of the specified range.}{Tensioni e correnti AC sono valori efficaci e le tensioni sono concatenate, salvo diversa indicazione. Il cappello indica un valore di picco, la lettera minuscola un valore istantaneo, il doppio apice una corrente iniziale simmetrica di cortocircuito; le grandezze in \emph{p.u.}\ sono riferite ai valori nominali o alla grandezza indicata. I pedici $max$ e $min$ delle grandezze lato rete e lato DC indicano gli estremi del campo specificato.}
+
+\begingroup
+\small
+\setlength{\tabcolsep}{4pt}
+\ifcsname c@nomtab\endcsname\else\newcounter{nomtab}\fi
+\renewcommand{\theHtable}{nom.\arabic{nomtab}}
+\newcommand{\NB}{,\penalty0\ }% comma that allows a line break in a symbol cell
+% group title and top rule form the first head (kept with the first rows); continuation pages get the rules only
+\newcommand{\NomGroup}[1]{\multicolumn{4}{@{}l}{\normalsize\emph{#1}} \\[3pt] \toprule \endfirsthead
+  \toprule \endhead \bottomrule \endfoot}
+\newenvironment{NomTable}
+  {\stepcounter{nomtab}\begin{longtable}{@{}>{\raggedright\arraybackslash$}p{2.45cm}<{$}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash$}p{2.45cm}<{$}>{\raggedright\arraybackslash}p{5.6cm}@{}}}
+  {\end{longtable}\addtocounter{table}{-1}}
+
+\begin{NomTable}
+\NomGroup{\EnIt{Grid, transformer and commutation}{Rete, trasformatore e commutazione}}
+f\NB \omega & \EnIt{grid frequency; $\omega = 2\pi f$}{frequenza di rete; $\omega = 2\pi f$}
+  & V_1\NB \Vll & \EnIt{primary and secondary line-to-line voltage, rated (RMS)}{tensione concatenata primaria e secondaria, nominale (efficace)} \\
+\Delta V_+\NB \Delta V_- & \EnIt{grid voltage tolerance, upwards and downwards (p.u.)}{tolleranza della tensione di rete, in più e in meno (p.u.)}
+  & V_{1,max}\NB V_{1,min} & \EnIt{highest and lowest grid voltage, $V_1(1+\Delta V_+)$ and $V_1(1-\Delta V_-)$}{tensione di rete massima e minima, $V_1(1+\Delta V_+)$ e $V_1(1-\Delta V_-)$} \\
+\hat V_2\NB \hat V_{2,max} & \EnIt{peak of the secondary line-to-line voltage, $\sqrt2\,\Vll$; its value at $V_{1,max}$}{picco della tensione concatenata secondaria, $\sqrt2\,\Vll$; suo valore a $V_{1,max}$}
+  & U_2 & \EnIt{secondary voltage at $V_{1,max}$, $\Vll(1+\Delta V_+)$: the voltage at which the fuses clear}{tensione secondaria a $V_{1,max}$, $\Vll(1+\Delta V_+)$: la tensione a cui interrompono i fusibili} \\
+S_T\NB n_{tr} & \EnIt{rated power of the transformer; ratio $V_1/\Vll$}{potenza nominale del trasformatore; rapporto $V_1/\Vll$}
+  & I_2\NB I_{2N} & \EnIt{secondary line current (RMS); its rated value}{corrente di linea secondaria (efficace); suo valore nominale} \\
+\uk\NB \ur & \EnIt{short-circuit voltage of the transformer, reactive and resistive part (p.u.)}{tensione di cortocircuito del trasformatore, parte reattiva e resistiva (p.u.)}
+  & i_0\NB W_m & \EnIt{no-load current of the transformer (p.u.); its magnetizing energy}{corrente a vuoto del trasformatore (p.u.); sua energia magnetizzante} \\
+\Xk\NB \Lk\NB \Rk & \EnIt{commutation reactance, inductance and resistance per phase, referred to the secondary}{reattanza, induttanza e resistenza di commutazione per fase, riportate al secondario}
+  & X_{lr}\NB X_{grid} & \EnIt{reactance of a line reactor and of the grid, referred to the secondary}{reattanza di un'eventuale induttanza di linea e della rete, riportate al secondario} \\
+Z_k\NB S_{sc} & \EnIt{short-circuit impedance per phase, $\sqrt{\Rk^2+\Xk^2}$; short-circuit power of the grid}{impedenza di cortocircuito per fase, $\sqrt{\Rk^2+\Xk^2}$; potenza di cortocircuito della rete}
+  & I_1\NB I_h & \EnIt{fundamental and harmonic of order $h = 6k\pm1$ of the line current (RMS)}{fondamentale e armonica di ordine $h = 6k\pm1$ della corrente di linea (efficaci)} \\
+\varphi_1\NB \lambda & \EnIt{phase displacement of the current fundamental; power factor $P/S$}{sfasamento della fondamentale di corrente; fattore di potenza $P/S$}
+  & P\NB Q_1\NB S_1 & \EnIt{active power; reactive and apparent power of the fundamental}{potenza attiva; potenza reattiva e apparente della fondamentale} \\
+THD_i & \EnIt{total harmonic distortion of the line current}{distorsione armonica totale della corrente di linea}
+  & P_{d0}\NB P_{ac} & \EnIt{ideal DC power $\Vdo\Id$; active power on the grid side}{potenza DC ideale $\Vdo\Id$; potenza attiva lato rete} \\
+\end{NomTable}
+
+\begin{NomTable}
+\NomGroup{\EnIt{DC side and control angles}{Lato DC e angoli di controllo}}
+\Vd\NB \Id & \EnIt{DC output voltage and current (mean values)}{tensione e corrente DC di uscita (valori medi)}
+  & I_{dN}\NB I_{d,min} & \EnIt{rated and minimum DC current}{corrente DC nominale e minima} \\
+\Vdo & \EnIt{ideal no-load DC voltage at $\alpha = 0$, $1.35\,\Vll$; $\Vdo(V_1)$ is its value at the grid voltage $V_1$}{tensione DC ideale a vuoto con $\alpha = 0$, $1,35\,\Vll$; $\Vdo(V_1)$ è il suo valore alla tensione di rete $V_1$}
+  & I_{ol}\NB t_{ol} & \EnIt{overload DC current and its duration}{corrente DC di sovraccarico e sua durata} \\
+\alpha\NB \mu\NB \gamma & \EnIt{firing angle, overlap angle, extinction angle (margin)}{angolo di innesco, angolo di sovrapposizione, angolo (margine) di estinzione}
+  & \alpha_{min}\NB \alpha_{max} & \EnIt{smallest and largest firing angle in steady state}{angolo di innesco minimo e massimo a regime} \\
+\Dx\NB \Dr\NB \Dt & \EnIt{inductive (commutation), resistive and device voltage drop, in volts}{caduta induttiva (di commutazione), resistiva e dei dispositivi, in volt}
+  & d_x\NB d_r & \EnIt{inductive and resistive drop at rated current, p.u.\ of $\Vdo$}{caduta induttiva e resistiva a corrente nominale, p.u.\ di $\Vdo$} \\
+R\NB R_{max} & \EnIt{equivalent load resistance $\Vd/\Id$; its value at $I_{d,min}$}{resistenza di carico equivalente $\Vd/\Id$; suo valore a $I_{d,min}$}
+  & r_{pp} & \EnIt{specified peak-to-peak ripple of the output voltage, p.u.\ of $\Vd$}{ripple picco-picco specificato della tensione di uscita, p.u.\ di $\Vd$} \\
+\end{NomTable}
+
+\begin{NomTable}
+\NomGroup{\EnIt{Thyristor}{Tiristore}}
+\VRRM\NB \VDRM & \EnIt{repetitive peak reverse and off-state voltage (voltage class)}{tensione di picco ripetitiva inversa e diretta in blocco (classe di tensione)}
+  & \VRSM\NB V_{DSM} & \EnIt{non-repetitive peak reverse and off-state voltage}{tensione di picco non ripetitiva inversa e diretta in blocco} \\
+k_v\NB V_{clamp} & \EnIt{voltage factor $\VRRM/\hat V_{2,max}$; clamping level of the non-repetitive transients}{fattore di tensione $\VRRM/\hat V_{2,max}$; livello di limitazione dei transitori non ripetitivi}
+  & v_T & \EnIt{instantaneous voltage across a thyristor}{tensione istantanea ai capi di un tiristore} \\
+\ITav\NB \ITrms & \EnIt{mean and RMS on-state current}{corrente media ed efficace in conduzione}
+  & V_{T0}\NB r_T & \EnIt{threshold voltage and slope resistance}{threshold voltage e slope resistance} \\
+P_T\NB P_{ol} & \EnIt{conduction loss at rated current and at overload}{perdite di conduzione a corrente nominale e in sovraccarico}
+  & \Tj\NB T_{j,max} & \EnIt{junction temperature; its maximum (datasheet)}{temperatura di giunzione; suo massimo (datasheet)} \\
+T_a\NB T_{hs}\NB \Delta T_m & \EnIt{ambient and heat-sink temperature; design margin below $T_{j,max}$}{temperatura ambiente e del dissipatore; margine di progetto sotto $T_{j,max}$}
+  & R_{thJC}\NB R_{thCH}\NB R_{thHA} & \EnIt{thermal resistance junction--case, case--heat sink, heat sink--ambient; $R_{thJH} = R_{thJC}+R_{thCH}$}{resistenza termica giunzione--case, case--dissipatore, dissipatore--ambiente; $R_{thJH} = R_{thJC}+R_{thCH}$} \\
+Z_{thJH}\NB Z_{thHA} & \EnIt{transient thermal impedance junction--heat sink and heat sink--ambient}{impedenza termica transitoria giunzione--dissipatore e dissipatore--ambiente}
+  & \tau_{hs}\NB N_p & \EnIt{thermal time constant of the heat sink; number of devices in parallel}{costante di tempo termica del dissipatore; numero di dispositivi in parallelo} \\
+\ITSM\NB \iit_T & \EnIt{surge current (\SI{10}{ms} half-sine) and its Joule integral}{surge current (semisinusoide di \SI{10}{ms}) e suo integrale di Joule}
+  & t_p\NB t_q & \EnIt{duration of the surge pulse; turn-off time}{durata dell'impulso di surge; turn-off time} \\
+(di/dt)_{crit} & \EnIt{critical rate of rise of the on-state current}{velocità critica di salita della corrente all'accensione}
+  & (dv/dt)_{crit} & \EnIt{critical rate of rise of the off-state voltage}{velocità critica di salita della tensione diretta in blocco} \\
+(di/dt)_{on} & \EnIt{rate of rise of the current at turn-on (commutation, plus snubber discharge)}{$di/dt$ all'accensione (commutazione, più scarica dello snubber)}
+  & (di/dt)_{off} & \EnIt{rate of fall of the current at turn-off, $V_{com}/(2\Lk)$}{$di/dt$ di discesa della corrente allo spegnimento, $V_{com}/(2\Lk)$} \\
+\end{NomTable}
+
+\begin{NomTable}
+\NomGroup{\EnIt{Reverse recovery and RC snubber}{Reverse recovery e snubber RC}}
+Q_{rr}\NB I_{RM} & \EnIt{recovered charge; peak reverse recovery current}{recovered charge; peak reverse recovery current}
+  & S & \EnIt{softness factor $t_b/t_a$}{softness factor $t_b/t_a$} \\
+V_{com} & \EnIt{commutation voltage at turn-off, $\hat V_2\sin(\alpha+\mu)$}{tensione di commutazione allo spegnimento, $\hat V_2\sin(\alpha+\mu)$}
+  & E_L & \EnIt{energy of the commutation loop $2\Lk$ at snap-off}{energia della maglia di commutazione $2\Lk$ allo snap-off} \\
+R_s\NB C_s & \EnIt{resistance and capacitance of the arm snubber (one branch per thyristor)}{resistenza e capacità dello snubber di ramo (un ramo per tiristore)}
+  & Z_0\NB \omega_{0s}\NB f_{0s} & \EnIt{characteristic impedance and natural frequency of the loop $2\Lk$--$C_s$}{impedenza caratteristica e frequenza naturale della maglia $2\Lk$--$C_s$} \\
+\zeta_s\NB \zeta_{opt} & \EnIt{damping ratio of the snubber, $R_s/(2Z_0)$; its optimum}{coefficiente di smorzamento dello snubber, $R_s/(2Z_0)$; suo valore ottimo}
+  & \chi\NB \chi_{max} & \EnIt{initial-current factor $I_{RM}Z_0/V_{com}$; its largest admissible value}{fattore di corrente iniziale $I_{RM}Z_0/V_{com}$; suo massimo ammissibile} \\
+F\NB F_{min} & \EnIt{normalised peak $V_{RM}/V_{com}$; its minimum over $\zeta_s$}{picco normalizzato $V_{RM}/V_{com}$; suo minimo rispetto a $\zeta_s$}
+  & V_{RM}\NB V_{RM,adm} & \EnIt{repetitive peak voltage at turn-off; admissible value $k_{rep}\VRRM$}{tensione di picco ripetitiva allo spegnimento; valore ammissibile $k_{rep}\VRRM$} \\
+k_{rep}\NB \rho & \EnIt{budget of the repetitive peak, p.u.\ of $\VRRM$; admissible overshoot $V_{RM,adm}/V_{com,max}$}{budget del picco ripetitivo, p.u.\ di $\VRRM$; sovraelongazione ammissibile $V_{RM,adm}/V_{com,max}$}
+  & v_{Cs}\NB \Delta V_{Cs} & \EnIt{voltage of the snubber capacitor; its rise in the energy bound}{tensione del condensatore dello snubber; suo aumento nel limite energetico} \\
+\Delta V\NB g\NB k_{dv} & \EnIt{forward voltage step on a blocking device; its normalised maximum slope; margin on $(dv/dt)_{crit}$}{gradino di tensione diretta su un dispositivo in blocco; sua pendenza massima normalizzata; margine su $(dv/dt)_{crit}$}
+  & I_{dis}\NB E_{dis} & \EnIt{peak current and energy of the turn-on discharge; $I_{dis,adm}$: admissible value}{corrente di picco ed energia della scarica all'accensione; $I_{dis,adm}$: valore ammissibile} \\
+L_\sigma & \EnIt{stray inductance of the loop thyristor--$C_s$--$R_s$}{induttanza parassita della maglia tiristore--$C_s$--$R_s$}
+  & P_{Rs}\NB E_{pulse} & \EnIt{mean loss and single-pulse energy of $R_s$}{perdite medie ed energia del singolo impulso in $R_s$} \\
+V_{Cs}\NB \hat\imath_{Cs}\NB I_{Cs,rms} & \EnIt{ratings of $C_s$: voltage, peak current, RMS current}{dati nominali di $C_s$: tensione, corrente di picco, corrente efficace}
+  & C_Y\NB \hat V_{max} & \EnIt{star-equivalent capacitance per phase at the AC terminals of the bridge; peak line voltage after the transformer is switched off}{capacità a stella equivalente per fase ai morsetti AC del ponte; picco della concatenata dopo l'apertura del trasformatore} \\
+\end{NomTable}
+
+\begin{NomTable}
+\NomGroup{\EnIt{Arm fuses and fault currents}{Fusibili di ramo e correnti di guasto}}
+I_{Fn}\NB U_{Fn} & \EnIt{rated current and rated voltage of the fuse}{corrente e tensione nominale del fusibile}
+  & k_F & \EnIt{current derating $k_Tk_{cool}k_{cyc}$: temperature, cooling, cyclic load}{declassamento in corrente $k_Tk_{cool}k_{cyc}$: temperatura, raffreddamento, carico ciclico} \\
+I_{cn} & \EnIt{breaking capacity}{potere di interruzione}
+  & P_F\NB P_{Fn}\NB m & \EnIt{fuse loss at the arm current and at rated current; its exponent}{perdite del fusibile alla corrente di ramo e alla corrente nominale; loro esponente} \\
+I''_{k3}\NB I''_{k2} & \EnIt{initial symmetrical short-circuit current, three-phase and two-phase (RMS)}{corrente iniziale simmetrica di cortocircuito, trifase e bifase (efficace)}
+  & \kappa\NB i_p & \EnIt{peak factor (IEC 60909); peak short-circuit current}{fattore di picco (IEC 60909); corrente di picco di cortocircuito} \\
+(di/dt)_{fault} & \EnIt{initial slope of the fault current, device fault; with the subscript $DC$: DC-side short}{$di/dt$ iniziale della corrente di guasto, dispositivo in corto; con il pedice $DC$: corto lato DC}
+  & \hat U_{arc} & \EnIt{peak arc voltage of a fuse}{arc voltage di picco di un fusibile} \\
+\iit_{pa}\NB \iit_{arc} & \EnIt{pre-arcing and arcing $\iit$ of the fuse}{pre-arcing $\iit$ e $\iit$ d'arco del fusibile}
+  & \iit_{tot,F}\NB K_U & \EnIt{total clearing $\iit$; its correction for the working voltage}{total clearing $\iit$; sua correzione per la tensione di lavoro} \\
+k_s & \EnIt{coordination margin on $\iit_T$}{margine di coordinamento su $\iit_T$}
+  & \hat\imath_c\NB t_m & \EnIt{cut-off current; pre-arcing (melting) time}{cut-off current; tempo di pre-arco (fusione)} \\
+\end{NomTable}
+
+\begin{NomTable}
+\NomGroup{\EnIt{Output filter}{Filtro di uscita}}
+L\NB C & \EnIt{inductance and capacitance of the filter}{induttanza e capacità del filtro}
+  & A_n\NB \omega_n & \EnIt{peak amplitude and angular frequency $n\omega$ of the harmonic of order $n = 6k$ of the bridge output voltage}{ampiezza di picco e pulsazione $n\omega$ dell'armonica di ordine $n = 6k$ della tensione di uscita del ponte} \\
+H\NB \hat v_d\NB \hat v_C & \EnIt{transfer function from the bridge voltage to the output voltage; amplitudes of a harmonic before and after the filter}{funzione di trasferimento dalla tensione del ponte a quella di uscita; ampiezze di un'armonica prima e dopo il filtro}
+  & \Delta\hat v_{target}\NB \Delta v_{pp} & \EnIt{target amplitude $r_{pp}\Vd/2$ and peak-to-peak value of the output ripple}{ampiezza obiettivo $r_{pp}\Vd/2$ e valore picco-picco del ripple di uscita} \\
+f_0\NB \omega_0\NB R_0 & \EnIt{resonance frequency of the filter; characteristic impedance $\sqrt{L/C}$}{frequenza di risonanza del filtro; impedenza caratteristica $\sqrt{L/C}$}
+  & \zeta\NB \zeta_{min} & \EnIt{damping ratio of the filter with the load; its minimum (lightest load)}{coefficiente di smorzamento del filtro con il carico; suo minimo (carico minimo)} \\
+C_d\NB R_d\NB n_d & \EnIt{damping branch across $C$; ratio $C_d/C$}{ramo di smorzamento in parallelo a $C$; rapporto $C_d/C$}
+  & R_p\NB L_p\NB \zeta_p & \EnIt{damping branch across $L$; damping ratio with it}{ramo di smorzamento in parallelo a $L$; coefficiente di smorzamento che ne risulta} \\
+Z_{out}\NB f_c & \EnIt{output impedance of the filter seen by the load; bandwidth of the current loop}{impedenza di uscita del filtro vista dal carico; banda dell'anello di corrente}
+  & L_{min} & \EnIt{inductance for continuous conduction at $I_{d,min}$}{induttanza per la conduzione continua a $I_{d,min}$} \\
+\Delta\hat I_L\NB I_{L,rms} & \EnIt{amplitude of the sixth-harmonic current in $L$; RMS current of $L$}{ampiezza della sesta armonica di corrente in $L$; corrente efficace in $L$}
+  & W_L\NB I_{sat} & \EnIt{stored energy and saturation current of $L$}{energia immagazzinata e corrente di saturazione di $L$} \\
+t_{prot}\NB i_{L,f} & \EnIt{time of a DC-side short until the pulses are blocked or phased back; inductor current at its end}{durata di un corto lato DC fino al blocco o all'arretramento degli impulsi; corrente nell'induttore alla sua fine}
+  & V_C\NB k_C & \EnIt{rated voltage of $C$; margin on $\Vdo(V_{1,max})$}{tensione nominale di $C$; margine su $\Vdo(V_{1,max})$} \\
+I_{C,rms}\NB ESR\NB P_C & \EnIt{RMS current, equivalent series resistance and loss of $C$}{corrente efficace, resistenza serie equivalente e perdite di $C$}
+  & \Delta I\NB \Delta\hat v_C\NB \hat I_L & \EnIt{load step and overshoot of the output voltage it causes; peak inductor current at a hard start}{gradino di carico e sovraelongazione della tensione di uscita che ne deriva; picco di corrente nell'induttore all'avviamento diretto} \\
+\end{NomTable}
+
+\ifdefined\NomTheory
+\begin{NomTable}
+\NomGroup{\EnIt{Symbols used only in the derivations}{Simboli usati solo nelle derivazioni}}
+\theta\NB T & \EnIt{electrical angle $\omega t$, counted from the natural commutation instant unless another origin is stated; period $1/f$}{angolo elettrico $\omega t$, contato dall'istante di commutazione naturale salvo diversa indicazione; periodo $1/f$}
+  & e_a\NB e_b\NB e_c & \EnIt{phase EMFs, of peak $\hat V_{ph} = \hat V_2/\sqrt3$ and RMS value $V_{ph}$}{f.e.m.\ di fase, di picco $\hat V_{ph} = \hat V_2/\sqrt3$ e valore efficace $V_{ph}$} \\
+v_p\NB v_n\NB v_a & \EnIt{potentials of the rails $p$ and $n$ and of the AC terminal of phase $a$}{potenziali dei poli $p$ e $n$ e del morsetto AC della fase $a$}
+  & i_a\NB i_b & \EnIt{phase currents during a commutation}{correnti di fase durante una commutazione} \\
+v_d\NB \Vd^{*} & \EnIt{instantaneous output voltage of the bridge; reference of the DC voltage}{tensione istantanea di uscita del ponte; riferimento della tensione DC}
+  & R_c & \EnIt{equivalent commutation resistance $(3/\pi)\Xk$, which dissipates nothing}{resistenza equivalente di commutazione $(3/\pi)\Xk$, non dissipativa} \\
+b_h & \EnIt{Fourier coefficient of the phase current}{coefficiente di Fourier della corrente di fase}
+  & a_n\NB b_n & \EnIt{Fourier coefficients of the output voltage}{coefficienti di Fourier della tensione di uscita} \\
+I_T\NB Q_s\NB Q_0 & \EnIt{on-state current before turn-off; stored charge in the on state and at the current zero}{corrente in conduzione prima dello spegnimento; carica immagazzinata in conduzione e al passaggio per lo zero}
+  & \tau\NB a & \EnIt{high-injection carrier lifetime; rate of fall of the current, $(di/dt)_{off}$}{carrier lifetime in alta iniezione; $di/dt$ di discesa della corrente, $(di/dt)_{off}$} \\
+t_a\NB t_b & \EnIt{times of the recovery triangle: from the current zero to the peak, from the peak to zero}{tempi del triangolo di recovery: dallo zero di corrente al picco, dal picco allo zero}
+  & i\NB x\NB \theta_s & \EnIt{loop current of the snap-off transient; normalised current $iZ_0/V_{com}$ and time $\omega_{0s}t$}{corrente di maglia nel transitorio di snap-off; corrente normalizzata $iZ_0/V_{com}$ e tempo normalizzato $\omega_{0s}t$} \\
+\omega_d\NB C_J & \EnIt{normalised damped frequency $\sqrt{1-\zeta_s^2}$; junction capacitance}{pulsazione smorzata normalizzata $\sqrt{1-\zeta_s^2}$; capacità di giunzione}
+  & E_{cycle} & \EnIt{energy dissipated in $R_s$ in one cycle}{energia dissipata in $R_s$ in un periodo} \\
+L_m\NB \hat I_m & \EnIt{magnetizing inductance per phase; peak magnetizing current}{induttanza magnetizzante per fase; picco della corrente magnetizzante}
+  & U_1\NB U_3 & \EnIt{arc voltages of the fuses F1 and F3}{arc voltage dei fusibili F1 e F3} \\
+\tau_k & \EnIt{time constant of the DC offset of a fault current, $\Lk/\Rk$}{costante di tempo della componente unidirezionale di una corrente di guasto, $\Lk/\Rk$}
+  & \delta & \EnIt{asymmetry of the firing instants between channels}{asimmetria degli istanti di innesco tra i canali} \\
+i_L & \EnIt{instantaneous current of the filter inductor}{corrente istantanea nell'induttore del filtro}
+  & \hat v_{T,max} & \EnIt{largest voltage on a blocking device while the fuses clear}{massima tensione su un dispositivo in blocco durante l'interruzione dei fusibili} \\
+\end{NomTable}
+\fi
+\endgroup
+\EnIt{Abbreviations: B6C, fully controlled six-pulse bridge (DIN~41761); MOV, metal-oxide varistor; PP, polypropylene; ESR and ESL, equivalent series resistance and inductance\ifdefined\NomTheory; EMF, electromotive force; PLL, phase-locked loop; \textsf{FS}, the formula sheet\fi.}{Abbreviazioni: B6C, ponte a sei impulsi completamente controllato (DIN~41761); MOV, varistore a ossido metallico; PP, polipropilene; ESR ed ESL, resistenza e induttanza serie equivalenti\ifdefined\NomTheory; f.e.m., forza elettromotrice; PLL, phase-locked loop; \textsf{FS}, il formulario\fi.}
