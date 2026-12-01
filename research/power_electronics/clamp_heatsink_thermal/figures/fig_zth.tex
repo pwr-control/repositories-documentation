@@ -1,0 +1,31 @@
+% Transient thermal impedance heatsink-to-inlet-air (Fig. 5): step response of the finite-difference model at 70, 139
+% and 279 m3/h, contact-area centre and average; four-cell Foster fit at 139 m3/h, centre (markers); semi-infinite
+% body, Eq. (7). Shaded: t < 0.1 s, where the 2 mm layers of the model are too coarse.
+% Data: zth_fd.dat (../py/clamp_heatsink_fd.py). Shared by the EN and IT editions (\EnIt).
+\begin{tikzpicture}
+\begin{loglogaxis}[chs, width=0.95\textwidth, height=8.4cm, xmin=0.01, xmax=30000, ymin=0.0005, ymax=0.2,
+  grid=both, xlabel={$t$ [s]}, ylabel={$\Zth(\mathrm{h\text{-}a})$ [K/W]},
+  legend style={at={(0.98,0.03)}, anchor=south east}]
+  \begin{pgfonlayer}{axis background}
+    \fill[gray!12] (axis cs:0.01,0.0005) rectangle (axis cs:0.1,0.2);
+  \end{pgfonlayer}
+  \addplot[chsblue, forget plot] table[x=t, y=Zmax2] {figures/zth_fd.dat};
+  \addplot[chsblue, dashed, forget plot] table[x=t, y=Zavg2] {figures/zth_fd.dat};
+  \addplot[chsred, forget plot] table[x=t, y=Zmax4] {figures/zth_fd.dat};
+  \addplot[chsred, dashed, forget plot] table[x=t, y=Zavg4] {figures/zth_fd.dat};
+  \addplot[chsgreen, forget plot] table[x=t, y=Zmax8] {figures/zth_fd.dat};
+  \addplot[chsgreen, dashed, forget plot] table[x=t, y=Zavg8] {figures/zth_fd.dat};
+  \addplot[black, densely dotted, line width=1.3pt, forget plot] table[x=t, y=Zsemi] {figures/zth_fd.dat};
+  \addplot[only marks, mark=o, mark size=1.6pt, black, line width=0.5pt, each nth point=5, forget plot]
+    table[x=t, y=Fmax4] {figures/zth_fd.dat};
+  \addlegendimage{chsblue}\addlegendentry{70 m$^3$/h}
+  \addlegendimage{chsred}\addlegendentry{139 m$^3$/h}
+  \addlegendimage{chsgreen}\addlegendentry{279 m$^3$/h}
+  \addlegendimage{black}\addlegendentry{\EnIt{contact-area centre}{centro dell'area di contatto}}
+  \addlegendimage{black, dashed}\addlegendentry{\EnIt{contact-area average}{media sull'area di contatto}}
+  \addlegendimage{only marks, mark=o, mark size=1.6pt, black, line width=0.5pt}\addlegendentry{\EnIt{Foster fit, Table~\ref{tab:foster}}{fit di Foster, Tab.~\ref{tab:foster}}}
+  \addlegendimage{black, densely dotted, line width=1.3pt}\addlegendentry{\EnIt{semi-infinite body, Eq.~\eqref{eq:semi}}{corpo semi-infinito, eq.~\eqref{eq:semi}}}
+  \node[font=\footnotesize, text=black!65, anchor=north, align=center] at (axis cs:0.0316,0.17)
+    {\EnIt{mesh too}{mesh troppo}\\\EnIt{coarse}{grossolana}};
+\end{loglogaxis}
+\end{tikzpicture}

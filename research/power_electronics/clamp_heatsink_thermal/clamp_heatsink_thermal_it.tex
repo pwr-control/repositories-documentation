@@ -1,0 +1,431 @@
+% clamp_heatsink_thermal_it.tex
+% Stima dell'impedenza termica di un dissipatore per clamp (profilo PADA "G", sezione 225 x 91 mm, L = 250 mm, aria forzata) per un
+% tiristore press-pack con faccia di contatto da 100 mm: modello analitico, modello 3-D alle differenze finite, risposta al gradino, rete di Foster.
+% Edizione inglese: clamp_heatsink_thermal.tex (stessa struttura, label, equazioni e numeri; la riga n qui corrisponde alla riga n là).
+% Script: py/clamp_heatsink_analytic.py (modello analitico), py/clamp_heatsink_fd.py (modello alle differenze finite; scrive anche
+% i dati dei grafici, figures/*.dat). Figure: figures/fig_*.tex, condivise con l'edizione inglese tramite \EnIt.
+% Compilazione: pdflatex clamp_heatsink_thermal_it.tex  (due volte, per i riferimenti)
+% Rev. 0 - settembre 2026 - prima emissione (solo in inglese)
+% Rev. 1 - dicembre 2026  - revisione: campo laminare e perdita di carico ad alta portata, confronto tra i modelli, giunti, tolleranze
+%                           di alette e canali, margine di progetto, convoluzione con l'impedenza del dispositivo; disegni e grafici rifatti
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[italian]{babel}\babelhyphenation[italian]{case data-sheet spread-ing by-pass}
+\usepackage[margin=22mm]{geometry}
+\usepackage{amsmath,amssymb,icomma}
+\usepackage{siunitx}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17,/pgf/number format/use comma}
+\usepackage{circuitikz}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+% lingua dei file di figura condivisi (figures/*.tex): edizione italiana
+\newcommand{\EnIt}[2]{#2}
+\input{figures/chs_figstyle}
+
+\sisetup{per-mode=symbol,detect-all,range-phrase={\text{--}},range-units=single,retain-explicit-plus,output-decimal-marker={,}}
+\captionsetup{font=small,labelfont=bf}
+\makeatletter\addto\extrasitalian{\widowpenalty=10000 \clubpenalty=10000 \@clubpenalty=\clubpenalty}\makeatother
+\lstset{basicstyle=\ttfamily\scriptsize,breaklines=true,columns=fullflexible,frame=single,
+  keepspaces=true,language=Python,commentstyle=\color{gray},keywordstyle=\color{blue!60!black},
+  showstringspaces=false,tabsize=4}
+
+\newcommand{\Rth}{R_{\mathrm{th}}}
+\newcommand{\Zth}{Z_{\mathrm{th}}}
+
+\title{Stima dell'impedenza termica di un dissipatore per clamp\\
+\large profilo PADA ``G'', sezione $225\times91$~mm, $L=\SI{250}{\milli\metre}$, raffreddamento ad aria forzata}
+\author{D.~Bagnara}
+\date{dicembre 2026 -- Rev.~1}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Questa nota stima la resistenza termica tra dissipatore e aria in ingresso e l'impedenza termica transitoria di un dissipatore per clamp, con sezione $225\times91$~mm e lunghezza \SI{250}{\milli\metre}, usato con un tiristore press-pack con faccia di contatto da \SI{100}{\milli\metre}. Il dissipatore è un estruso modulare di alluminio (profilo PADA ``G'': 18 moduli centrali più due moduli di estremità) con due piastre da \SI{14}{\milli\metre} unite da 36 alette interne; le alette formano 37 canali chiusi di circa $\num{4.15}\times63$~mm, lunghi \SI{250}{\milli\metre}, nei quali l'aria di raffreddamento deve essere forzata. Si usano due modelli: una catena analitica (correlazione per la convezione nei canali, analisi delle alette, resistenza di spreading) e un modello tridimensionale alle differenze finite della conduzione, che usa lo stesso coefficiente di convezione e fornisce anche la risposta al gradino. Per un solo dispositivo su una faccia la resistenza stimata è $\Rth\approx\SI{0.080}{\kelvin\per\watt}$ (centro della faccia di contatto) a \SI{140}{\cubic\metre\per\hour} e scende a \SI{0.068}{\kelvin\per\watt} a \SI{280}{\cubic\metre\per\hour}; un valore di progetto con margine è proposto nella Sez.~\ref{sec:summary}. Per i calcoli in transitorio si fornisce una rete di Foster a quattro celle.
+\end{abstract}
+
+\section{Scopo e dati di ingresso}\label{sec:input}
+
+\subsection{Dati ricavati dal disegno}
+
+La Tab.~\ref{tab:drawing} riporta i dati letti sul disegno del dissipatore e la Fig.~\ref{fig:section} mostra la geometria usata nei modelli. Solo le dimensioni d'ingombro, il materiale, la composizione dei moduli e la foratura sono quotati esplicitamente. La geometria interna delle alette è disegnata in modo schematico, per cui lo spessore delle alette, la larghezza dei canali e lo spessore delle piastre sono stati misurati in scala sulla vista in sezione (riquadro $225\times91$~mm, raster a 800~dpi); su questi valori va messa in conto un'incertezza di circa \SI{\pm 0.2}{\milli\metre}, il cui effetto è discusso nella Sez.~\ref{sec:sens}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Dati del dissipatore. I valori contrassegnati con $^{*}$ sono misurati in scala sulla vista in sezione.}
+\label{tab:drawing}
+\begin{tabular}{@{}llr@{}}
+\toprule
+Simbolo & Grandezza & Valore \\
+\midrule
+ & Materiale (estruso) & lega di Al UNI~9006/1 (EN AW-6060) \\
+ & Composizione (profilo PADA ``G'') & G8716 $\times1$, G8717 $\times1$, G8715 $\times18$ \\
+$W$ & Larghezza trasversale alle alette & \SI{225}{\milli\metre} \\
+$H_s$ & Altezza totale (da piastra a piastra) & \SI{91}{\milli\metre} \\
+$L$ & Lunghezza lungo i canali (asse di estrusione) & \SI{250}{\milli\metre} \\
+$D_s$ & Area di contatto SCR (una faccia, centrata, $R_a\,\num{1.2}$) & \O\,\SI{100}{\milli\metre} \\
+ & Fori per i tiranti del clamp (in mezzeria) & $2\times$ \O\,\SI{18}{\milli\metre} passanti, interasse \SI{180}{\milli\metre} \\
+$t_b$ & Spessore piastra (superficie--radice alette), per lato$^{*}$ & \SI{14}{\milli\metre} \\
+$N_f$ & Alette interne (setti)$^{*}$ & 36 \\
+$t_f$ & Spessore aletta$^{*}$ & \SI{1.6}{\milli\metre} \\
+$b$ & Larghezza canale$^{*}$ & \SI{4.15}{\milli\metre} \\
+$p$ & Passo alette$^{*}$ ($= t_f + b$) & \SI{5.75}{\milli\metre} \\
+$N_{ch}$ & Canali$^{*}$ ($\num{4.15}\times63$~mm, estremità arrotondate) & 37 \\
+$t_w$ & Spessore parete laterale$^{*}$ & \SI{6.9}{\milli\metre} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_section}
+\caption{Geometria usata per il modello termico (quote in mm). (a) Sezione trasversale: le due piastre da \SI{14}{\milli\metre} sono collegate da 36 alette da \SI{1.6}{\milli\metre}; i 37 canali, con estremità arrotondate, sono chiusi su tutti e quattro i lati. (b) Vista in pianta della piastra riscaldata con le coordinate del modello alle differenze finite, origine al centro dell'area di contatto; le linee mediane $y=0$ e $x=0$ sono quelle della Fig.~\ref{fig:profiles}. (c) Dettaglio del bordo sinistro: $t_w=\num{6.9}$, $b=\num{4.15}$, $t_f=\num{1.6}$, $p=\num{5.75}$, $t_b=14$; un giunto tra moduli ogni due alette, disegnato in modo schematico. Il disegno mostra le superfici delle alette corrugate; qui si assume una superficie liscia (a favore di sicurezza).}
+\label{fig:section}
+\end{figure}
+
+\subsection{Grandezze geometriche derivate}
+
+\begin{align}
+L_f &= H_s - 2t_b = \SI{63}{\milli\metre} &
+A_s &= \tfrac{\pi}{4}D_s^2 = \SI{7854}{\milli\metre\squared} \nonumber\\
+A_p &= W L = \SI{56250}{\milli\metre\squared} &
+A_s/A_p &= \num{0.14} \nonumber\\
+A_{ff} &= N_{ch}\, b\, L_f = \SI{96.7}{\centi\metre\squared} &
+\sigma &= A_{ff}/(W H_s) = \num{0.47} \nonumber\\
+D_h &= 2 b L_f/(b+L_f) = \SI{7.8}{\milli\metre} &
+A_{fin} &= 2 N_f L_f L = \SI{1.13}{\metre\squared} \nonumber
+\end{align}
+Le pareti superiori e inferiori dei canali esposte all'aria aggiungono ciascuna $N_{ch} b L = \SI{0.038}{\metre\squared}$ e le facce interne delle pareti laterali \SI{0.032}{\metre\squared}. Il volume del metallo è di circa \SI{2.7}{\litre}, cioè una massa di circa \SI{7.3}{\kilo\gram} e una capacità termica totale di circa \SI{6.6}{\kilo\joule\per\kelvin}.
+
+\subsection{Ipotesi}\label{sec:assump}
+\begin{enumerate}
+\item L'aria forzata entra da una faccia di $225\times91$~mm ed esce da quella opposta; tutti i canali ricevono la stessa portata (niente bypass, distribuzione uniforme). I risultati sono dati in funzione della portata volumetrica $Q$ che attraversa effettivamente il dissipatore e della corrispondente velocità nei canali $V_{ch}=Q/A_{ff}$.
+\item Un tiristore su una faccia, flusso termico uniforme sull'area di contatto \O\,\SI{100}{\milli\metre}. La resistenza di contatto tra dispositivo e dissipatore $\Rth(\mathrm{c\text{-}h})$ \emph{non} è inclusa; si prende dal datasheet del dispositivo.
+\item Alluminio: $k=\SI{200}{\watt\per\metre\per\kelvin}$, $\rho=\SI{2700}{\kilo\gram\per\cubic\metre}$, $c_p=\SI{900}{\joule\per\kilo\gram\per\kelvin}$. Aria a \SI{40}{\celsius}: $\rho_a=\SI{1.127}{\kilo\gram\per\cubic\metre}$, $c_{p,a}=\SI{1007}{\joule\per\kilo\gram\per\kelvin}$, $k_a=\SI{0.0271}{\watt\per\metre\per\kelvin}$, $\nu_a=\SI{1.70e-5}{\metre\squared\per\second}$, $\mathrm{Pr}=\num{0.71}$.
+\item Caso base: le piastre sono trattate come monolitiche. I giunti tra moduli (uno ogni due alette) sono esaminati come sensibilità nella Sez.~\ref{sec:sens}.
+\item Facce esterne adiabatiche (la seconda piastra non è raffreddata dall'esterno), irraggiamento trascurato, superfici delle alette lisce, fori per i tiranti trascurati (tolgono circa l'\SI{1}{\percent} della superficie alettata).
+\item Il coefficiente di convezione è riferito alla temperatura dell'aria \emph{in ingresso}, per cui tutte le resistenze sono valori tra dissipatore e aria in ingresso; l'aumento di temperatura dell'aria lungo i canali è compreso nella correlazione della Sez.~\ref{sec:conv}.
+\end{enumerate}
+
+\section{Modello analitico in regime stazionario}\label{sec:analytic}
+
+Il percorso termico è rappresentato dalla serie di una resistenza di spreading e conduzione nella piastra riscaldata e di una resistenza convettiva della schiera di alette (Fig.~\ref{fig:network}):
+\begin{equation}
+\Rth(\mathrm{h\text{-}a}) = R_{sp} + \frac{1}{G}, \qquad G = N_f G_f + 2 G_w + h\,N_{ch}\,b\,L .
+\label{eq:rth}
+\end{equation}
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_network}
+\caption{Rete in regime stazionario dell'eq.~\eqref{eq:rth}: spreading e conduzione nella piastra riscaldata in serie con il parallelo delle alette (le cui estremità sono collegate alla seconda piastra), delle pareti laterali e delle pareti dei canali della piastra riscaldata esposte tra le alette. Tutti gli elementi sono riferiti alla temperatura dell'aria in ingresso.}
+\label{fig:network}
+\end{figure}
+
+\subsection{Coefficiente di convezione nei canali}\label{sec:conv}
+
+I canali sono stretti ($b/L_f = \num{0.066}$) e il flusso è laminare nella maggior parte del campo di interesse pratico. Il numero di Reynolds basato sulla larghezza del canale, $\mathrm{Re}_b = V_{ch}b/\nu_a$, resta sotto 2500 fino a \SI{10}{\metre\per\second}, ma quello basato sul diametro idraulico, $\mathrm{Re}_{D_h} = \mathrm{Re}_b\,D_h/b \approx \num{1.88}\,\mathrm{Re}_b$, supera 2300 oltre circa \SI{5}{\metre\per\second} ($Q\approx\SI{175}{\cubic\metre\per\hour}$). Oltre questa portata il flusso nei canali può diventare di transizione, anche prima se l'ingresso è disturbato: le correlazioni laminari usate qui sottostimano allora sia $h$ sia la perdita di carico, per cui la resistenza resta a favore di sicurezza mentre $\Delta p$ no (Sez.~\ref{sec:dp}).
+Con $L/D_h=32$ gli strati limite termici sono ancora in sviluppo su buona parte della lunghezza, per cui non vale da solo né il limite di flusso completamente sviluppato né quello di lastra piana. Si usa il modello composito di Teertstra, Yovanovich e Culham~\cite{teertstra1999} per canali a piastre parallele:
+\begin{equation}
+\mathrm{Nu}_b = \left[\left(\frac{\mathrm{Re}_b^{*}\,\mathrm{Pr}}{2}\right)^{-3}
++ \left(\num{0.664}\sqrt{\mathrm{Re}_b^{*}}\;\mathrm{Pr}^{1/3}\sqrt{1+\frac{\num{3.65}}{\sqrt{\mathrm{Re}_b^{*}}}}\right)^{-3}\right]^{-1/3},
+\qquad \mathrm{Re}_b^{*} = \frac{V_{ch} b}{\nu_a}\cdot\frac{b}{L},
+\label{eq:nu}
+\end{equation}
+e $h = \mathrm{Nu}_b\,k_a/b$. Il primo termine è il limite di bilancio energetico (aria in uscita alla temperatura di parete), il secondo il limite di flusso in sviluppo; $h$ è quindi definito sulla differenza di temperatura tra parete e aria in ingresso. A $V_{ch}=\SI{4}{\metre\per\second}$ ($Q\approx\SI{140}{\cubic\metre\per\hour}$): $\mathrm{Re}_b=976$, $\mathrm{Re}_b^{*}=16$, $\mathrm{Nu}_b=\num{3.1}$, $h=\SI{20}{\watt\per\metre\squared\per\kelvin}$. Il dissipatore lavora allora a circa il \SI{55}{\percent} del suo limite di bilancio energetico, cioè l'aria in uscita è già a circa metà della differenza di temperatura tra parete e ingresso: più superficie alla stessa portata sarebbe in parte compensata dall'aria più calda, mentre più portata fa crescere entrambi i termini dell'eq.~\eqref{eq:nu}.
+
+\subsection{Conduttanza delle alette}\label{sec:fin}
+
+Ogni aletta ($t_f$, lunghezza $L_f$, profondità $L$) è un'aletta diritta con l'estremità collegata alla seconda piastra. La seconda piastra è spessa e quasi isoterma; raccoglie il calore delle estremità delle alette e lo cede attraverso le pareti inferiori dei canali. Si modella quindi come un'estremità convettiva~\cite{incropera} con coefficiente scalato dal rapporto tra l'area di raccolta e la sezione dell'aletta, $h_t = h\,b/t_f$, e si ottiene
+\begin{equation}
+G_f = \sqrt{2 h k t_f}\;L\;\frac{\sinh(mL_f)+\zeta\cosh(mL_f)}{\cosh(mL_f)+\zeta\sinh(mL_f)},\qquad
+m=\sqrt{\frac{2h}{k t_f}},\qquad \zeta=\frac{h_t}{mk}.
+\label{eq:fin}
+\end{equation}
+La stessa espressione, con una sola faccia convettiva e $h_t = h\,(b/2)/t_w$, dà la conduttanza delle pareti laterali $G_w$. Con $h=\SI{20}{\watt\per\metre\squared\per\kelvin}$: $mL_f=\num{0.71}$, efficienza con estremità adiabatica \num{0.86}, efficienza effettiva compresa la seconda piastra $\eta_f = G_f/(2hL_fL)=\num{0.88}$. Le alette sono efficienti; un'aletta più spessa guadagnerebbe poco.
+
+\subsection{Resistenza di spreading nella piastra riscaldata}\label{sec:spread}
+
+La sorgente \O\,\SI{100}{\milli\metre} copre solo il \SI{14}{\percent} della piastra $250\times225$~mm, e la piastra (\SI{14}{\milli\metre}) è sottile rispetto alla distanza di spreading, per cui la resistenza di costrizione è significativa. Si usa il modello in forma chiusa di Lee, Song, Au e Moran~\cite{lee1995,simons2004} per una sorgente circolare di raggio $a$ su una piastra circolare di raggio equivalente $r_p=\sqrt{A_p/\pi}=\SI{133.8}{\milli\metre}$, spessore $t_b$, con un coefficiente efficace uniforme $h_{eff}=G/A_p$ sul lato alettato:
+\begin{gather}
+\varepsilon=\frac{a}{r_p},\quad \tau=\frac{t_b}{r_p},\quad \mathrm{Bi}=\frac{h_{eff}\,r_p}{k},\quad
+\lambda=\pi+\frac{1}{\varepsilon\sqrt{\pi}},\quad
+\Phi=\frac{\tanh(\lambda\tau)+\lambda/\mathrm{Bi}}{1+(\lambda/\mathrm{Bi})\tanh(\lambda\tau)},\nonumber\\
+\psi_{max}=\frac{\varepsilon\tau}{\sqrt{\pi}}+\frac{(1-\varepsilon)\,\Phi}{\sqrt{\pi}},\qquad
+\psi_{avg}=\frac{\varepsilon\tau}{\sqrt{\pi}}+\tfrac12(1-\varepsilon)^{3/2}\Phi,\qquad
+R_{sp}=\frac{\psi}{k\sqrt{A_s}} .
+\label{eq:lee}
+\end{gather}
+$\psi_{max}$ si riferisce al centro della faccia di contatto, $\psi_{avg}$ alla sua temperatura media sull'area; entrambi includono la conduzione monodimensionale attraverso la piastra. A \SI{4}{\metre\per\second}: $\mathrm{Bi}=\num{0.26}$, $\Phi=\num{2.0}$, $R_{sp}^{max}=\SI{0.042}{\kelvin\per\watt}$, $R_{sp}^{avg}=\SI{0.030}{\kelvin\per\watt}$, contro una resistenza convettiva $1/G=\SI{0.046}{\kelvin\per\watt}$: la costrizione nella piastra è dello stesso ordine del termine convettivo ed è quasi indipendente dalla portata, perché $\lambda/\mathrm{Bi}\gg 1$ porta $\Phi$ vicino al suo limite superiore $1/\tanh(\lambda\tau)$. È questo il limite principale del dissipatore per un dispositivo \O\,\SI{100}{\milli\metre}.
+
+\subsection{Perdita di carico}\label{sec:dp}
+
+Per la scelta del ventilatore la perdita di carico attraverso il dissipatore è stimata con il fattore di attrito apparente del flusso laminare in sviluppo~\cite{shah1978}, più le perdite di contrazione e di espansione alle facce~\cite{kays1984}:
+\begin{gather}
+\Delta p = \tfrac12\rho_a V_{ch}^2\left[4 f_{app}\frac{L}{D_h} + K_c + K_e\right],\qquad
+K_c = \num{0.42}(1-\sigma^2),\quad K_e=(1-\sigma^2)^2 ,\nonumber\\
+f_{app}\mathrm{Re}_{D_h} = \frac{\num{3.44}}{\sqrt{x^+}}+\frac{f\mathrm{Re}_{D_h} + K(\infty)/(4x^+) - \num{3.44}/\sqrt{x^+}}{1+C/(x^+)^2},\qquad x^+=\frac{L}{D_h\,\mathrm{Re}_{D_h}} ,
+\label{eq:dp}
+\end{gather}
+dove $f\mathrm{Re}_{D_h}=24\,(1-\num{1.3553}\alpha+\num{1.9467}\alpha^2-\num{1.7012}\alpha^3+\num{0.9564}\alpha^4-\num{0.2537}\alpha^5)=\num{22.0}$ è il valore (di Fanning) per flusso completamente sviluppato nel condotto rettangolare di rapporto d'aspetto $\alpha=b/L_f$, mentre $K(\infty)=\num{0.674}$ e $C=\num{2.9e-5}$ sono i valori del canale a piastre parallele. Le perdite nei condotti e nei plenum non sono incluse. Oltre circa \SI{175}{\cubic\metre\per\hour}, dove il flusso può diventare di transizione (Sez.~\ref{sec:conv}), l'$f_{app}$ laminare può sottostimare $\Delta p$: i valori calcolati lì sono limiti inferiori.
+
+\section{Modello alle differenze finite}\label{sec:fd}
+
+La catena analitica tratta la piastra come isotropa e la schiera di alette come un film uniforme. In realtà le alette sono piastre continue nella direzione del flusso e conducono calore lungo $x$, anche la seconda piastra distribuisce il calore e la temperatura alla radice delle alette è tutt'altro che uniforme. Per verificare la parte conduttiva del risultato analitico e per ottenere la risposta al gradino è stato costruito un modello tridimensionale alle differenze finite (script nell'appendice~\ref{app:fd}, coordinate in Fig.~\ref{fig:section}b):
+\begin{itemize}
+\item piastra riscaldata: $50\times38\times7$ celle ($\Delta x=\SI{5}{\milli\metre}$, $\Delta z=\SI{2}{\milli\metre}$; in $y$ una cella per passo d'aletta, centrata sull'aletta, più a ciascun bordo una cella con la parete laterale e mezzo canale);
+\item alette e pareti laterali: $50\times10$ celle ciascuna, conduzione lungo $x$ e lungo l'aletta, convezione su entrambe le facce (una faccia per le pareti laterali);
+\item seconda piastra: $50\times38\times2$ celle, alimentata dalle estremità delle alette, con convezione attraverso le pareti inferiori dei canali;
+\item sorgente: flusso uniforme sullo strato superiore nelle celle interne al cerchio \O\,\SI{100}{\milli\metre} (frazioni d'area per sottocampionamento);
+\item $h$ uniforme dall'eq.~\eqref{eq:nu}, riferito all'aria in ingresso; \num{36100} incognite.
+\end{itemize}
+Il regime stazionario si risolve direttamente. La risposta al gradino si integra con lo schema di Eulero implicito, con un passo temporale di $10^{n-1}$~s mantenuto per 90 passi nella decade $n$ ($n=-3,\dots,4$), cioè 90 passi per decade da \SI{0.1}{\milli\second} a \SI{e5}{\second}. La temperatura del case riportata è il valore in superficie (valore del nodo più la correzione di mezza cella), mediato sull'area di contatto oppure preso al suo centro (la cella più calda).
+
+La Fig.~\ref{fig:profiles} mostra la distribuzione di temperatura a \SI{139}{\cubic\metre\per\hour}. La temperatura alla radice delle alette sotto il centro del dispositivo è circa \num{1.8} volte il valore alle estremità della piastra; le alette direttamente sotto l'impronta (\SI{16}{\percent} della superficie alettata) smaltiscono solo il \SI{17.5}{\percent} del calore, cioè la piastra distribuisce effettivamente il calore, ma al prezzo di una forte caduta di temperatura laterale. La seconda piastra si trova a circa metà della sovratemperatura della faccia di contatto: le alette fanno da ponte tra le due piastre e anche la seconda piastra contribuisce allo scambio.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_profiles}
+\caption{Sovratemperatura in regime stazionario rispetto all'aria in ingresso, per watt, lungo le due linee mediane della Fig.~\ref{fig:section}b (modello alle differenze finite, $Q=\SI{139}{\cubic\metre\per\hour}$, $V_{ch}=\SI{4}{\metre\per\second}$). Fascia colorata: estensione dell'area di contatto su ciascuna linea, $|x|<\SI{50}{\milli\metre}$ e $|y|<\SI{50}{\milli\metre}$. La curva alla radice delle alette è lo strato inferiore della piastra riscaldata, \SI{1}{\milli\metre} sopra la radice delle alette.}
+\label{fig:profiles}
+\end{figure}
+
+\section{Risultati in regime stazionario}\label{sec:results}
+
+La Tab.~\ref{tab:sweep} e la Fig.~\ref{fig:rth} danno i risultati dei due modelli in funzione della portata attraverso il dissipatore. I valori alle differenze finite sono inferiori a quelli analitici, del \SIrange{4}{7}{\percent} per il valore medio e del \SIrange{7}{10}{\percent} al centro, per lo spreading aggiuntivo attraverso le alette e la seconda piastra. Poiché i due modelli usano lo stesso coefficiente di convezione, questo accordo verifica la parte conduttiva (spreading nella piastra, alette, seconda piastra) ma non la correlazione dell'eq.~\eqref{eq:nu}, che resta l'incertezza principale (Sez.~\ref{sec:sens}). Il valore alle differenze finite riferito al centro della faccia di contatto, $\Rth^{max}$, è la base raccomandata, poiché la temperatura del case di un dispositivo press-pack si verifica normalmente al centro della faccia del polo; $\Rth^{avg}$ è il valore mediato sull'area.
+
+\begin{table}[htbp]
+\centering\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Resistenza tra dissipatore e aria in ingresso in funzione della portata. $Q$: portata attraverso il dissipatore; $V_{ch}$: velocità nei canali; $\eta_f$: efficienza effettiva delle alette; $G$: conduttanza totale della schiera di alette; $R_{sp}$: spreading nella piastra (eq.~\eqref{eq:lee}); ``an.'': eq.~\eqref{eq:rth}; ``FD'': modello alle differenze finite; $\Delta p$: eq.~\eqref{eq:dp}. Resistenze in \si{\kelvin\per\watt}.}
+\label{tab:sweep}
+\begin{tabular}{@{}S[table-format=3.0]S[table-format=2.1]S[table-format=4.0]S[table-format=1.2]S[table-format=2.1]S[table-format=1.3]S[table-format=2.1]*{7}{S[table-format=1.4]}S[table-format=3.0]@{}}
+\toprule
+{$Q$} & {$V_{ch}$} & {$\mathrm{Re}_b$} & {$\mathrm{Nu}_b$} & {$h$} & {$\eta_f$} & {$G$} & {$1/G$} & {$R_{sp}^{avg}$} & {$R_{sp}^{max}$} & {$\Rth^{avg}$} & {$\Rth^{max}$} & {$\Rth^{avg}$} & {$\Rth^{max}$} & {$\Delta p$} \\
+{\si{\cubic\metre\per\hour}} & {\si{\metre\per\second}} & & & {\si{\watt\per\metre\squared\per\kelvin}} & & {\si{\watt\per\kelvin}} & & & & {an.} & {an.} & {FD} & {FD} & {\si{\pascal}} \\
+\midrule
+35 & 1.0 & 244 & 1.29 & 8.5 & 0.962 & 9.8 & 0.1018 & 0.0309 & 0.0435 & 0.1327 & 0.1454 & 0.1270 & 0.1358 & 4 \\
+52 & 1.5 & 366 & 1.77 & 11.5 & 0.939 & 13.1 & 0.0764 & 0.0305 & 0.0430 & 0.1069 & 0.1193 & 0.1015 & 0.1102 & 7 \\
+70 & 2.0 & 488 & 2.14 & 14.0 & 0.922 & 15.6 & 0.0642 & 0.0302 & 0.0425 & 0.0944 & 0.1067 & 0.0892 & 0.0979 & 11 \\
+87 & 2.5 & 610 & 2.44 & 15.9 & 0.909 & 17.5 & 0.0570 & 0.0300 & 0.0422 & 0.0870 & 0.0993 & 0.0820 & 0.0906 & 14 \\
+104 & 3.0 & 732 & 2.69 & 17.6 & 0.898 & 19.1 & 0.0522 & 0.0298 & 0.0420 & 0.0820 & 0.0942 & 0.0771 & 0.0858 & 18 \\
+139 & 4.0 & 976 & 3.11 & 20.3 & 0.881 & 21.7 & 0.0461 & 0.0295 & 0.0415 & 0.0756 & 0.0876 & 0.0708 & 0.0795 & 28 \\
+174 & 5.0 & 1221 & 3.45 & 22.5 & 0.867 & 23.7 & 0.0421 & 0.0293 & 0.0412 & 0.0714 & 0.0834 & 0.0668 & 0.0754 & 39 \\
+209 & 6.0 & 1465 & 3.75 & 24.5 & 0.856 & 25.5 & 0.0393 & 0.0291 & 0.0410 & 0.0684 & 0.0803 & 0.0639 & 0.0725 & 53 \\
+244 & 7.0 & 1709 & 4.01 & 26.2 & 0.846 & 26.9 & 0.0371 & 0.0289 & 0.0407 & 0.0661 & 0.0779 & 0.0617 & 0.0702 & 68 \\
+279 & 8.0 & 1953 & 4.25 & 27.7 & 0.837 & 28.3 & 0.0354 & 0.0288 & 0.0405 & 0.0642 & 0.0759 & 0.0599 & 0.0684 & 84 \\
+348 & 10.0 & 2441 & 4.68 & 30.5 & 0.822 & 30.6 & 0.0327 & 0.0286 & 0.0402 & 0.0612 & 0.0729 & 0.0571 & 0.0656 & 122 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_rth}
+\caption{A sinistra: resistenza tra dissipatore e aria in ingresso in funzione della portata, con il valore di progetto della Tab.~\ref{tab:summary} (valore al centro alle differenze finite più il \SI{15}{\percent}). A destra: perdita di carico stimata attraverso il dissipatore (solo canali). Zona in grigio: $\mathrm{Re}_{D_h}>2300$, dove il flusso può diventare di transizione e le stime laminari di $h$ e $\Delta p$ sono per difetto.}
+\label{fig:rth}
+\end{figure}
+
+Per un uso rapido, i risultati alle differenze finite sono approssimati entro l'\SI{1.5}{\percent} nel campo \SIrange{35}{350}{\cubic\metre\per\hour} da
+\begin{equation}
+\Rth^{max}(\mathrm{h\text{-}a}) \approx \num{0.057} + \num{2.14}\,Q^{-\num{0.93}},\qquad
+\Rth^{avg}(\mathrm{h\text{-}a}) \approx \num{0.049} + \num{2.17}\,Q^{-\num{0.94}}\qquad
+[\si{\kelvin\per\watt},\ Q\ \text{in}\ \si{\cubic\metre\per\hour}] .
+\label{eq:fit}
+\end{equation}
+I termini costanti sono gli asintoti delle leggi di potenza del fit, non un limite fisico: raggruppano la resistenza di spreading nella piastra, indipendente dalla portata (analiticamente circa \SI{0.04}{\kelvin\per\watt} al centro e \SI{0.03}{\kelvin\per\watt} in media), con la parte della resistenza convettiva che ad alta portata diminuisce solo lentamente, per cui l'eq.~\eqref{eq:fit} non va usata fuori dal campo del fit. Poiché la sola resistenza di spreading vale circa \SI{0.04}{\kelvin\per\watt}, la resistenza al centro non può scendere molto sotto \SI{0.05}{\kelvin\per\watt} con il raffreddamento ad aria, e questo fissa il campo utile di questo dissipatore con un dispositivo \O\,\SI{100}{\milli\metre}.
+
+\section{Sensibilità e incertezza}\label{sec:sens}
+
+\paragraph{Giunti tra moduli.} Le piastre sono formate da 20 moduli agganciati tra loro; nel modello alle differenze finite è stata inserita una conduttanza di contatto $h_j$ sui 17 confini tra i moduli centrali (ogni due alette), su tutto lo spessore di entrambe le piastre, Tab.~\ref{tab:joint}; i due giunti con i moduli di estremità, vicini alle pareti laterali dove il flusso di calore laterale è piccolo, cambiano il risultato di meno dello \SI{0.1}{\percent} e non sono modellati. I giunti alluminio-alluminio pressati stanno tipicamente tra 10 e \SI{50}{\kilo\watt\per\metre\squared\per\kelvin}, fino a circa \SI{4}{\kilo\watt\per\metre\squared\per\kelvin} per un contatto leggero in aria~\cite{incropera}; l'interfaccia ad aggancio ha circa il doppio dell'area di un taglio piano, il che compensa in parte. Salvo che i moduli siano incollati, va messo in conto un aumento della resistenza del \SIrange{5}{15}{\percent} rispetto al caso monolitico.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Effetto della conduttanza dei giunti tra moduli a $Q=\SI{139}{\cubic\metre\per\hour}$ (modello FD). Resistenze in \si{\kelvin\per\watt}.}
+\label{tab:joint}
+\begin{tabular}{lS[table-format=1.4]S[table-format=1.4]rr}
+\toprule
+$h_j$ [\si{\kilo\watt\per\metre\squared\per\kelvin}] & {$\Rth^{avg}$} & {$\Rth^{max}$} & $\Delta\Rth^{avg}$ & $\Delta\Rth^{max}$ \\
+\midrule
+$\infty$ (monolitico) & 0.0708 & 0.0795 & +0\,\% & +0\,\% \\
+50 & 0.0734 & 0.0830 & +4\,\% & +4\,\% \\
+20 & 0.0765 & 0.0873 & +8\,\% & +10\,\% \\
+10 & 0.0806 & 0.0929 & +14\,\% & +17\,\% \\
+5 & 0.0866 & 0.1010 & +22\,\% & +27\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Altri parametri (a \SI{139}{\cubic\metre\per\hour}, modello FD).}
+\begin{itemize}
+\item Conducibilità dell'alluminio \SI{170}{\watt\per\metre\per\kelvin} invece di 200 (per esempio 6082, o 6060 non completamente invecchiato): \SI{+8.5}{\percent} su $\Rth^{max}$, \SI{+7.5}{\percent} su $\Rth^{avg}$.
+\item Spessore delle alette e larghezza dei canali. Un'aletta da \SI{1.4}{\milli\metre}, da sola, abbassa $\eta_f$ da \num{0.88} a \num{0.86} (\SI{+1}{\percent} su $\Rth$); un errore di \SI{\pm 0.2}{\milli\metre} sulla larghezza dei canali, da solo, cambia $V_{ch}$ a $Q$ costante del \SI{\mp 5}{\percent} e $\Rth$ di circa il \SI{\pm 2}{\percent}. Poiché il passo è fissato dalla larghezza totale, i due errori vanno insieme: $t_f=\SI{1.4}{\milli\metre}$, $b=\SI{4.35}{\milli\metre}$ dà \SI{+3}{\percent} su $\Rth$ e \SI{-12}{\percent} su $\Delta p$; $t_f=\SI{1.8}{\milli\metre}$, $b=\SI{3.95}{\milli\metre}$ dà \SI{-3}{\percent} e \SI{+15}{\percent}.
+\item Convezione naturale (\SI{5}{\watt\per\metre\squared\per\kelvin}) sulla faccia libera della seconda piastra e sulle pareti laterali: $\Rth^{avg}=\SI{0.0703}{\kelvin\per\watt}$, $\Rth^{max}=\SI{0.0789}{\kelvin\per\watt}$, cioè un guadagno inferiore all'\SI{1}{\percent}; le facce esterne non contano.
+\item Superfici delle alette corrugate, come suggerisce il disegno, aumenterebbero $h$ tipicamente del \SIrange{20}{40}{\percent} in questo regime laminare; poiché circa metà della resistenza è nella piastra, il guadagno su $\Rth^{max}$ sarebbe limitato all'\SIrange{8}{15}{\percent}. Qui non viene messo in conto.
+\item Una distribuzione non uniforme del flusso o un bypass attorno al dissipatore riducono la $Q$ efficace; l'eq.~\eqref{eq:fit} va usata con la portata che attraversa effettivamente i canali.
+\end{itemize}
+
+\paragraph{Nel complesso.} Le stime basate su correlazioni di questo tipo sono di solito entro il \SI{\pm 15}{\percent} delle misure. Si suggerisce un margine di progetto del \SI{15}{\percent} sul valore monolitico alle differenze finite: copre l'effetto atteso dei giunti, oppure la maggior parte dell'incertezza della correlazione, ma non entrambi nel caso peggiore (circa \SI{+35}{\percent}), ed è per questo che nella Sez.~\ref{sec:summary} si raccomanda una misura.
+
+\paragraph{Convezione naturale.} Con i canali verticali (correlazione di Elenbaas~\cite{elenbaas1942}, $\Delta T=\SI{50}{\kelvin}$) il coefficiente nei canali sarebbe solo di circa \SI{1.2}{\watt\per\metre\squared\per\kelvin} a causa della fessura di \SI{4}{\milli\metre}; includendo le facce esterne la resistenza sarebbe dell'ordine di \SIrange{0.4}{0.6}{\kelvin\per\watt}. Il dissipatore non è pensato per la convezione naturale.
+
+\section{Impedenza termica transitoria}\label{sec:transient}
+
+La Fig.~\ref{fig:zth} mostra la risposta al gradino del modello alle differenze finite per tre portate; la Tab.~\ref{tab:zth} riporta alcuni valori. Fino a circa \SI{30}{\second} l'impedenza è indipendente dalla portata (entro l'\SI{1.5}{\percent}) e fino a \SI{100}{\second} entro il \SI{5}{\percent}: i calcoli di sovraccarico in questo intervallo non dipendono dal punto di lavoro del ventilatore. Il valore finale si raggiunge con la costante di tempo dell'ultima cella di Foster, $\tau_4\approx\SIrange{170}{370}{\second}$ (Tab.~\ref{tab:foster}), fissata dai \SI{6.6}{\kilo\joule\per\kelvin} dell'alluminio: il regime è raggiunto entro l'\SI{1}{\percent} dopo circa $5\tau_4$, cioè \SIrange{15}{30}{\minute}.
+
+Per $t<\SI{0.1}{\second}$ la risoluzione della mesh (strati da \SI{2}{\milli\metre}) non è sufficiente; lì vale la soluzione del corpo semi-infinito~\cite{incropera},
+\begin{equation}
+\Zth(t) \approx \frac{2}{k A_s}\sqrt{\frac{\alpha t}{\pi}},\qquad \alpha=\frac{k}{\rho c_p}=\SI{8.2e-5}{\metre\squared\per\second},
+\label{eq:semi}
+\end{equation}
+che dà \SI{0.65e-3}{\kelvin\per\watt} a \SI{10}{\milli\second} e coincide con il modello da \SI{0.1}{\second} in poi (linea punteggiata in Fig.~\ref{fig:zth}). In questo intervallo il contributo del dissipatore è trascurabile rispetto all'impedenza dalla giunzione al case del dispositivo.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_zth}
+\caption{Impedenza termica transitoria tra dissipatore e aria in ingresso (risposta al gradino del modello alle differenze finite) a tre portate, al centro dell'area di contatto (linea continua) e mediata su di essa (tratteggio); marcatori: fit di Foster a quattro celle della Tab.~\ref{tab:foster} a \SI{139}{\cubic\metre\per\hour}, centro. Zona in grigio: $t<\SI{0.1}{\second}$, dove al posto del modello vale l'eq.~\eqref{eq:semi}.}
+\label{fig:zth}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\caption{$\Zth(\mathrm{h\text{-}a})$ in \si{\milli\kelvin\per\watt} a tempi scelti (modello FD).}
+\label{tab:zth}
+\begin{tabular}{S[table-format=4.1]*{6}{S[table-format=2.1]}}
+\toprule
+ & \multicolumn{2}{c}{\SI{70}{\cubic\metre\per\hour}} & \multicolumn{2}{c}{\SI{139}{\cubic\metre\per\hour}} & \multicolumn{2}{c}{\SI{279}{\cubic\metre\per\hour}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+{$t$ [s]} & {media} & {centro} & {media} & {centro} & {media} & {centro} \\
+\midrule
+0.1 & 2.0 & 2.1 & 2.0 & 2.1 & 2.0 & 2.1 \\
+0.3 & 3.4 & 3.6 & 3.4 & 3.6 & 3.4 & 3.6 \\
+1 & 5.9 & 6.6 & 5.9 & 6.6 & 5.9 & 6.6 \\
+3 & 10.5 & 12.7 & 10.5 & 12.7 & 10.5 & 12.7 \\
+10 & 19.8 & 25.5 & 19.8 & 25.4 & 19.7 & 25.4 \\
+30 & 31.1 & 39.1 & 30.9 & 38.9 & 30.7 & 38.6 \\
+100 & 44.2 & 53.0 & 43.2 & 51.9 & 42.1 & 50.7 \\
+300 & 62.4 & 71.2 & 57.7 & 66.4 & 53.4 & 61.9 \\
+1000 & 84.8 & 93.5 & 69.9 & 78.5 & 59.7 & 68.2 \\
+3000 & 89.2 & 97.9 & 70.8 & 79.5 & 59.9 & 68.4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Rete di Foster}
+
+Per la simulazione circuitale o di sistema, sulle curve da \SI{50}{\milli\second} in su è stato fatto il fit con quattro celle di Foster,
+\begin{equation}
+\Zth(t)=\sum_{i=1}^{4} R_i\left(1-e^{-t/\tau_i}\right),\qquad C_i=\tau_i/R_i ,
+\label{eq:foster}
+\end{equation}
+Tab.~\ref{tab:foster} (scarto massimo: \SI{5}{\percent} del valore locale, \SI{1.4}{\percent} del valore finale). Le prime tre celle sono praticamente indipendenti dalla portata; solo $R_4$ e $\tau_4$ cambiano con $Q$. Per una portata diversa da quelle in tabella si tengono le celle 1--3 del set a \SI{139}{\cubic\metre\per\hour} e si prende $R_4=\Rth(Q)-R_1-R_2-R_3$ con $\tau_4\approx C_4R_4$, $C_4\approx\SI{6}{\kilo\joule\per\kelvin}$ (\SIrange{5.0}{6.2}{\kilo\joule\per\kelvin} nella Tab.~\ref{tab:foster}).
+
+\begin{table}[htbp]
+\centering\small
+\caption{Parametri della rete di Foster a quattro celle di $\Zth(\mathrm{h\text{-}a})$, eq.~\eqref{eq:foster}. $R_i$ in \si{\milli\kelvin\per\watt}, $\tau_i$ in \si{\second}, $C_i$ in \si{\joule\per\kelvin}.}
+\label{tab:foster}
+\begin{tabular}{c S[table-format=2.2]S[table-format=3.4]S[table-format=4.0] S[table-format=2.2]S[table-format=3.4]S[table-format=4.0]}
+\toprule
+ & \multicolumn{3}{c}{media sull'area di contatto} & \multicolumn{3}{c}{centro dell'area di contatto} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+$i$ & {$R_i$} & {$\tau_i$} & {$C_i$} & {$R_i$} & {$\tau_i$} & {$C_i$} \\
+\midrule
+\multicolumn{7}{l}{\emph{$Q=\SI{70}{\cubic\metre\per\hour}$ ($V_{ch}=\SI{2}{\metre\per\second}$)}}\\
+1 & 1.65 & 0.0449 & 27 & 1.74 & 0.0464 & 27 \\
+2 & 3.27 & 0.786 & 240 & 3.09 & 0.860 & 278 \\
+3 & 24.68 & 12.9 & 522 & 33.04 & 11.6 & 351 \\
+4 & 59.49 & 372 & 6246 & 59.91 & 366 & 6114 \\
+\midrule
+$\sum R_i$ & 89.1 & & & 97.8 & & \\
+\midrule
+\multicolumn{7}{l}{\emph{$Q=\SI{139}{\cubic\metre\per\hour}$ ($V_{ch}=\SI{4}{\metre\per\second}$)}}\\
+1 & 1.61 & 0.0434 & 27 & 1.63 & 0.0421 & 26 \\
+2 & 3.14 & 0.728 & 232 & 2.69 & 0.672 & 249 \\
+3 & 24.18 & 12.3 & 509 & 32.51 & 10.9 & 334 \\
+4 & 41.81 & 251 & 5995 & 42.51 & 243 & 5715 \\
+\midrule
+$\sum R_i$ & 70.7 & & & 79.3 & & \\
+\midrule
+\multicolumn{7}{l}{\emph{$Q=\SI{279}{\cubic\metre\per\hour}$ ($V_{ch}=\SI{8}{\metre\per\second}$)}}\\
+1 & 1.56 & 0.0414 & 26 & 1.47 & 0.0361 & 25 \\
+2 & 2.97 & 0.659 & 221 & 2.37 & 0.493 & 208 \\
+3 & 23.45 & 11.6 & 494 & 31.46 & 10.0 & 318 \\
+4 & 31.80 & 177 & 5564 & 32.97 & 166 & 5037 \\
+\midrule
+$\sum R_i$ & 59.8 & & & 68.3 & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Uso con i dati del dispositivo}
+
+La temperatura di giunzione si ottiene dalla catena in serie delle impedenze del dispositivo e del dissipatore. Con $Z(t)=\Zth(\mathrm{j\text{-}c})+\Rth(\mathrm{c\text{-}h})+\Zth(\mathrm{h\text{-}a})$, la somma delle risposte al gradino, l'integrale di sovrapposizione dà
+\begin{equation}
+T_j(t) = T_{air,in} + \int_0^t P(t')\,\frac{\mathrm{d}Z}{\mathrm{d}t}(t-t')\,\mathrm{d}t' ,
+\label{eq:tj}
+\end{equation}
+dove la $\Rth(\mathrm{c\text{-}h})$ costante contribuisce con $P(t)\,\Rth(\mathrm{c\text{-}h})$; in forma di Foster ogni cella dell'eq.~\eqref{eq:foster} diventa un ritardo del primo ordine con ingresso $P(t)$. $\Zth(\mathrm{j\text{-}c})$ e la resistenza di contatto $\Rth(\mathrm{c\text{-}h})$ (valore per raffreddamento su singolo lato) si prendono dal datasheet del tiristore. Per un dispositivo con faccia del polo \O\,\SI{100}{\milli\metre}, $\Rth(\mathrm{c\text{-}h})$ vale tipicamente \SIrange{3}{5}{\milli\kelvin\per\watt} per lato, cioè poco rispetto al dissipatore.
+Sommare le risposte al gradino presuppone che il calore che entra nel dissipatore sia $P(t)$ stessa; in realtà le capacità termiche del dispositivo lo ritardano, per cui per un gradino di potenza la somma sovrastima $T_j$ (a favore di sicurezza). Dove questo conta, le due reti si convertono nella forma di Cauer e si collegano in serie, come descritto nella nota \emph{Dalla rete termica di Foster alla rete di Cauer di un dispositivo di potenza} di questo repository (\path{research/power_semiconductor_devices/thermal/foster_to_cauer}).
+Se si montano due dispositivi, uno per faccia, ciascun dispositivo vede all'incirca metà dissipatore (alette con piano di mezzeria adiabatico); la resistenza per dispositivo è allora circa \numrange{1.4}{1.6} volte i valori dati qui (stima analitica tra 70 e \SI{280}{\cubic\metre\per\hour}, fattore più alto a bassa portata) invece del doppio, perché la resistenza di spreading non raddoppia.
+
+\section{Sintesi}\label{sec:summary}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Valori di progetto proposti per il dissipatore per clamp, singolo dispositivo, centro della faccia di contatto, con il \SI{15}{\percent} di margine sul risultato alle differenze finite.}
+\label{tab:summary}
+\begin{tabular}{S[table-format=3.0]S[table-format=1.0]S[table-format=2.0]S[table-format=1.3]S[table-format=1.3]}
+\toprule
+{$Q$ [\si{\cubic\metre\per\hour}]} & {$V_{ch}$ [\si{\metre\per\second}]} & {$\Delta p$ [\si{\pascal}]} & {$\Rth^{max}$ FD [\si{\kelvin\per\watt}]} & {$\Rth(\mathrm{h\text{-}a})$ di progetto [\si{\kelvin\per\watt}]} \\
+\midrule
+70 & 2 & 11 & 0.098 & 0.113 \\
+104 & 3 & 18 & 0.086 & 0.099 \\
+139 & 4 & 28 & 0.080 & 0.091 \\
+209 & 6 & 53 & 0.073 & 0.083 \\
+279 & 8 & 84 & 0.068 & 0.079 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item Il dissipatore è un progetto ad aria forzata a canali chiusi; prestazioni utilizzabili richiedono un ventilatore che faccia passare \SIrange{100}{300}{\cubic\metre\per\hour} \emph{attraverso} il dissipatore, a circa \SIrange{17}{95}{\pascal} (stima laminare, un limite inferiore oltre \SI{175}{\cubic\metre\per\hour}).
+\item La resistenza si divide all'incirca a metà tra lo spreading nella piastra (indipendente dalla portata, circa \SI{0.04}{\kelvin\per\watt} al centro) e la convezione. Oltre \SI{200}{\cubic\metre\per\hour} il beneficio di un'ulteriore portata è piccolo.
+\item Con \SI{60}{\kelvin} ammessi tra la faccia di contatto e l'aria in ingresso, la potenza dissipabile è di circa \SIrange{650}{760}{\watt} per il singolo dispositivo nel campo \SIrange{140}{280}{\cubic\metre\per\hour} (valori di progetto della Tab.~\ref{tab:summary}).
+\item Per sovraccarichi più brevi di circa \SI{30}{\second} l'impedenza transitoria non dipende dalla portata; il set di Foster della Tab.~\ref{tab:foster} si può usare direttamente.
+\item La stima andrebbe confermata da una misura su un campione o da dati del costruttore per l'assieme in profilo ``G'', in particolare per il comportamento dei giunti tra moduli.
+\end{itemize}
+
+\section*{Storia delle revisioni}
+\begin{tabular}{@{}llp{0.7\textwidth}@{}}
+Rev.~0 & settembre 2026 & Prima emissione (solo in inglese). \\
+Rev.~1 & dicembre 2026 & Revisione (Sez.~\ref{sec:conv}, \ref{sec:dp}, \ref{sec:results}, \ref{sec:sens} e \ref{sec:transient}); disegni e grafici rifatti; edizione italiana. \\
+\end{tabular}
+
+\begin{thebibliography}{9}
+\bibitem{teertstra1999} P.~Teertstra, M.~M. Yovanovich, J.~R. Culham, ``Analytical forced convection modeling of plate fin heat sinks,'' \emph{Proc.\ 15th IEEE SEMI-THERM Symposium}, San Diego, 1999, pp.~34--41.
+\bibitem{lee1995} S.~Lee, S.~Song, V.~Au, K.~P. Moran, ``Constriction/spreading resistance model for electronics packaging,'' \emph{Proc.\ 4th ASME/JSME Thermal Engineering Joint Conference}, vol.~4, 1995, pp.~199--206.
+\bibitem{shah1978} R.~K. Shah, A.~L. London, \emph{Laminar Flow Forced Convection in Ducts}, Academic Press, New York, 1978.
+\bibitem{kays1984} W.~M. Kays, A.~L. London, \emph{Compact Heat Exchangers}, 3rd ed., McGraw-Hill, 1984.
+\bibitem{elenbaas1942} W.~Elenbaas, ``Heat dissipation of parallel plates by free convection,'' \emph{Physica}, vol.~9, no.~1, 1942, pp.~1--28.
+\bibitem{incropera} F.~P. Incropera, D.~P. DeWitt, T.~L. Bergman, A.~S. Lavine, \emph{Fundamentals of Heat and Mass Transfer}, 6th ed., Wiley, 2007 (superfici estese, cap.~3; resistenza di contatto, tab.~3.1--3.2; solido semi-infinito, cap.~5).
+\bibitem{simons2004} R.~E. Simons, ``Simple formulas for estimating thermal spreading resistance,'' \emph{Electronics Cooling}, maggio 2004.
+\end{thebibliography}
+
+\appendix
+\section{Script del modello analitico}\label{app:analytic}
+Lo script riproduce le colonne analitiche della Tab.~\ref{tab:sweep}; richiede Python~3 con NumPy (file \path{py/clamp_heatsink_analytic.py}).
+\lstinputlisting{py/clamp_heatsink_analytic.py}
+
+\section{Script del modello alle differenze finite}\label{app:fd}
+Lo script richiede Python~3 con NumPy e SciPy (file \path{py/clamp_heatsink_fd.py}); importa lo script analitico e gira in circa tre minuti. Oltre ai risultati delle tabelle da~\ref{tab:sweep} a~\ref{tab:foster} scrive i dati dei grafici delle Figg.~\ref{fig:profiles}, \ref{fig:rth} e~\ref{fig:zth} (file \texttt{figures/*.dat}).
+\lstinputlisting{py/clamp_heatsink_fd.py}
+
+\end{document}

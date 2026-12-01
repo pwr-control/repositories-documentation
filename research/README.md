@@ -234,6 +234,10 @@ Magnetics and thermal:
   `planar_xfmr_design.m`.
 - `cooling_plate` — thermal impedance of a liquid-cooled aluminium plate (IT and EN).
 - `cooling_plate_mersen` — the same on a Mersen pin-fin cold plate, with `thermal_cold_plate.m`.
+- `clamp_heatsink_thermal` — *Thermal impedance estimate of a clamp heatsink* (PADA profile "G", forced air,
+  press-pack thyristor with a 100 mm contact face; EN and IT versions, `clamp_heatsink_thermal.tex` and
+  `clamp_heatsink_thermal_it.tex`): channel convection, fins, spreading resistance and pressure drop, a 3-D
+  finite-difference model, step response and four-cell Foster network, with the Python scripts in `py/`.
 - `shielded_cable_model` — *Lumped RLC formulation for the Simscape implementation of a shielded
   three-phase cable* (120 m, 90 mm²).
 

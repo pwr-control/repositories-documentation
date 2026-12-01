@@ -1,0 +1,30 @@
+% Steady-state temperature rise per watt along the two centre lines (Fig. 3), finite-difference model at 139 m3/h.
+% Data: fd_profile_x.dat, fd_profile_y.dat (../py/clamp_heatsink_fd.py). Shared by the EN and IT editions (\EnIt).
+\begin{tikzpicture}
+\begin{groupplot}[chs, group style={group size=2 by 1, horizontal sep=7mm, y descriptions at=edge left},
+  width=0.52\textwidth, height=5.6cm, ymin=0, ymax=0.09, ytick={0,0.02,...,0.08},
+  scaled y ticks=false, yticklabel style={/pgf/number format/fixed, /pgf/number format/fixed zerofill, /pgf/number format/precision=2},
+  ylabel={$\Delta T/P$ [K/W]}]
+\nextgroupplot[xmin=-125, xmax=125, xtick={-100,-50,...,100},
+  xlabel={\EnIt{$x$ along the channels [mm]}{$x$ lungo i canali [mm]}},
+  title={\EnIt{centre line $y = 0$}{linea mediana $y = 0$}},
+  legend style={at={(0.5,0.03)}, anchor=south}]
+  \begin{pgfonlayer}{axis background}
+    \fill[chsorange!16] (axis cs:-50,0) rectangle (axis cs:50,0.09);
+  \end{pgfonlayer}
+  \addplot[chsred] table[x=x, y=Tsurf] {figures/fd_profile_x.dat};
+  \addplot[chsblue] table[x=x, y=Troot] {figures/fd_profile_x.dat};
+  \addplot[black!60, dashed] table[x=x, y=Tbot] {figures/fd_profile_x.dat};
+  \legend{\EnIt{contact face}{faccia di contatto},\EnIt{fin-root plane}{piano di radice delle alette},\EnIt{second plate}{seconda piastra}}
+\nextgroupplot[xmin=-112.5, xmax=112.5, xtick={-100,-50,...,100},
+  xlabel={\EnIt{$y$ across the fins [mm]}{$y$ trasversale alle alette [mm]}},
+  title={\EnIt{centre line $x = 0$}{linea mediana $x = 0$}}]
+  \begin{pgfonlayer}{axis background}
+    \fill[chsorange!16] (axis cs:-50,0) rectangle (axis cs:50,0.09);
+  \end{pgfonlayer}
+  \addplot[chsred] table[x=y, y=Tsurf] {figures/fd_profile_y.dat};
+  \addplot[chsblue] table[x=y, y=Troot] {figures/fd_profile_y.dat};
+  \addplot[black!60, dashed] table[x=y, y=Tbot] {figures/fd_profile_y.dat};
+  \node[font=\footnotesize, text=chsorange!80!black, anchor=south] at (axis cs:0,0.001) {\EnIt{contact area}{area di contatto}};
+\end{groupplot}
+\end{tikzpicture}
