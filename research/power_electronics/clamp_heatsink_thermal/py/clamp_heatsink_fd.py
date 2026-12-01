@@ -2,9 +2,10 @@
 Clamp heatsink -- 3-D finite-difference thermal model (steady state and step response).
 Top plate: 3-D (x, y, z); fins and side walls: 2-D (x, s); bottom plate: 3-D (x, y, z).
 Uniform channel h from clamp_heatsink_analytic.h_channel, referred to inlet air temperature.
-Run:  python clamp_heatsink_fd.py   (about 3 min; writes results_fd.json and foster.json)
+Run:  python clamp_heatsink_fd.py   (about 3 min; writes results_fd.json and foster.json next to
+this script and the plotted data of the note in ../figures/*.dat)
 """
-import json, time
+import json, os, time
 import numpy as np
 import scipy.sparse as sp
 import scipy.sparse.linalg as spla
@@ -12,6 +13,8 @@ from scipy.optimize import curve_fit
 from clamp_heatsink_analytic import (W, Hs, L, tb, tf, b, Nf, tw, Lf, a, Ap, As, Aff, k,
                                h_channel, G_total, lee_spreading, pressure_drop)
 rho, cp = 2700.0, 900.0
+alpha = k/(rho*cp)                             # thermal diffusivity of the aluminium [m2/s]
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 def build(h, hj=np.inf, Nx=50, Nz=7, Ns=10, Nzb=2, h_out=0.0):
     """Assemble conductance matrix K, capacitance vector C and unit-power vector P."""
@@ -38,7 +41,9 @@ def build(h, hj=np.inf, Nx=50, Nz=7, Ns=10, Nzb=2, h_out=0.0):
                     if ix+1 < Nx: link(nd, idx[ix+1, iy, iz], k*wy[iy]*dzz/dx)
                     if iy+1 < Ny:
                         g = k*dx*dzz/(0.5*(wy[iy]+wy[iy+1]))
-                        if 1 <= iy <= Nf-1 and iy % 2 == 0 and np.isfinite(hj):   # module joint every 2 fins
+                        # module joint every 2 fins: the 17 joints between the 18 central modules (the two
+                        # joints with the end modules, near the side walls, change R_th by < 0.1 %: omitted)
+                        if 1 <= iy <= Nf-1 and iy % 2 == 0 and np.isfinite(hj):
                             g = 1/(1/g + 1/(hj*dx*dzz))
                         link(nd, idx[ix, iy+1, iz], g)
                     if iz+1 < nz: link(nd, idx[ix, iy, iz+1], k*dx*wy[iy]/dzz)
@@ -123,6 +128,29 @@ def foster_fit(t, Z, n=4, tmin=0.05):
     R, tau = np.exp(popt[:n]), np.exp(popt[n:]); o = np.argsort(tau)
     return R[o], tau[o], np.max(np.abs(f(t[m], *popt) - Z[m])/Z[m])
 
+def write_figure_data(out, fits, folder):
+    """Plotted data of the note, read by figures/fig_*.tex (all values in K/W per watt of the device)."""
+    os.makedirs(folder, exist_ok=True)
+    for key, c in (('prof_x', 'x'), ('prof_y', 'y')):
+        d = out[key]
+        np.savetxt(os.path.join(folder, f'fd_profile_{c}.dat'), np.c_[d[c], d['Tsurf'], d['Troot'], d['Tbot']],
+                   fmt='%.5g', header=f'{c} Tsurf Troot Tbot', comments='')
+    cols = ['Q', 'V', 'Ran_avg', 'Ran_max', 'Rfd_avg', 'Rfd_max', 'dp']
+    np.savetxt(os.path.join(folder, 'rth_sweep.dat'), [[s[c] for c in cols] for s in out['sweep']],
+               fmt='%.6g', header=' '.join(c.replace('_', '') for c in cols), comments='')
+    tq = np.logspace(-2, 4.5, 131)                 # 20 points per decade, 10 ms to 31.6 ks
+    cols, data = ['t'], [tq]
+    for V in ('2.0', '4.0', '8.0'):                # 70, 139 and 279 m3/h
+        z = out['zth'][V]; t = np.array(z['t'])
+        for key in ('Zavg', 'Zmax'):
+            R, tau = np.array(fits[f"{V}_{key}"]['R']), np.array(fits[f"{V}_{key}"]['tau'])
+            Zf = (R*(1 - np.exp(-tq[:, None]/tau))).sum(1)
+            data += [np.interp(np.log(tq), np.log(t), z[key]), np.where(tq >= 0.05, Zf, np.nan)]
+            cols += [key + V[0], 'F' + key[1:] + V[0]]   # FD step response, four-cell Foster fit (t >= 50 ms)
+    data.append(np.where(tq <= 3, 2/(k*As)*np.sqrt(alpha*tq/np.pi), np.nan)); cols.append('Zsemi')   # semi-infinite body
+    np.savetxt(os.path.join(folder, 'zth_fd.dat'), np.column_stack(data), fmt='%.5g',
+               header=' '.join(cols), comments='')
+
 if __name__ == "__main__":
     out = {'sweep': [], 'joint': [], 'zth': {}}
     for Vch in [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 10]:
@@ -161,4 +189,6 @@ if __name__ == "__main__":
             R, tau, err = foster_fit(ts, Z)
             fits[f"{Vch}_{key}"] = dict(R=R.tolist(), tau=tau.tolist(), err=float(err))
             print(f"V={Vch} {key}: R_i [mK/W] = {np.round(R*1e3,2)}  tau_i [s] = {np.round(tau,2)}  max rel err {err*100:.1f}%  ({time.time()-t0:.0f} s)")
-    json.dump(out, open('results_fd.json', 'w')); json.dump(fits, open('foster.json', 'w'))
+    json.dump(out, open(os.path.join(HERE, 'results_fd.json'), 'w'))
+    json.dump(fits, open(os.path.join(HERE, 'foster.json'), 'w'))
+    write_figure_data(out, fits, os.path.join(HERE, '..', 'figures'))

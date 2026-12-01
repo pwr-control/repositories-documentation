@@ -1,7 +1,8 @@
 """
 Clamp heatsink (PADA profile "G", L = 250 mm) -- analytical steady-state model.
 Forced convection through the internal channels, fin analysis, Lee spreading resistance,
-pressure drop. Reproduces Table 3 of the accompanying note.
+pressure drop. Reproduces the analytical columns of the steady-state results table of the note
+clamp_heatsink_thermal.tex (and of its Italian edition clamp_heatsink_thermal_it.tex).
 """
 import numpy as np
 
@@ -17,7 +18,7 @@ Ds   = 0.100                        # SCR contact diameter
 a    = Ds/2; As = np.pi*a**2; Ap = W*L; rp = np.sqrt(Ap/np.pi)
 
 # ---- materials ----
-k = 200.0                           # Al 6060/6063 extrusion [W/(m K)]
+k = 200.0                           # Al EN AW-6060 extrusion (UNI 9006/1) [W/(m K)]
 rho_a, cp_a, k_a, nu_a, Pr = 1.127, 1007.0, 0.0271, 1.70e-5, 0.71   # air, 40 degC
 
 Aff  = Nch*b*Lf                     # free flow area

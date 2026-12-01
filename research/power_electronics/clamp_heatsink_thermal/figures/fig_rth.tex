@@ -1,0 +1,29 @@
+% Heatsink-to-inlet-air resistance and pressure drop versus the flow through the heatsink (Fig. 4).
+% Data: rth_sweep.dat (../py/clamp_heatsink_fd.py). Shaded: Re_Dh > 2300 (V_ch > 5.0 m/s, Q > 175 m3/h), where the
+% flow may become transitional. Shared by the EN and IT editions (\EnIt).
+\begin{tikzpicture}
+\begin{groupplot}[chs, group style={group size=2 by 1, horizontal sep=16mm}, height=6.3cm, xmin=0, xmax=360,
+  xtick={0,50,...,350}, xlabel={\EnIt{$Q$ through the heatsink [m$^3$/h]}{$Q$ attraverso il dissipatore [m$^3$/h]}},
+  every axis plot/.append style={mark size=1.3pt}]
+\nextgroupplot[width=0.59\textwidth, ymin=0.04, ymax=0.16, ytick={0.04,0.06,...,0.16},
+  scaled y ticks=false, yticklabel style={/pgf/number format/fixed, /pgf/number format/fixed zerofill, /pgf/number format/precision=2},
+  ylabel={$\Rth(\mathrm{h\text{-}a})$ [K/W]}, legend style={at={(0.97,0.97)}, anchor=north east}]
+  \begin{pgfonlayer}{axis background}
+    \fill[gray!12] (axis cs:175,0.04) rectangle (axis cs:360,0.16);
+  \end{pgfonlayer}
+  \addplot[chsred, mark=*] table[x=Q, y=Rfdmax] {figures/rth_sweep.dat};
+  \addplot[chsred, dashed, mark=o, mark options={solid}] table[x=Q, y=Rfdavg] {figures/rth_sweep.dat};
+  \addplot[chsblue, mark=square*] table[x=Q, y=Ranmax] {figures/rth_sweep.dat};
+  \addplot[chsblue, dashed, mark=square, mark options={solid}] table[x=Q, y=Ranavg] {figures/rth_sweep.dat};
+  \addplot[black, dashdotted, line width=0.8pt] table[x=Q, y expr=1.15*\thisrow{Rfdmax}] {figures/rth_sweep.dat};
+  \legend{\EnIt{FD, centre}{FD, centro},\EnIt{FD, average}{FD, media},\EnIt{analytical, centre}{analitico, centro},
+          \EnIt{analytical, average}{analitico, media},\EnIt{design value (FD centre $+15\,\%$)}{valore di progetto}}
+  \node[font=\footnotesize, text=black!65, anchor=south] at (axis cs:267.5,0.041) {$\mathrm{Re}_{D_h} > 2300$};
+\nextgroupplot[width=0.395\textwidth, ymin=0, ymax=130, ylabel={$\Delta p$ [Pa]}]
+  \begin{pgfonlayer}{axis background}
+    \fill[gray!12] (axis cs:175,0) rectangle (axis cs:360,130);
+  \end{pgfonlayer}
+  \addplot[black, mark=*] table[x=Q, y=dp] {figures/rth_sweep.dat};
+  \node[font=\footnotesize, text=black!65, anchor=south] at (axis cs:267.5,1) {$\mathrm{Re}_{D_h} > 2300$};
+\end{groupplot}
+\end{tikzpicture}

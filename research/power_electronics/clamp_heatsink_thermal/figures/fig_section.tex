@@ -1,0 +1,111 @@
+% Heatsink geometry (Fig. 1): (a) cross-section A-A seen from the air outlet, (b) plan view of the loaded plate with the
+% coordinates of the finite-difference model, (c) detail of the left edge. Dimensions in mm, from Table 1:
+% W = 225, H_s = 91, L = 250, t_b = 14, L_f = 63, t_f = 1.6, b = 4.15, p = 5.75, t_w = 6.925 (= (W - 36 t_f - 37 b)/2).
+% Shared by the EN and IT editions (\EnIt).
+\begin{tikzpicture}[font=\footnotesize]
+% ===================== (a) cross-section A-A: y across the fins, height from the outer face of the second plate
+\begin{scope}[x=0.55mm, y=0.55mm]
+  \fill[chsmetal] (-112.5,0) rectangle (112.5,91);
+  \foreach \j in {0,...,36}{%
+    \pgfmathsetmacro{\yl}{-105.575+\j*5.75}
+    \fill[chsair, rounded corners=1.141mm] (\yl,14) rectangle ++(4.15,63);
+    \pic at ({\yl+2.075},45.5) {airout};
+  }
+  \draw[line width=0.6pt] (-112.5,0) rectangle (112.5,91);
+  % centre line of the device
+  \draw[chs centre] (0,-3) -- (0,116);
+  % press-pack thyristor on the loaded plate: pole faces and ceramic housing
+  \fill[chsceramic, draw=black!60, line width=0.4pt, rounded corners=0.6mm] (-62,95) rectangle (62,108);
+  \fill[chscopper, draw=black!70, line width=0.4pt] (-50,91) rectangle (50,95);
+  \fill[chscopper, draw=black!70, line width=0.4pt] (-50,108) rectangle (50,112);
+  \node[font=\scriptsize] at (0,101.5) {\EnIt{press-pack thyristor}{tiristore press-pack}};
+  % heat input over the contact area
+  \foreach \yy in {-36,-12,12,36} \draw[chs heat] (\yy,93) -- (\yy,82);
+  \node[font=\small, text=chsorange!85!black, anchor=west] at (39,85.5) {$P$};
+  % plates
+  \node[anchor=west] at (-108,84) {\EnIt{loaded plate}{piastra riscaldata}};
+  \node[anchor=west] at (-108,7) {\EnIt{second plate (not cooled from outside)}{seconda piastra (non raffreddata dall'esterno)}};
+  % dimensions: width (bottom), height (left), plates and fins (right)
+  \draw[chs ext] (-112.5,-1.5) -- (-112.5,-12) (112.5,-1.5) -- (112.5,-12);
+  \draw[chs dim] (-112.5,-9) -- node[below=0.4mm] {$W = 225$} (112.5,-9);
+  \draw[chs ext] (-114,0) -- (-123,0) (-114,91) -- (-123,91);
+  \draw[chs dim] (-120,0) -- node[above=0.3mm, sloped] {$H_s = 91$} (-120,91);
+  \draw[chs ext] (114,0) -- (122,0) (114,14) -- (122,14) (114,77) -- (122,77) (114,91) -- (122,91);
+  \draw[chs dim] (119,0) -- (119,14);  \node[anchor=west] at (121,7) {$t_b = 14$};
+  \draw[chs dim] (119,14) -- (119,77); \node[anchor=west] at (121,45.5) {$L_f = 63$};
+  \draw[chs dim] (119,77) -- (119,91); \node[anchor=west] at (121,84) {$t_b = 14$};
+  % panel title with the air flow symbol
+  \node[anchor=north, font=\small] (ta) at (0,-21) {\EnIt{(a) section A--A, seen from the air outlet;\quad\textcolor{chsblue!70!black}{$\odot$}\ air flow along $x$, towards the reader}{(a) sezione A--A, vista dall'uscita dell'aria;\quad\textcolor{chsblue!70!black}{$\odot$}\ flusso d'aria lungo $x$, verso chi guarda}};
+\end{scope}
+% ===================== (b) plan view of the loaded plate: x along the channels, y across the fins, origin at the centre
+\begin{scope}[shift={(-38mm,-56mm)}, x=0.25mm, y=0.25mm]
+  \fill[chsmetal!70] (-125,-112.5) rectangle (125,112.5);
+  \foreach \k in {0,...,35} \draw[gray!55, line width=0.2pt] (-125,{-100.625+\k*5.75}) -- (125,{-100.625+\k*5.75});
+  \draw[line width=0.6pt] (-125,-112.5) rectangle (125,112.5);
+  \fill[chsorange!30, draw=chsorange!85!black, line width=0.6pt] (0,0) circle[radius=50*0.25mm];
+  % centre lines (the profiles of Fig. 3) and model axes
+  \draw[chs centre] (-133,0) -- (133,0);
+  \draw[chs centre] (0,-120) -- (0,120);
+  \node[anchor=south, inner sep=1pt] at (0,121) {$x = 0$};
+  \node[anchor=west, fill=chsmetal!70, inner sep=1pt] at (-121,9) {$y = 0$};
+  \draw[chs arrow, line width=0.7pt] (0,0) -- (88,0) node[anchor=north east, inner sep=1.5pt, yshift=-0.7mm] {$x$};
+  \draw[chs arrow, line width=0.7pt] (0,0) -- (0,85) node[anchor=north east, inner sep=1.5pt, xshift=-0.7mm] {$y$};
+  % air flow
+  \foreach \yy in {-75,-25,25,75} {
+    \draw[chs arrow, chsblue!80!black, line width=0.8pt] (-163,\yy) -- (-131,\yy);
+    \draw[chs arrow, chsblue!80!black, line width=0.8pt] (131,\yy) -- (163,\yy);
+  }
+  \node[text=chsblue!80!black] at (-147,0) {$Q$};
+  \node[text=chsblue!80!black] at (147,0) {$Q$};
+  % section A-A, seen from the outlet (looking towards -x)
+  \draw[line width=1.1pt] (-92,114) -- (-92,126) (-92,-114) -- (-92,-126);
+  \draw[chs arrow, line width=0.6pt] (-92,123) -- (-106,123);
+  \draw[chs arrow, line width=0.6pt] (-92,-123) -- (-106,-123);
+  \node[anchor=west, font=\small] at (-90,124) {A};
+  \node[anchor=west, font=\small] at (-90,-124) {A};
+  % contact area
+  \draw[chs leader] (62,123) -- (36,36);
+  \node[anchor=south west, inner sep=1pt] at (40,123) {\EnIt{contact area \O\,100}{area di contatto \O\,100}};
+  \node[anchor=west, fill=chsmetal!70, inner sep=1pt, font=\scriptsize] at (-121,-60) {\EnIt{36 fins underneath}{36 alette sotto}};
+  % dimensions
+  \draw[chs ext] (-125,-114) -- (-125,-138) (125,-114) -- (125,-138);
+  \draw[chs dim] (-125,-133) -- node[below=0.4mm] {$L = 250$} (125,-133);
+  \draw[chs ext] (127,-112.5) -- (176,-112.5) (127,112.5) -- (176,112.5);
+  \draw[chs dim] (172,-112.5) -- node[below=0.4mm, sloped] {$W = 225$} (172,112.5);
+  \node[anchor=north, font=\small] at (0,-150) {\EnIt{(b) plan view of the loaded plate}{(b) vista in pianta della piastra riscaldata}};
+\end{scope}
+% ===================== (c) detail of the left edge of section A-A (same coordinates as (a))
+\begin{scope}[shift={(26mm,-53.4mm)}, x=1.5mm, y=1.5mm, shift={(112.5,-86.25)}]
+  \begin{scope}
+    \clip (-114,68) rectangle (-86.5,92);
+    \fill[chsmetal] (-112.5,60) rectangle (-80,91);
+    \foreach \j in {0,...,3}{%
+      \pgfmathsetmacro{\yl}{-105.575+\j*5.75}
+      \fill[chsair, draw=black!70, line width=0.4pt, rounded corners=3.11mm] (\yl,14) rectangle ++(4.15,63);
+    }
+    \draw[line width=0.6pt] (-112.5,60) -- (-112.5,91) -- (-80,91);
+  \end{scope}
+  % break lines
+  \draw[line width=0.4pt, decorate, decoration={zigzag, segment length=2.2mm, amplitude=0.6mm}] (-113.5,68) -- (-86.5,68);
+  \draw[line width=0.4pt, decorate, decoration={zigzag, segment length=2.2mm, amplitude=0.6mm}] (-86.5,68) -- (-86.5,92);
+  % module joint (schematic)
+  \draw[line width=0.7pt, dashed, black!75] (-92,77) -- (-92,91);
+  \draw[chs leader] (-90,100.2) -- (-92,88.5);
+  \node[anchor=south west, inner sep=1pt, align=left, font=\scriptsize] at (-90.6,100.2) {\EnIt{module joint}{giunto tra moduli}\\[-1pt]\EnIt{(schematic)}{(schematico)}};
+  % dimensions above the plate: side wall, channel, fin, pitch
+  \draw[chs ext] (-112.5,91.5) -- (-112.5,97.5) (-105.575,91.5) -- (-105.575,97.5);
+  \draw[chs ext] (-101.425,91.5) -- (-101.425,104.5) (-99.825,91.5) -- (-99.825,101) (-95.675,91.5) -- (-95.675,104.5);
+  \draw[chs dim] (-112.5,96) -- node[above=0.2mm] {$t_w$} (-105.575,96);
+  \draw[chs dim] (-105.575,96) -- node[above=0.2mm] {$b$} (-101.425,96);
+  \draw[chs arrow, line width=0.4pt] (-104.6,99.5) -- (-101.425,99.5);
+  \draw[chs arrow, line width=0.4pt] (-97.2,99.5) -- (-99.825,99.5);
+  \node[anchor=west, inner sep=1pt] at (-95.4,99.5) {$t_f$};
+  \draw[chs dim] (-101.425,103) -- node[above=0.2mm] {$p$} (-95.675,103);
+  % plate thickness and rounded channel end
+  \draw[chs ext] (-113,77) -- (-118.5,77) (-113,91) -- (-118.5,91);
+  \draw[chs dim] (-116.5,77) -- node[above=0.2mm, sloped] {$t_b$} (-116.5,91);
+  \draw[chs leader] (-113.3,71) -- (-104.97,76.39);
+  \node[anchor=east, inner sep=1pt, font=\scriptsize] at (-113.3,71) {$r = b/2$};
+  \node[anchor=north, font=\small] at (-100,59.5) {\EnIt{(c) detail of the left edge}{(c) dettaglio del bordo sinistro}};
+\end{scope}
+\end{tikzpicture}

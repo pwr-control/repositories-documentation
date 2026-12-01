@@ -1,0 +1,20 @@
+% Steady-state thermal network of Eq. (1) (Fig. 2): spreading and conduction in the loaded plate in series with the
+% parallel of the fins (with the second plate as their convective tip), the side walls and the channel top walls,
+% all referred to the inlet air temperature. Shared by the EN and IT editions (\EnIt).
+\begin{circuitikz}[european resistors, line width=0.6pt, font=\small]
+  \draw (0,0) to[american current source, l=$P$] (0,3) -- (0.9,3);
+  \draw (0.9,3) to[R, l=$R_{sp}$, *-*] (3.6,3) -- (9.8,3);
+  \draw (5,3) to[R, l_=$\dfrac{1}{N_f G_f}$] (5,0);
+  \draw (7.4,3) to[R, l_=$\dfrac{1}{2G_w}$] (7.4,0);
+  \draw (9.8,3) to[R, l_=$\dfrac{1}{h N_{ch} b L}$] (9.8,0);
+  \draw (0,0) -- (9.8,0);
+  \draw (2.25,0) node[ground]{} node[anchor=north west, xshift=1.5mm, yshift=-0.5mm]{$T_{air,in}$};
+  \node[anchor=south] at (0.9,3.1) {$T_{case}$};
+  \node[anchor=south] at (3.6,3.1) {$T_{root}$};
+  \node[anchor=north, align=center, font=\footnotesize, text=black!70, inner sep=1pt] at (2.25,2.35)
+    {\EnIt{spreading and conduction}{spreading e conduzione}\\\EnIt{in the loaded plate}{nella piastra riscaldata}};
+  \foreach \xx/\txt in {5/{\EnIt{fins, with the}{alette, con la}\\\EnIt{second plate}{seconda piastra}},
+                        7.4/{\EnIt{side walls}{pareti laterali}},
+                        9.8/{\EnIt{channel walls}{pareti dei canali}\\\EnIt{of the loaded plate}{della piastra riscaldata}}}
+    \node[anchor=north, align=center, font=\footnotesize, text=black!70, inner sep=1pt] at (\xx,-0.25) {\txt};
+\end{circuitikz}
