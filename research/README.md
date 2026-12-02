@@ -238,6 +238,10 @@ Magnetics and thermal:
   press-pack thyristor with a 100 mm contact face; EN and IT versions, `clamp_heatsink_thermal.tex` and
   `clamp_heatsink_thermal_it.tex`): channel convection, fins, spreading resistance and pressure drop, a 3-D
   finite-difference model, step response and four-cell Foster network, with the Python scripts in `py/`.
+- `clamp_heatsink_600mm` — *Portata d'aria di un dissipatore per clamp lungo 600 mm con tre dischi press-pack*
+  (IT, `clamp_heatsink_600mm_it.tex`): the same profile, 248 x 91 x 600 mm, three 100 mm discs with 1200 W on
+  the first; airflow for 50 K under the disc without and with a 5 mm copper plate, local convection along the
+  channels with the air heating up, copper plate size, pressure drop and sensitivity, with the Python scripts in `py/`.
 - `shielded_cable_model` — *Lumped RLC formulation for the Simscape implementation of a shielded
   three-phase cable* (120 m, 90 mm²).
 

@@ -1,0 +1,39 @@
+% Resistenza tra la faccia sotto il disco 1 (centro) e l'aria in ingresso e perdita di carico in funzione della portata
+% (Fig. 3). Dati: rq.dat (../py/chs600_run.py); portate richieste da chs600_values.tex. Scala a destra del primo grafico:
+% sovratemperatura a 1200 W. Linee verticali: Re = 2300 e Re = 1e4 nei canali. Perdita di carico con la scala a destra.
+\begin{tikzpicture}
+\begin{groupplot}[chs, scale only axis, group style={group size=2 by 1, horizontal sep=21mm}, height=5.4cm, xmin=0,
+  xmax=1400, xtick={0,200,...,1400}, xlabel={$Q$ attraverso il dissipatore [m$^3$/h]},
+  every axis plot/.append style={mark size=1.2pt}]
+\nextgroupplot[width=0.47\textwidth, ymin=0.03, ymax=0.09, clip=false, ytick={0.03,0.04,...,0.09},
+  scaled y ticks=false, yticklabel style={/pgf/number format/fixed, /pgf/number format/fixed zerofill, /pgf/number format/precision=2},
+  ylabel={$\Rth^{max}$ [K/W]}, legend style={at={(0.99,0.99)}, anchor=north east, font=\scriptsize}]
+  \draw[gray!60, line width=0.5pt] (axis cs:\chQReLam,0.03) -- (axis cs:\chQReLam,0.09);
+  \draw[gray!60, line width=0.5pt] (axis cs:\chQReTurb,0.03) -- (axis cs:\chQReTurb,0.09);
+  \addplot[black!55, mark=*] table[x=Q, y=RAtr] {figures/rq.dat};
+  \addplot[black!55, dashed, mark=o, mark options={solid}] table[x=Q, y=RAlam] {figures/rq.dat};
+  \addplot[chsred, mark=*] table[x=Q, y=RBtr] {figures/rq.dat};
+  \addplot[chsred, dashed, mark=o, mark options={solid}] table[x=Q, y=RBlam] {figures/rq.dat};
+  \addplot[chspurple, mark=square*] table[x=Q, y=RGtr] {figures/rq.dat};
+  \legend{senza piastra,senza piastra (laminare),rame \SI{5}{\milli\metre},rame \SI{5}{\milli\metre} (laminare),rame \SI{10}{\milli\metre}}
+  \addplot[black, dashdotted, line width=0.8pt, domain=0:1400, samples=2, forget plot] {\chRT};
+  \addplot[black, dotted, line width=0.9pt, domain=0:1400, samples=2, forget plot] {\chRTmargin};
+  \addplot[only marks, mark=*, mark size=2.4pt, fill=white, draw=black, line width=0.8pt, forget plot]
+    coordinates {(\chQA,\chRT) (\chQB,\chRT) (\chQG,\chRT)};
+  \node[font=\scriptsize, anchor=south west, inner sep=1pt] at (axis cs:10,\chRT) {\SI{50}{\kelvin}};
+  \node[font=\scriptsize, anchor=north west, inner sep=1pt] at (axis cs:10,\chRTmargin) {\SI{50}{\kelvin} con margine};
+  \node[font=\scriptsize, text=gray!80!black, anchor=south, inner sep=1.5pt] at (axis cs:\chQReLam,0.09) {$\mathrm{Re}=2300$};
+  \node[font=\scriptsize, text=gray!80!black, anchor=south, inner sep=1.5pt] at (axis cs:\chQReTurb,0.09) {$\mathrm{Re}=10^4$};
+\nextgroupplot[width=0.22\textwidth, ymin=0, ymax=2500, ylabel={$\Delta p$ [Pa]}, ytick={0,500,...,2500},
+  yticklabel pos=right, ylabel near ticks,
+  xtick={0,400,...,1200}, legend style={at={(0.03,0.97)}, anchor=north west, font=\scriptsize}]
+  \addplot[black] table[x=Q, y=dplam] {figures/rq.dat};
+  \addplot[black, dashed, unbounded coords=jump] table[x=Q, y=dpturb] {figures/rq.dat};
+  \legend{laminare,turbolento}
+\end{groupplot}
+\begin{axis}[scale only axis, at={(group c1r1.south west)}, anchor=south west, width=0.47\textwidth, height=5.4cm,
+  xmin=0, xmax=1400, ymin=36, ymax=108, ytick={40,50,...,100}, axis x line=none, axis y line*=right,
+  ylabel={$\Delta T$ a \SI{1200}{\watt} [K]}, tick label style={font=\footnotesize}, label style={font=\small},
+  axis line style={gray!70!black}]
+\end{axis}
+\end{tikzpicture}

@@ -1,0 +1,90 @@
+% Geometria del dissipatore (Fig. 1): (a) vista in pianta della faccia con i tre dischi e la piastra di rame,
+% (b) sezione A-A attraverso il disco che dissipa, vista dall'uscita dell'aria. Quote in mm.
+% Profilo G: W = 248 (20 moduli G8715 da 11,5 + due moduli di estremita' da 9), H_s = 91, t_b = 14, L_f = 63,
+% t_f = 1,6, b = 4,15, p = 5,75, t_w = 6,925; 40 alette, 41 canali. Dischi a x = 100, 300, 500 dall'ingresso.
+\begin{tikzpicture}[font=\footnotesize]
+% ===================== (a) vista in pianta: x lungo i canali dall'ingresso dell'aria, y trasversale alle alette
+\begin{scope}[shift={(-66mm,0)}, x=0.22mm, y=0.22mm]
+  \fill[chsmetal!70] (0,-124) rectangle (600,124);
+  \foreach \k in {0,...,39} \draw[gray!55, line width=0.2pt] (0,{-112.125+\k*5.75}) -- (600,{-112.125+\k*5.75});
+  \draw[line width=0.6pt] (0,-124) rectangle (600,124);
+  % piastra di rame 240 x 230 (x = 5...245) e variante lunga 590 x 230 (x = 5...595)
+  \fill[chscopper!40, draw=chscopper!80!black, line width=0.6pt] (5,-115) rectangle (245,115);
+  \draw[chscopper!80!black, line width=0.6pt, dash pattern=on 3pt off 2pt] (245,-115) -- (595,-115) -- (595,115) -- (245,115);
+  % asse dei dischi
+  \draw[chs centre] (-8,0) -- (608,0);
+  % dischi: il primo dissipa
+  \fill[chsorange!45, draw=chsorange!85!black, line width=0.7pt] (100,0) circle[radius=50*0.25mm];
+  \foreach \xx in {300,500} \fill[gray!18, draw=black!55, line width=0.6pt] (\xx,0) circle[radius=50*0.25mm];
+  \node[font=\small\bfseries] at (100,14) {1};
+  \node[font=\small\bfseries] at (300,14) {2};
+  \node[font=\small\bfseries] at (500,14) {3};
+  \node[fill=chsorange!45, inner sep=1pt] at (100,-16) {\SI{1200}{\watt}};
+  \node[fill=gray!18, inner sep=1pt] at (300,-16) {\SI{0}{\watt}};
+  \node[fill=gray!18, inner sep=1pt] at (500,-16) {\SI{0}{\watt}};
+  % aria
+  \foreach \yy in {-80,-27,27,80} {
+    \draw[chs arrow, chsblue!80!black, line width=0.8pt] (-42,\yy) -- (-8,\yy);
+    \draw[chs arrow, chsblue!80!black, line width=0.8pt] (608,\yy) -- (642,\yy);
+  }
+  \node[text=chsblue!80!black, align=center, font=\scriptsize] at (-26,0) {$Q$\\$T_{in}$};
+  \node[text=chsblue!80!black, font=\scriptsize] at (626,0) {$Q$};
+  % sezione A-A attraverso il disco 1, vista dall'uscita
+  \draw[line width=1.1pt] (100,126) -- (100,138) (100,-126) -- (100,-138);
+  \draw[chs arrow, line width=0.6pt] (100,135) -- (86,135);
+  \draw[chs arrow, line width=0.6pt] (100,-135) -- (86,-135);
+  \node[anchor=west, font=\small] at (102,136) {A};
+  \node[anchor=west, font=\small] at (102,-136) {A};
+  % note
+  \draw[chs leader] (205,140) -- (205,95);
+  \node[anchor=south, inner sep=1pt] at (205,140) {piastra di rame da 5 mm};
+  \draw[chs leader] (430,140) -- (430,115);
+  \node[anchor=south, inner sep=1pt] at (430,140) {variante: piastra sotto i tre dischi};
+  \node[anchor=west, fill=chsmetal!70, inner sep=1pt, font=\scriptsize] at (258,-95) {40 alette sotto la faccia};
+  % quote
+  \draw[chs ext] (0,-126) -- (0,-178) (600,-126) -- (600,-178);
+  \draw[chs ext] (100,-52) -- (100,-162) (300,-52) -- (300,-162) (500,-52) -- (500,-162);
+  \draw[chs dim] (5,-98) -- node[above=0.3mm, pos=0.72] {240} (245,-98);
+  \draw[chs dim] (0,-158) -- node[below=0.3mm] {100} (100,-158);
+  \draw[chs dim] (100,-158) -- node[below=0.3mm] {200} (300,-158);
+  \draw[chs dim] (300,-158) -- node[below=0.3mm] {200} (500,-158);
+  \draw[chs dim] (0,-174) -- node[below=0.3mm] {$L = 600$} (600,-174);
+  \draw[chs ext] (602,-124) -- (690,-124) (602,124) -- (690,124) (247,-115) -- (668,-115) (247,115) -- (668,115);
+  \draw[chs dim] (664,-115) -- node[above=0.3mm, sloped] {230} (664,115);
+  \draw[chs dim] (686,-124) -- node[above=0.3mm, sloped] {$W = 248$} (686,124);
+  \node[anchor=north, font=\small] at (300,-196) {(a) vista in pianta della faccia con i dischi};
+\end{scope}
+% ===================== (b) sezione A-A attraverso il disco 1, vista dall'uscita dell'aria
+\begin{scope}[shift={(0mm,-112mm)}, x=0.46mm, y=0.46mm]
+  \fill[chsmetal] (-124,0) rectangle (124,91);
+  \foreach \j in {0,...,40}{%
+    \pgfmathsetmacro{\yl}{-117.075+\j*5.75}
+    \fill[chsair, rounded corners=1.0mm] (\yl,14) rectangle ++(4.15,63);
+    \pic at ({\yl+2.075},45.5) {airout};
+  }
+  \draw[line width=0.6pt] (-124,0) rectangle (124,91);
+  \fill[chscopper!40, draw=chscopper!80!black, line width=0.5pt] (-115,91) rectangle (115,96);
+  \draw[chs centre] (0,-3) -- (0,121);
+  % disco press-pack: poli e involucro ceramico
+  \fill[chsceramic, draw=black!60, line width=0.4pt, rounded corners=0.6mm] (-62,100) rectangle (62,113);
+  \fill[chscopper, draw=black!70, line width=0.4pt] (-50,96) rectangle (50,100);
+  \fill[chscopper, draw=black!70, line width=0.4pt] (-50,113) rectangle (50,117);
+  \node[font=\scriptsize] at (0,106.5) {disco 1 (press-pack), \SI{1200}{\watt}};
+  \foreach \yy in {-36,-12,12,36} \draw[chs heat] (\yy,98) -- (\yy,86);
+  \node[anchor=west] at (-121,84) {piastra riscaldata};
+  \node[anchor=west] at (-121,7) {seconda piastra (non raffreddata dall'esterno)};
+  \draw[chs leader] (85,124) -- (85,94);
+  \node[anchor=south west, inner sep=1pt] at (66,124) {piastra di rame $5\times230$};
+  % quote
+  \draw[chs ext] (-124,-1.5) -- (-124,-12) (124,-1.5) -- (124,-12);
+  \draw[chs dim] (-124,-9) -- node[below=0.3mm] {$W = 248$, 41 canali $4{,}15\times63$} (124,-9);
+  \draw[chs ext] (-125.5,0) -- (-134,0) (-125.5,91) -- (-134,91);
+  \draw[chs dim] (-131,0) -- node[above=0.3mm, sloped] {$H_s = 91$} (-131,91);
+  \draw[chs ext] (125.5,0) -- (133,0) (125.5,14) -- (133,14) (125.5,77) -- (133,77) (125.5,91) -- (133,91) (117,96) -- (133,96);
+  \draw[chs dim] (130,0) -- (130,14);  \node[anchor=west] at (132,7) {$t_b = 14$};
+  \draw[chs dim] (130,14) -- (130,77); \node[anchor=west] at (132,45.5) {$L_f = 63$};
+  \draw[chs dim] (130,77) -- (130,91); \node[anchor=west] at (132,84) {$t_b = 14$};
+  \node[anchor=west] at (132,95) {$t_{cu} = 5$};
+  \node[anchor=north, font=\small] at (0,-21) {(b) sezione A--A, vista dall'uscita dell'aria;\quad\textcolor{chsblue!70!black}{$\odot$}\ aria lungo $x$, verso chi guarda};
+\end{scope}
+\end{tikzpicture}

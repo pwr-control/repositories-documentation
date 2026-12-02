@@ -1,0 +1,402 @@
+% clamp_heatsink_600mm_it.tex
+% Portata d'aria di un dissipatore per clamp in profilo PADA "G" (248 x 91 x 600 mm) con tre dischi press-pack da 100 mm, di cui
+% solo il primo (lato ingresso aria) dissipa 1200 W: portata per 50 K tra l'aria in ingresso e la faccia sotto il disco, con e senza
+% piastra di rame da 5 mm. Segue la nota ../clamp_heatsink_thermal (stesso profilo, 225 x 91 x 250 mm, un disco).
+% Template pwr-control (AAA_template_latex_settings). Numeri e dati dei grafici: py/chs600_run.py (con il modulo py/chs600_model.py),
+% che scrive chs600_values.tex e figures/*.dat. Figure: figures/fig_*.tex.
+% Compilazione: pdflatex clamp_heatsink_600mm_it.tex  (due volte, per i riferimenti)
+% Rev. 00 - dicembre 2026 - prima emissione
+\documentclass[10pt,a4paper]{scrartcl}
+\PassOptionsToPackage{main=italian}{babel}   % settings.tex carica babel con [british]: l'italiano diventa la lingua principale
+\input{../../../AAA_template_latex_settings/settings}
+% il documento sta tre livelli sotto la radice del repository: percorso del logo di settings.tex corretto qui
+\rhead{\includegraphics[height=0.75cm]{../../../AAA_template_latex_settings/pwr-control_logo_doc.png}}
+\rfoot{\small Rev.~00}
+\geometry{left=2.0cm, right=2.0cm}
+\setlength{\headheight}{25pt}\addtolength{\topmargin}{-5pt}   % logo alto 0,75 cm: fancyhdr chiede almeno 24,9 pt
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{listings}
+\usepackage{icomma}   % virgola decimale nelle formule
+\babelhyphenation[italian]{case data-sheet spread-ing}
+\pgfplotsset{compat=1.17, /pgf/number format/use comma, /pgf/number format/1000 sep={}}
+\input{figures/chs600_figstyle}
+
+\sisetup{output-decimal-marker={,},per-mode=symbol,range-phrase={\text{--}},range-units=single,retain-explicit-plus}
+\setlist{nosep}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\allowdisplaybreaks
+\captionsetup{font=small,labelfont=bf}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.9}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.8}
+\makeatletter\addto\extrasitalian{\widowpenalty=10000 \clubpenalty=10000 \@clubpenalty=\clubpenalty}\makeatother
+\lstset{language=Python, basicstyle=\ttfamily\scriptsize, columns=fullflexible, keepspaces=true, breaklines=true,
+  numbers=left, numberstyle=\tiny\color{gray}, numbersep=6pt, xleftmargin=1.5em, frame=lines,
+  framerule=0.4pt, rulecolor=\color{gray}, commentstyle=\color{gray!70!black}\itshape,
+  keywordstyle=\color{blue!55!black}\bfseries, stringstyle=\color{orange!60!black}, showstringspaces=false}
+
+% --- numeri del documento (generati da py/chs600_run.py; da usare dentro \num{} o \SI{}{}) ---
+\input{chs600_values}
+
+% --- abbreviazioni ---
+\newcommand{\Rth}{R_\mathrm{th}}
+\renewcommand{\Re}{\mathrm{Re}}   % physics e amsmath definiscono gia' \Re e \Pr
+\newcommand{\Nu}{\mathrm{Nu}}
+\renewcommand{\Pr}{\mathrm{Pr}}
+
+% =============================================================
+%  DATI DEL DOCUMENTO (frontespizio: AAA_template_latex_settings/titlepage.tex)
+% =============================================================
+\newcommand{\DocCategory}{Nota tecnica}
+\newcommand{\DocField}{Elettronica di potenza e sistemi di controllo}
+\newcommand{\DocTitle}{%
+	{\fontsize{20}{24}\selectfont\bfseries Portata d'aria di un dissipatore per clamp} \\[16pt]
+	{\fontsize{16}{20}\selectfont\bfseries lungo 600~mm con tre dischi press-pack}
+}
+\newcommand{\DocSubtitle}{Profilo PADA ``G'' $248\times91\times600$~mm, tre dischi \O\,\SI{100}{\milli\metre}, solo il primo dissipa \SI{1200}{\watt}: portata per \SI{50}{\kelvin} tra l'aria in ingresso e la faccia sotto il disco, con e senza piastra di rame da \SI{5}{\milli\metre}}
+\newcommand{\DocAuthor}{Davide Bagnara}
+\newcommand{\DocRevision}{00}
+\newcommand{\DocDate}{Dicembre 2026}
+\newcommand{\DocAbstract}{%
+Un dissipatore per clamp in profilo PADA ``G'', largo \SI{248}{\milli\metre} e lungo \SI{600}{\milli\metre} lungo i canali, porta tre dischi press-pack con faccia di contatto \O\,\SI{100}{\milli\metre}; solo il primo, dal lato dell'ingresso dell'aria, dissipa \SI{1200}{\watt}. La nota calcola la portata d'aria attraverso il dissipatore per cui la faccia sotto il disco, al centro, sta \SI{50}{\kelvin} sopra l'aria in ingresso, cioè $\Rth^{max}\le\SI{0.0417}{\kelvin\per\watt}$, senza piastra e con una piastra di rame da \SI{5}{\milli\metre} tra il disco e il dissipatore. Poiché il calore entra solo nel primo terzo del dissipatore e le portate in gioco portano il flusso nei canali in transizione, il modello alle differenze finite della nota sul dissipatore da \SI{250}{\milli\metre} è stato esteso: coefficiente di convezione locale lungo il canale (laminare in sviluppo, transizione e turbolento secondo Gnielinski), aria che si scalda canale per canale, piastra di rame con la sua resistenza di contatto. Senza piastra servono circa \SI{\chQA}{\cubic\metre\per\hour}; con una piastra di rame di $230\times240$~mm, montata con grasso termico, circa \SI{\chQB}{\cubic\metre\per\hour} a circa \SI{\chdptB}{\pascal}. Il requisito cade nella parte piatta della curva resistenza--portata: circa metà dei \SI{50}{\kelvin} resterebbe anche con un coefficiente di convezione infinito (conduzione sotto il disco e riscaldamento dell'aria), e il resto scende poco con la portata, perché più il coefficiente di convezione è alto più il calore si concentra sulle alette vicine al disco. La qualità del contatto rame--alluminio e lo spessore del rame contano quindi più della portata: con una piastra da \SI{10}{\milli\metre} bastano circa \SI{\chQG}{\cubic\metre\per\hour}. Si discutono dimensioni della piastra, bilancio delle temperature sotto il disco, perdita di carico, sensibilità e margine. Gli script Python riproducono ogni numero e ogni grafico.
+}
+\newcommand{\RevisionHistory}{%
+	00 & Dicembre 2026 & Prima emissione. & \DocAuthor \\
+}
+\newcommand{\MetaLabelA}{Repository}
+\newcommand{\MetaValueAUrl}{https://github.com/pwr-control/repositories-documentation.git}
+\newcommand{\MetaValueALabel}{repositories-documentation.git}
+\newcommand{\MetaLabelB}{Calcolo}
+\newcommand{\MetaValueB}{Python 3 / NumPy, SciPy (\texttt{py/chs600\_run.py})}
+
+\begin{document}
+\input{../../../AAA_template_latex_settings/titlepage}
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{Scopo e risultati}
+\label{sec:scope}
+Il dissipatore è lo stesso estruso modulare in alluminio, profilo PADA ``G'', della nota sul dissipatore da \SI{250}{\milli\metre}~\cite{chs250}: due piastre da \SI{14}{\milli\metre} unite da alette interne da \SI{1.6}{\milli\metre} a passo \SI{5.75}{\milli\metre}, che formano canali chiusi di $\num{4.15}\times63$~mm. Qui è largo \SI{\chW}{\milli\metre} (20 moduli centrali G8715 e i due moduli di estremità: il multiplo del modulo più vicino ai \SI{250}{\milli\metre} richiesti) e lungo \SI{600}{\milli\metre} lungo i canali. Su una faccia sono alloggiati tre dischi press-pack con faccia di contatto \O\,\SI{100}{\milli\metre}, con i centri a 100, 300 e \SI{500}{\milli\metre} dall'ingresso dell'aria (Fig.~\ref{fig:layout}). Solo il primo, dal lato dell'ingresso, dissipa \SI{1200}{\watt}; gli altri due non dissipano.
+
+La domanda è quale portata d'aria debba attraversare il dissipatore perché la faccia appena sotto il disco stia \SI{50}{\kelvin} sopra l'aria in ingresso:
+\begin{equation}
+\Rth^{max} = \frac{T^{max}_{faccia} - T_{in}}{P} \le \frac{\SI{50}{\kelvin}}{\SI{1200}{\watt}} = \SI{\chRT}{\kelvin\per\watt},
+\label{eq:target}
+\end{equation}
+dove $T^{max}_{faccia}$ è la temperatura al centro della faccia su cui appoggia il disco (il punto più caldo): la faccia del dissipatore, oppure la faccia superiore di una piastra di rame da \SI{5}{\milli\metre} inserita tra il disco e il dissipatore, di dimensioni libere ma più piccola della faccia del dissipatore. La resistenza di contatto tra il disco e questa faccia, $\Rth(\mathrm{c\text{-}h})$, non è inclusa: si prende dal datasheet del dispositivo.
+
+\subsection*{I risultati in breve}
+\begin{enumerate}
+\item \textbf{Senza piastra} servono circa \SI{\chQA}{\cubic\metre\per\hour} ($V_{ch}=\SI{\chVA}{\metre\per\second}$ nei canali, $\Re\approx\num{\chReA}$), con una perdita di carico di circa \SI{\chdptA}{\pascal} (Sez.~\ref{sec:rq}).
+\item \textbf{Con la piastra di rame da 5~mm}, larga \SI{230}{\milli\metre} (tutta la larghezza dei moduli centrali) e lunga \SI{240}{\milli\metre} (dal bordo d'ingresso fino a \SI{5}{\milli\metre} dal disco~2), montata con grasso termico ($h_c=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$), servono circa \SI{\chQB}{\cubic\metre\per\hour} ($V_{ch}=\SI{\chVB}{\metre\per\second}$, $\Re\approx\num{\chReB}$) a circa \SI{\chdptB}{\pascal}; l'aria esce \SI{\chdTairB}{\kelvin} più calda di come entra.
+\item \textbf{Dimensioni della piastra.} Conta la larghezza: una piastra appena più grande del disco guadagna poco, una piastra a tutta larghezza il massimo. Oltre \SIrange{190}{240}{\milli\metre} di lunghezza non si guadagna più nulla: una piastra di \SI{590}{\milli\metre} sotto i tre dischi, che li tiene alla stessa quota, richiede la stessa portata (Sez.~\ref{sec:plate}).
+\item \textbf{Il contatto rame--alluminio pesa più della portata}: con $h_c = 10$, 20 e \SI{50}{\kilo\watt\per\metre\squared\per\kelvin} e con la piastra saldata servono rispettivamente \SI{\chQC}{\cubic\metre\per\hour}, \SI{\chQB}{\cubic\metre\per\hour}, \SI{\chQD}{\cubic\metre\per\hour} e \SI{\chQE}{\cubic\metre\per\hour}. Con una piastra da \SI{10}{\milli\metre} ne bastano \SI{\chQG}{\cubic\metre\per\hour} (\SI{\chQH}{\cubic\metre\per\hour} con $h_c=\SI{50}{\kilo\watt\per\metre\squared\per\kelvin}$).
+\item \textbf{Il requisito cade nella parte piatta della curva} $\Rth^{max}(Q)$. Con la piastra, anche con un coefficiente di convezione infinito la faccia resterebbe \SI{\chhinfB}{\kelvin} sopra l'aria: è la conduzione sotto il disco (rame, contatto, piastra) più il riscaldamento dell'aria. Il resto scende poco con $h$, perché più $h$ è alto più il calore si concentra sulle alette vicine al disco: un $h$ più alto del \SI{10}{\percent} toglie solo il \SI{\chhUpTenB}{\percent} alla resistenza (Sez.~\ref{sec:field}). Di conseguenza un errore del \SI{10}{\percent} sulla resistenza sposta la portata richiesta di decine di punti percentuali: con il margine del \SI{15}{\percent} sulla resistenza suggerito nella nota precedente la piastra da \SI{5}{\milli\metre} richiederebbe \SI{\chQmB}{\cubic\metre\per\hour}. Il margine va cercato nella geometria (rame più spesso, contatto migliore) più che nella portata: con \SI{10}{\milli\metre} di rame e $h_c=\SI{50}{\kilo\watt\per\metre\squared\per\kelvin}$ il margine del \SI{15}{\percent} si ha a \SI{\chQmH}{\cubic\metre\per\hour}.
+\item \textbf{Regime di moto.} A queste portate il flusso nei canali è di transizione o turbolento ($\Re = \numrange{5000}{13000}$); i risultati usano le correlazioni di Gnielinski. Con le sole correlazioni laminari, un limite inferiore per $h$, i \SI{50}{\kelvin} non si raggiungono: a \SI{1500}{\cubic\metre\per\hour} la faccia resta \SI{\chlamHighB}{\kelvin} sopra l'aria con la piastra da \SI{5}{\milli\metre} (Sez.~\ref{sec:conv}).
+\item \textbf{Posizione del disco e giunti.} Con il disco che dissipa in mezzo o dal lato dell'uscita la portata richiesta cambia di meno del \SI{10}{\percent} (\SI{\chQBM}{\cubic\metre\per\hour} e \SI{\chQBO}{\cubic\metre\per\hour} con la piastra, Sez.~\ref{sec:sens}). I giunti tra i moduli pesano molto senza piastra: con $h_j=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$ la portata passa a \SI{\chQAJ}{\cubic\metre\per\hour}; con la piastra, che li scavalca, a \SI{\chQBJ}{\cubic\metre\per\hour}.
+\end{enumerate}
+
+%=====================================================================
+\section{Geometria, dati e ipotesi}
+\label{sec:geom}
+La Tab.~\ref{tab:data} riporta i dati usati e la Fig.~\ref{fig:layout} la disposizione. La sezione del profilo è quella della nota precedente~\cite{chs250}, misurata in scala sul disegno del profilo; la larghezza passa da 225 a \SI{248}{\milli\metre} aggiungendo due moduli centrali, cioè quattro alette e quattro canali.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Dati del dissipatore, dei dischi, della piastra di rame e dell'aria.}
+\label{tab:data}
+\begin{tabular}{@{}llr@{}}
+\toprule
+Simbolo & Grandezza & Valore \\
+\midrule
+ & Materiale (estruso) & lega di Al EN AW-6060, $k=\SI{200}{\watt\per\metre\per\kelvin}$ \\
+ & Composizione (profilo PADA ``G'') & G8716 $\times1$, G8717 $\times1$, G8715 $\times20$ \\
+$W$ & Larghezza trasversale alle alette & \SI{\chW}{\milli\metre} \\
+$H_s$ & Altezza (da piastra a piastra) & \SI{91}{\milli\metre} \\
+$L$ & Lunghezza lungo i canali & \SI{600}{\milli\metre} \\
+$t_b$, $t_f$, $t_w$ & Spessore delle piastre, delle alette, delle pareti laterali & \SIlist{14;1.6;6.9}{\milli\metre} \\
+$b$, $p$, $L_f$ & Larghezza dei canali, passo delle alette, altezza delle alette & \SIlist{4.15;5.75;63}{\milli\metre} \\
+$N_f$, $N_{ch}$ & Alette, canali & 40, 41 \\
+$A_{ff}$ & Sezione di passaggio dell'aria, $N_{ch}\,b\,L_f$ & \SI{\chAff}{\centi\metre\squared} \\
+$\sigma$ & Rapporto tra sezione di passaggio e sezione frontale & \num{\chsigma} \\
+$D_h$ & Diametro idraulico del canale, $2bL_f/(b+L_f)$ & \SI{\chDh}{\milli\metre} \\
+\midrule
+ & Dischi: faccia di contatto, centri da ingresso aria & \O\,\SI{100}{\milli\metre}; 100, 300, \SI{500}{\milli\metre} \\
+$P$ & Potenza: disco 1 / dischi 2 e 3 & \SI{1200}{\watt} / \SI{0}{\watt} \\
+\midrule
+$t_{cu}$ & Piastra di rame (Cu-ETP, $k=\SI{390}{\watt\per\metre\per\kelvin}$): spessore & \SI{5}{\milli\metre} \\
+ & Piastra di riferimento: larghezza $\times$ lunghezza, posizione & $230\times240$~mm, $x=\SIrange{5}{245}{\milli\metre}$ \\
+$h_c$ & Conduttanza di contatto rame--alluminio (grasso termico) & \SI{20}{\kilo\watt\per\metre\squared\per\kelvin} \\
+\midrule
+ & Aria a \SI{40}{\celsius}: $\rho_a$, $c_{p,a}$, $k_a$, $\nu_a$, $\Pr$ & \num{1.127}, \num{1007}, \num{0.0271}, \num{1.70e-5}, \num{0.71} (SI) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_layout}
+\caption{Disposizione (quote in mm). (a) Faccia del dissipatore con i tre dischi: il disco 1, dal lato dell'ingresso dell'aria, dissipa \SI{1200}{\watt}; in colore rame la piastra di riferimento $230\times240$~mm, tratteggiata la variante lunga \SI{590}{\milli\metre} sotto i tre dischi; $x$ è misurato dalla faccia d'ingresso. (b) Sezione A--A attraverso il disco 1 con la piastra di rame; le alette sono continue lungo i \SI{600}{\milli\metre}.}
+\label{fig:layout}
+\end{figure}
+
+\subsection{Ipotesi}\label{sec:assump}
+\begin{enumerate}
+\item L'aria entra dalla faccia $248\times91$~mm vicina al disco 1 ed esce da quella opposta; tutti i canali ricevono la stessa portata, senza bypass. $Q$ è la portata che attraversa effettivamente i canali e $V_{ch}=Q/A_{ff}$ la velocità media nei canali; $\Re$ è riferito a $D_h$.
+\item Il disco 1 immette \SI{1200}{\watt} con flusso uniforme sull'area di contatto; tutta la potenza va in questo dissipatore. Se l'altra faccia del disco è raffreddata da un secondo dissipatore, la potenza da questo lato è minore e il risultato è a favore di sicurezza.
+\item ``Appena sotto il disco'' è la faccia su cui il disco appoggia: quella del dissipatore senza piastra, quella superiore della piastra di rame con la piastra. Il criterio~\eqref{eq:target} usa il centro, il punto più caldo; si riporta anche la media sull'area, $\Rth^{avg}$.
+\item La piastra di rame è avvitata al dissipatore con grasso termico. Per un contatto alluminio--alluminio con pasta conduttiva a \SI{0.1}{\mega\pascal} la tab.~3.2 di~\cite{incropera} dà \SI{0.07e-4}{\metre\squared\kelvin\per\watt}, cioè circa \SI{140}{\kilo\watt\per\metre\squared\per\kelvin}, su piccoli campioni lappati; su una piastra di $230\times240$~mm, con la planarità di un estruso e la pressione delle viti lontano dal disco, si assume \SI{20}{\kilo\watt\per\metre\squared\per\kelvin} come valore di riferimento a favore di sicurezza e si esaminano 10 e \SI{50}{\kilo\watt\per\metre\squared\per\kelvin} e la piastra saldata (Sez.~\ref{sec:sens}). Sotto il disco la forza del clamp migliora il contatto.
+\item Piastre del dissipatore monolitiche (i giunti tra i moduli sono una sensibilità), alette lisce, facce esterne adiabatiche, irraggiamento trascurato, proprietà dell'aria costanti a \SI{40}{\celsius}, come nella nota precedente.
+\item Tutte le temperature sono sovratemperature rispetto all'aria in ingresso.
+\end{enumerate}
+
+%=====================================================================
+\section{Perché serve un modello diverso}
+\label{sec:why}
+Nella nota sul dissipatore da \SI{250}{\milli\metre} il disco occupava il centro di un dissipatore corto e il coefficiente di convezione era un valore medio, uniforme su tutte le pareti dei canali e riferito all'aria in ingresso (correlazione di Teertstra, Yovanovich e Culham~\cite{teertstra1999}). Quella correlazione suppone le pareti dei canali alla stessa temperatura su tutta la lunghezza e mette in conto il riscaldamento dell'aria su tutta la lunghezza. Qui le cose stanno diversamente:
+\begin{itemize}
+\item il calore entra nel primo terzo del dissipatore e la parete dei canali è calda solo lì; a valle l'aria si è già scaldata, ma le pareti sono quasi alla sua temperatura e scambiano poco. Applicata ai \SI{600}{\milli\metre}, la correlazione media riferita all'ingresso dà $h=\SI{\chteerhThree}{\watt\per\metre\squared\per\kelvin}$ a \SI{300}{\cubic\metre\per\hour} e $\Rth^{max}=\SI{\chteerRThree}{\kelvin\per\watt}$ senza piastra, contro \SI{\chmodelRThree}{\kelvin\per\watt} del modello di questa nota;
+\item le portate necessarie portano il numero di Reynolds nei canali tra 5000 e 13000, fuori dal campo laminare delle correlazioni della nota precedente;
+\item la piastra di rame aggiunge uno strato conduttivo e un'interfaccia.
+\end{itemize}
+Il modello alle differenze finite della nota precedente è stato quindi esteso con un coefficiente di convezione locale, riferito alla temperatura locale dell'aria, con l'aria che si scalda lungo ogni canale e con la piastra di rame (Sez.~\ref{sec:model}).
+
+%=====================================================================
+\section{Modello}
+\label{sec:model}
+\subsection{Convezione locale nei canali}\label{sec:conv}
+Il coefficiente di convezione $h(x)$ è riferito alla temperatura media dell'aria nella sezione del canale alla stessa ascissa, ed è il valore medio della correlazione su ciascuna cella del modello ($\Delta x = \SI{5}{\milli\metre}$).
+
+\paragraph{Flusso laminare.} I canali sono stretti ($b/L_f=\num{0.066}$) e si trattano come canali a piastre parallele di distanza $b$, con diametro idraulico $D=2b$. Per il flusso in sviluppo simultaneo (velocità e temperatura) con parete a temperatura uniforme si usa la correlazione di Stephan~\cite{shah1978} per il numero di Nusselt medio dall'ingresso alla sezione $x$:
+\begin{equation}
+\Nu_{m}(x) = \num{7.55} + \frac{\num{0.024}\,x^{*\,-1,14}}{1 + \num{0.0358}\,\Pr^{0,17}\,x^{*\,-0,64}},\qquad
+x^* = \frac{x}{D\,\Re_D\,\Pr},\qquad \Re_D = \frac{V_{ch} D}{\nu_a}.
+\label{eq:stephan}
+\end{equation}
+Poiché $x\,\Nu_m(x)$ è l'integrale del valore locale, il valore medio sulla cella tra $x_1$ e $x_2$ è $\bigl[x\,\Nu_m\bigr]_{x_1}^{x_2}/(x_2-x_1)$. Il canale rettangolare ha negli spigoli una velocità più bassa: con flusso completamente sviluppato $\Nu_T = \num{\chNuTrect}$ su $D_h$ contro 7,541 su $2b$ per le piastre parallele~\cite{shah1978}, cioè un $h$ più basso del fattore $F=\num{\chFrect}$, che si applica a tutto il valore laminare (a favore di sicurezza vicino all'ingresso, dove l'effetto degli spigoli è minore).
+
+\paragraph{Flusso di transizione e turbolento.} Per $\Re \ge 10^4$ si usa la correlazione di Gnielinski~\cite{gnielinski1976,vdi2010} con il fattore d'ingresso del valore medio:
+\begin{equation}
+\Nu_\infty = \frac{(\xi/8)\,\Re\,\Pr}{1 + \num{12.7}\sqrt{\xi/8}\,(\Pr^{2/3}-1)},\qquad \xi = (\num{1.8}\log_{10}\Re - \num{1.5})^{-2},\qquad
+\Nu_m(x) = \Nu_\infty\left[1 + \left(\frac{D_h}{x}\right)^{2/3}\right] ;
+\label{eq:gnielinski}
+\end{equation}
+per $2300<\Re<10^4$ si interpola tra il valore laminare a $\Re=2300$ e quello turbolento a $\Re=10^4$~\cite{gnielinski2013},
+\begin{equation}
+h = (1-\gamma)\,h_{lam}(\Re=2300) + \gamma\,h_{turb}(\Re=10^4),\qquad \gamma = \frac{\Re-2300}{10^4-2300} ,
+\label{eq:trans}
+\end{equation}
+con $\Re$ riferito al diametro idraulico del canale. $\Re=2300$ corrisponde a \SI{\chQReLam}{\cubic\metre\per\hour}, $\Re=10^4$ a \SI{\chQReTurb}{\cubic\metre\per\hour}.
+
+La Fig.~\ref{fig:hx} mostra $h(x)$ a tre portate. Sotto il disco 1 il valore laminare vale in media da 25 a \SI{32}{\watt\per\metre\squared\per\kelvin} passando da 200 a \SI{700}{\cubic\metre\per\hour}, poco sopra quello di flusso sviluppato (\SI{22}{\watt\per\metre\squared\per\kelvin}): per $\Pr=\num{0.71}$ la regione d'ingresso termica dei canali a piastre parallele è corta ($x^*\approx\num{0.008}$, cioè \SIrange{0.1}{0.4}{\metre} a queste portate) e il valore laminare cresce poco con la portata. Quello di transizione cresce quasi in proporzione: a \SI{700}{\cubic\metre\per\hour} vale circa \SI{100}{\watt\per\metre\squared\per\kelvin}, tre volte il laminare. Il regime di moto è quindi l'incertezza principale. In canali alimentati da un ventilatore, con l'imbocco a spigolo vivo sulle alette, il flusso a $\Re = \numrange{5000}{13000}$ non resta laminare: la correlazione~\eqref{eq:trans} è la stima di riferimento, e quella laminare un limite inferiore di $h$ che si riporta per confronto. La correlazione locale presuppone la parete a temperatura uniforme dall'ingresso, mentre qui la parete è calda sotto il disco e si raffredda a valle; l'errore riguarda soprattutto la zona a valle, dove la parete è vicina alla temperatura dell'aria e scambia poco.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_hx}
+\caption{Coefficiente di convezione locale lungo i canali, riferito alla temperatura media dell'aria nella sezione (valore medio su ogni cella da \SI{5}{\milli\metre}): eq.~\eqref{eq:trans} a tre portate e, tratteggiato, la sola correlazione laminare~\eqref{eq:stephan} a \SI{700}{\cubic\metre\per\hour}. In arancione l'impronta del disco 1.}
+\label{fig:hx}
+\end{figure}
+
+\subsection{Aria che si scalda lungo i canali}\label{sec:air}
+Ogni canale $j$ ha un nodo d'aria per ogni cella $i$ lungo $x$. Il bilancio dell'energia della cella è
+\begin{equation}
+\dot m_{ch}\,c_{p,a}\,\bigl(T_{a,i}-T_{a,i-1}\bigr) = \sum_k h_i A_k \Bigl(T_k - \tfrac12\bigl(T_{a,i-1}+T_{a,i}\bigr)\Bigr),
+\qquad \dot m_{ch} = \frac{\rho_a Q}{N_{ch}},\qquad T_{a,0}=T_{in},
+\label{eq:air}
+\end{equation}
+dove la somma corre sulle pareti metalliche affacciate al canale nella cella: le due facce delle alette (o un'aletta e una parete laterale), la parete del canale nella piastra riscaldata e quella nella seconda piastra; ognuna riceve lo stesso termine con il segno opposto. L'aria esce dal dissipatore con l'intera potenza: $\dot m c_{p,a}(T_{out}-T_{in}) = P$, verificato dal modello a meno di $10^{-6}$.
+
+\subsection{Conduzione}\label{sec:fd}
+La parte conduttiva è quella della nota precedente~\cite{chs250}, estesa a \SI{600}{\milli\metre} e a 40 alette: piastra riscaldata tridimensionale ($\Delta x=\SI{5}{\milli\metre}$, sette strati da \SI{2}{\milli\metre}, in $y$ una cella per passo d'aletta centrata sull'aletta e una cella di bordo con la parete laterale e mezzo canale), alette e pareti laterali bidimensionali (dieci celle sull'altezza, conduzione lungo $x$), seconda piastra con due strati. La piastra di rame ha due strati sulle stesse celle in pianta ed è collegata all'alluminio, cella per cella, dalla conduttanza $h_c$ in serie con le due mezze celle. La sorgente è un flusso uniforme sullo strato superiore nelle celle interne al cerchio \O\,\SI{100}{\milli\metre} (frazioni d'area per sottocampionamento), e la temperatura della faccia è il valore del nodo più la correzione di mezza cella. Il problema è simmetrico rispetto al piano mediano dei dischi, che cade a metà del canale centrale: si modella la metà $y\ge0$, con metà della portata nel canale centrale, cioè \num{\chNunk} incognite, risolte in due o tre secondi con una fattorizzazione sparsa. La portata che soddisfa l'eq.~\eqref{eq:target} si trova con il metodo di Brent su $\Rth^{max}(Q)$.
+
+\subsection{Verifiche}\label{sec:check}
+\begin{itemize}
+\item Con il coefficiente uniforme della nota precedente e l'aria ovunque alla temperatura d'ingresso, il codice riproduce esattamente i risultati alle differenze finite di quella nota per il dissipatore da \SI{250}{\milli\metre} (Tab.~\ref{tab:val}, prime due colonne).
+\item Con l'aria che si scalda e il coefficiente locale delle piastre parallele ($F=1$), sullo stesso dissipatore il risultato differisce dal modello di Teertstra tra \SI{-2}{\percent} e \SI{+6}{\percent}: i due modi di trattare il riscaldamento dell'aria sono coerenti dove sono entrambi applicabili. Il fattore del canale rettangolare aggiunge dal 2 al \SI{4}{\percent}. A \SI{10}{\metre\per\second} ($\Re\approx\num{4600}$) la correlazione di transizione~\eqref{eq:trans} dà una resistenza più bassa di circa il \SI{20}{\percent}: se il flusso è di transizione, a quella velocità la nota precedente, che usa una correlazione laminare, è a favore di sicurezza.
+\item Dimezzando $\Delta x$, raddoppiando gli strati della piastra, delle alette o della piastra di rame, la resistenza al centro cambia meno dello \SI{\chgridMax}{\percent}.
+\end{itemize}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Verifica sul dissipatore della nota precedente ($225\times91\times250$~mm, disco al centro): $\Rth^{avg}$ / $\Rth^{max}$ in \si{\kelvin\per\watt}. (1) nota precedente, modello alle differenze finite; (2) questo modello con $h$ uniforme riferito all'aria in ingresso; (3) questo modello con l'aria che si scalda e $h$ locale delle piastre parallele; (4) come (3) con il fattore $F$ del canale rettangolare (laminare); (5) come (4) con l'eq.~\eqref{eq:trans}.}
+\label{tab:val}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}S[table-format=2.1]S[table-format=3.0]S[table-format=4.0]ccccc@{}}
+\toprule
+{$V_{ch}$ [\si{\metre\per\second}]} & {$Q$ [\si{\cubic\metre\per\hour}]} & {$\Re$} & (1) & (2) & (3) & (4) & (5) \\
+\midrule
+% (1): ../clamp_heatsink_thermal/figures/rth_sweep.dat; (2)-(5): py/results.json, chiave "validation"
+1.0 & 35 & 458 & \num{0.1270} / \num{0.1358} & \num{0.1270} / \num{0.1358} & \num{0.1240} / \num{0.1335} & \num{0.1264} / \num{0.1358} & \num{0.1264} / \num{0.1358} \\
+4.0 & 139 & 1832 & \num{0.0708} / \num{0.0795} & \num{0.0708} / \num{0.0795} & \num{0.0724} / \num{0.0812} & \num{0.0753} / \num{0.0842} & \num{0.0753} / \num{0.0842} \\
+10.0 & 348 & 4581 & \num{0.0571} / \num{0.0656} & \num{0.0571} / \num{0.0656} & \num{0.0606} / \num{0.0693} & \num{0.0632} / \num{0.0720} & \num{0.0497} / \num{0.0581} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%=====================================================================
+\section{Risultati}
+\label{sec:results}
+\subsection{Resistenza in funzione della portata}\label{sec:rq}
+La Fig.~\ref{fig:rq} riporta la resistenza al centro della faccia sotto il disco 1 in funzione della portata, senza piastra, con la piastra di riferimento da \SI{5}{\milli\metre} e, per confronto, con la stessa piastra da \SI{10}{\milli\metre}. Le curve scendono lentamente: quando la portata cresce, e con essa $h$, il calore si allarga su una parte più piccola delle alette e della piastra, e la resistenza scende molto meno di quanto $h$ cresca (Sez.~\ref{sec:field}). La retta dei \SI{50}{\kelvin} si raggiunge a \SI{\chQA}{\cubic\metre\per\hour} senza piastra, a \SI{\chQB}{\cubic\metre\per\hour} con il rame da \SI{5}{\milli\metre} e a \SI{\chQG}{\cubic\metre\per\hour} con quello da \SI{10}{\milli\metre}. Con le correlazioni laminari le curve restano sopra: a \SI{1500}{\cubic\metre\per\hour} la faccia sarebbe ancora \SI{\chlamHighA}{\kelvin} sopra l'aria senza piastra, \SI{\chlamHighB}{\kelvin} con \SI{5}{\milli\metre} di rame e \SI{\chlamHighG}{\kelvin} con \SI{10}{\milli\metre}.
+
+La perdita di carico (a destra) è stimata come nella nota precedente, con il fattore di attrito laminare in sviluppo~\cite{shah1978} come limite inferiore e, sopra $\Re=2300$, con il fattore di attrito turbolento di Blasius sul diametro laminare equivalente del canale piatto~\cite{jones1976} come stima superiore; in entrambi i casi si aggiungono le perdite di contrazione e di espansione alle facce~\cite{kays1984}. A $\Re\approx\num{8000}$ il flusso è prevalentemente turbolento e la stima turbolenta è quella da usare per il ventilatore. I condotti e i plenum non sono inclusi.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_rq}
+\caption{A sinistra: resistenza tra la faccia sotto il disco 1 (centro) e l'aria in ingresso in funzione della portata attraverso il dissipatore; scala di destra: sovratemperatura a \SI{1200}{\watt}. Linee continue: eq.~\eqref{eq:trans}; tratteggio: sole correlazioni laminari. Piastra di rame $230\times240$~mm, $h_c=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$. Cerchi: portate che danno \SI{50}{\kelvin}. Punteggiata: \SI{50}{\kelvin} con il \SI{15}{\percent} di margine sulla resistenza (\SI{\chDTmargin}{\kelvin}). A destra: perdita di carico attraverso i canali, stima laminare (limite inferiore) e turbolenta.}
+\label{fig:rq}
+\end{figure}
+
+\subsection{Dimensioni della piastra di rame}\label{sec:plate}
+La Fig.~\ref{fig:plate} mostra la sovratemperatura al centro della faccia, a \SI{1200}{\watt} e alla portata del caso di riferimento (\SI{\chQB}{\cubic\metre\per\hour}), al variare della lunghezza e della larghezza della piastra da \SI{5}{\milli\metre}. Una piastra appena più grande del disco ($110\times\num{103.5}$~mm) porta la faccia da \SI{\chplateNoCu}{\kelvin} a \SI{\chplShortNine}{\kelvin}: aggiunge una resistenza di contatto e distribuisce il calore su poche alette in più. Il guadagno viene dall'allargare la piastra a tutta la larghezza dei moduli centrali, che porta il calore alle alette laterali (circa \SI{3}{\kelvin} a \SI{240}{\milli\metre} di lunghezza), e dall'allungarla fino a circa \SI{190}{\milli\metre} (circa \SI{2}{\kelvin} a tutta larghezza); oltre, il calore non arriva comunque e la curva è piatta: una piastra di \SI{590}{\milli\metre} sotto i tre dischi dà \SI{\chplLongTwenty}{\kelvin} contro \SI{\chplBaseTwenty}{\kelvin}.
+
+La piastra di riferimento, $230\times240$~mm da $x=\SI{5}{\milli\metre}$, pesa circa \SI{\chmassCu}{\kilo\gram}. Se il montaggio richiede che i tre dischi stiano alla stessa quota, la piastra di $230\times590$~mm (circa \SI{\chmassCuLong}{\kilo\gram}) dà lo stesso risultato; altrimenti i dischi 2 e 3 vanno rialzati di \SI{5}{\milli\metre}.
+
+La piastra aiuta meno di quanto ci si potrebbe aspettare. Il prodotto $k\,t$, che fissa quanto lontano il calore si allarga nel piano, vale $\SI{390}{\watt\per\metre\per\kelvin}\times\SI{5}{\milli\metre}=\SI{1.95}{\watt\per\kelvin}$ per il rame contro \SI{2.8}{\watt\per\kelvin} per la piastra d'alluminio da \SI{14}{\milli\metre}: il rame aumenta la conduttanza nel piano di circa il \SI{70}{\percent}, cioè la distanza di spreading $\sqrt{kt/h_{eff}}$ di circa il \SI{30}{\percent}, ma il calore deve poi attraversare il contatto. Con \SI{10}{\milli\metre} di rame il prodotto raddoppia.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_plate}
+\caption{Sovratemperatura al centro della faccia sotto il disco 1, a \SI{1200}{\watt} e a \SI{\chQB}{\cubic\metre\per\hour}, in funzione delle dimensioni della piastra di rame da \SI{5}{\milli\metre} ($h_c=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$). Fino a \SI{190}{\milli\metre} la piastra è centrata sul disco, oltre parte da \SI{5}{\milli\metre} dall'ingresso; a 440 e \SI{590}{\milli\metre} copre anche il disco 2 o i dischi 2 e 3. Le larghezze sono multipli del passo delle alette.}
+\label{fig:plate}
+\end{figure}
+
+\subsection{Distribuzione delle temperature}\label{sec:field}
+La Fig.~\ref{fig:profiles} riporta le temperature alla portata del caso di riferimento lungo la linea mediana dei dischi e trasversalmente attraverso il centro del disco 1; la Tab.~\ref{tab:budget} scompone la sovratemperatura del centro del disco nei salti attraversati dal calore. Il punto più caldo è a $x=\SI{\chxhot}{\milli\metre}$, appena a monte del centro del disco: verso l'ingresso il dissipatore finisce dopo \SI{50}{\milli\metre}, mentre a valle il calore trova altre alette. L'aria sotto il disco è solo pochi kelvin sopra quella in ingresso; il \SI{\chFcumonefifty}{\percent} della potenza passa all'aria entro $x=\SI{150}{\milli\metre}$ e il \SI{\chFcumtwofifty}{\percent} entro \SI{250}{\milli\metre}. I dischi 2 e 3, che non dissipano, si trovano \SI{\chdiscTwo}{\kelvin} e \SI{\chdiscThree}{\kelvin} sopra l'aria in ingresso, l'aria in uscita \SI{\chTout}{\kelvin}.
+
+La piastra di rame abbassa la radice delle alette sotto il disco perché distribuisce il calore su più alette; il prezzo sono i salti nel rame e nel contatto, che senza piastra non ci sono. Sotto il centro del disco i salti di conduzione (rame, contatto, piastra d'alluminio) valgono \SI{\chbudBcu}{\kelvin}, \SI{\chbudBcontact}{\kelvin} e \SI{\chbudBal}{\kelvin}; quello dalla radice delle alette all'aria, che contiene lo spreading nelle alette e nelle piastre e la convezione, \SI{\chbudBconv}{\kelvin}. Quest'ultimo dipende da $h$ molto meno che in proporzione: più $h$ è alto, più il calore passa all'aria vicino al disco e meno si allarga nelle piastre e nelle alette. Alla portata di riferimento un $h$ più alto del \SI{10}{\percent} abbassa la sovratemperatura della faccia del \SI{\chhUpTenB}{\percent}, uno più basso del \SI{10}{\percent} la alza del \SI{\chhDownTenB}{\percent}; con $h$ infinito, cioè con le pareti dei canali alla temperatura dell'aria, la faccia resterebbe \SI{\chhinfB}{\kelvin} sopra l'aria in ingresso (\SI{\chhinfA}{\kelvin} senza piastra, alla portata di \SI{\chQA}{\cubic\metre\per\hour}).
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_profiles}
+\caption{Sovratemperature sopra l'aria in ingresso a \SI{1200}{\watt} e \SI{\chQB}{\cubic\metre\per\hour}, con la piastra di riferimento (in alto la sua estensione): a sinistra lungo la linea mediana dei dischi, a destra trasversalmente attraverso il centro del disco 1. ``Radice delle alette'': strato inferiore della piastra riscaldata. ``Aria nel canale centrale'': il canale sotto la linea mediana; ``media di miscela'': media pesata sulla portata di tutti i canali. Linee grigie: senza piastra, stessa portata (a destra tratteggiata la radice delle alette).}
+\label{fig:profiles}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Salti di temperatura sotto il centro del disco 1 a \SI{1200}{\watt} e \SI{\chQB}{\cubic\metre\per\hour} (K). Alla radice delle alette e nel canale centrale i valori sono quelli della cella sotto il centro.}
+\label{tab:budget}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+ & senza piastra & rame \SI{5}{\milli\metre} \\
+\midrule
+rame (faccia superiore -- faccia inferiore) & -- & \num{\chbudBcu} \\
+contatto rame--alluminio & -- & \num{\chbudBcontact} \\
+piastra d'alluminio (faccia -- radice delle alette) & \num{\chbudAal} & \num{\chbudBal} \\
+radice delle alette -- aria nel canale centrale & \num{\chbudAconv} & \num{\chbudBconv} \\
+aria nel canale centrale -- media di miscela & \num{\chbudAairlocal} & \num{\chbudBairlocal} \\
+aria, media di miscela -- ingresso & \num{\chbudAairmix} & \num{\chbudBairmix} \\
+\midrule
+faccia sotto il disco -- aria in ingresso & \num{\chbudAface} & \num{\chbudBface} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Portata richiesta per le varianti}\label{sec:variants}
+La Tab.~\ref{tab:req} riassume le portate che danno \SI{50}{\kelvin} al centro della faccia, con il punto di lavoro corrispondente, e la portata che li dà con il margine del \SI{15}{\percent} sulla resistenza, cioè con \SI{\chDTmargin}{\kelvin} calcolati.
+
+\begin{table}[htbp]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\caption{Portata per \SI{50}{\kelvin} al centro della faccia sotto il disco 1 (eq.~\eqref{eq:trans}). $\Delta p$: stima laminare (limite inferiore) e turbolenta; $\Delta T_{aria}$: riscaldamento dell'aria fino all'uscita; $\Delta T^{avg}$: media sulla faccia sotto il disco; ultima colonna: portata per \SI{50}{\kelvin} con il \SI{15}{\percent} di margine sulla resistenza.}
+\label{tab:req}
+\begin{tabular}{@{}lrrrcrrr@{}}
+\toprule
+Variante & $Q$ & $V_{ch}$ & $\Re$ & $\Delta p$ & $\Delta T_{aria}$ & $\Delta T^{avg}$ & $Q$ con margine \\
+ & [\si{\cubic\metre\per\hour}] & [\si{\metre\per\second}] & & [\si{\pascal}] & [\si{\kelvin}] & [\si{\kelvin}] & [\si{\cubic\metre\per\hour}] \\
+\midrule
+senza piastra & \num{\chQA} & \num{\chVA} & \num{\chReA} & \numrange{\chdplA}{\chdptA} & \num{\chdTairA} & \num{\chDTavgA} & -- \\
+rame \SI{5}{\milli\metre}, $230\times240$, $h_c=20$ (riferimento) & \num{\chQB} & \num{\chVB} & \num{\chReB} & \numrange{\chdplB}{\chdptB} & \num{\chdTairB} & \num{\chDTavgB} & \num{\chQmB} \\
+rame \SI{5}{\milli\metre}, $h_c=10$ & \num{\chQC} & \num{\chVC} & \num{\chReC} & \numrange{\chdplC}{\chdptC} & \num{\chdTairC} & \num{\chDTavgC} & -- \\
+rame \SI{5}{\milli\metre}, $h_c=50$ & \num{\chQD} & \num{\chVD} & \num{\chReD} & \numrange{\chdplD}{\chdptD} & \num{\chdTairD} & \num{\chDTavgD} & -- \\
+rame \SI{5}{\milli\metre}, saldata & \num{\chQE} & \num{\chVE} & \num{\chReE} & \numrange{\chdplE}{\chdptE} & \num{\chdTairE} & \num{\chDTavgE} & \num{\chQmE} \\
+rame \SI{5}{\milli\metre}, $230\times590$ (tre dischi) & \num{\chQF} & \num{\chVF} & \num{\chReF} & \numrange{\chdplF}{\chdptF} & \num{\chdTairF} & \num{\chDTavgF} & \num{\chQmF} \\
+rame \SI{10}{\milli\metre}, $h_c=20$ & \num{\chQG} & \num{\chVG} & \num{\chReG} & \numrange{\chdplG}{\chdptG} & \num{\chdTairG} & \num{\chDTavgG} & \num{\chQmG} \\
+rame \SI{10}{\milli\metre}, $h_c=50$ & \num{\chQH} & \num{\chVH} & \num{\chReH} & \numrange{\chdplH}{\chdptH} & \num{\chdTairH} & \num{\chDTavgH} & \num{\chQmH} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%=====================================================================
+\section{Sensibilità e incertezza}
+\label{sec:sens}
+La Tab.~\ref{tab:sens} confronta le varianti alla portata del caso di riferimento, \SI{\chQB}{\cubic\metre\per\hour}, e dà la portata che ciascuna richiede per \SI{50}{\kelvin}. Poiché la curva $\Rth^{max}(Q)$ è piatta, piccole differenze di resistenza diventano grandi differenze di portata.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Sensibilità alla portata del caso di riferimento (\SI{\chQB}{\cubic\metre\per\hour}): resistenza e sovratemperatura a \SI{1200}{\watt} al centro della faccia sotto il disco che dissipa, scarto rispetto al riferimento, portata per \SI{50}{\kelvin}. Piastra di rame $230\times240$~mm; $h_c$ e $h_j$ in \si{\kilo\watt\per\metre\squared\per\kelvin}, conducibilità $k$ in \si{\watt\per\metre\per\kelvin}, posizioni $x$ della piastra in mm dall'ingresso dell'aria.}
+\label{tab:sens}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Variante & $\Rth^{max}$ & $\Delta T^{max}$ & scarto & $Q$ per \SI{50}{\kelvin} \\
+ & [\si{\kelvin\per\watt}] & [\si{\kelvin}] & & [\si{\cubic\metre\per\hour}] \\
+\midrule
+rame \SI{5}{\milli\metre}, $h_c=20$ (riferimento) & \num{\chSB} & \num{\chSDTB} & -- & \num{\chQB} \\
+\quad contatto $h_c = 10$ & \num{\chSC} & \num{\chSDTC} & \SI{\chSdC}{\percent} & \num{\chQC} \\
+\quad contatto $h_c = 50$ & \num{\chSD} & \num{\chSDTD} & \SI{\chSdD}{\percent} & \num{\chQD} \\
+\quad piastra saldata & \num{\chSE} & \num{\chSDTE} & \SI{\chSdE}{\percent} & \num{\chQE} \\
+\quad rame da \SI{10}{\milli\metre} & \num{\chSG} & \num{\chSDTG} & \SI{\chSdG}{\percent} & \num{\chQG} \\
+\quad rame Cu-DHP, $k=340$ & \num{\chSBCu} & \num{\chSDTBCu} & \SI{\chSdBCu}{\percent} & \num{\chQBCu} \\
+\quad giunti tra i moduli, $h_j=20$ & \num{\chSBJ} & \num{\chSDTBJ} & \SI{\chSdBJ}{\percent} & \num{\chQBJ} \\
+\quad alluminio $k=170$ & \num{\chSBK} & \num{\chSDTBK} & \SI{\chSdBK}{\percent} & \num{\chQBK} \\
+\quad dissipa il disco 2 (piastra $x=180$--420) & \num{\chSBM} & \num{\chSDTBM} & \SI{\chSdBM}{\percent} & \num{\chQBM} \\
+\quad dissipa il disco 3 (piastra $x=355$--595) & \num{\chSBO} & \num{\chSDTBO} & \SI{\chSdBO}{\percent} & \num{\chQBO} \\
+\midrule
+senza piastra & \num{\chSA} & \num{\chSDTA} & \SI{\chSdA}{\percent} & \num{\chQA} \\
+\quad giunti tra i moduli, $h_j=20$ & \num{\chSAJ} & \num{\chSDTAJ} & \SI{\chSdAJ}{\percent} & \num{\chQAJ} \\
+\quad alluminio $k=170$ & \num{\chSAK} & \num{\chSDTAK} & \SI{\chSdAK}{\percent} & \num{\chQAK} \\
+\quad dissipa il disco 2 & \num{\chSAM} & \num{\chSDTAM} & \SI{\chSdAM}{\percent} & \num{\chQAM} \\
+\quad dissipa il disco 3 & \num{\chSAO} & \num{\chSDTAO} & \SI{\chSdAO}{\percent} & \num{\chQAO} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Contatto e spessore del rame.} Sono le leve più forti. Passare da un contatto con grasso termico a pressione moderata ($h_c=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$) a un contatto ben serrato con pasta sottile o con un materiale d'interfaccia di buona qualità (\SI{50}{\kilo\watt\per\metre\squared\per\kelvin}) vale circa il \SI{5}{\percent} di resistenza e il \SI{15}{\percent} di portata; una piastra saldata o brasata elimina il contatto. Un contatto scadente, a secco o con piastra non planare (\SI{10}{\kilo\watt\per\metre\squared\per\kelvin}), porta la portata oltre \SI{900}{\cubic\metre\per\hour}. Raddoppiare lo spessore del rame vale circa il \SI{13}{\percent} di resistenza e porta la portata sotto i \SI{450}{\cubic\metre\per\hour}.
+
+\paragraph{Giunti tra i moduli.} Senza piastra il calore deve attraversare i giunti tra i moduli per raggiungere le alette laterali, e con $h_j=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$ la portata richiesta quasi raddoppia. La piastra di rame scavalca i giunti: l'aumento di resistenza scende al \SI{\chSdBJ}{\percent}, anche se sulla portata pesa ancora per circa il \SI{20}{\percent}. È un argomento in più per la piastra, finché il comportamento dei giunti del profilo non è misurato.
+
+\paragraph{Posizione del disco.} Con il disco che dissipa in mezzo il calore si allarga in entrambe le direzioni e la resistenza scende leggermente, nonostante il coefficiente di convezione più basso lontano dall'ingresso; dal lato dell'uscita il disco trova l'aria già scaldata dal calore condotto a monte e il coefficiente più basso. Le differenze restano di pochi punti percentuali sulla resistenza e sotto il \SI{10}{\percent} sulla portata: la disposizione dei dischi e il verso dell'aria non sono critici.
+
+\paragraph{Correlazione.} Le correlazioni di questo tipo sono di solito entro il \SIrange{10}{20}{\percent} su $h$. Per quanto visto nella Sez.~\ref{sec:field} la resistenza ne risente poco: con $h$ più basso del \SI{20}{\percent} la sovratemperatura sale del \SI{\chhDownTwB}{\percent}, con $h$ più alto del \SI{20}{\percent} scende del \SI{\chhUpTwB}{\percent}, e la portata richiesta diventa rispettivamente \SI{\chQhLowB}{\cubic\metre\per\hour} e \SI{\chQhHighB}{\cubic\metre\per\hour}. Le alette corrugate del disegno, qui trattate come lisce, aumenterebbero $h$. Resta l'incertezza sul regime: se il flusso restasse laminare, che a $\Re\approx\num{8000}$ è improbabile, i \SI{50}{\kelvin} non si raggiungerebbero (Fig.~\ref{fig:rq}).
+
+\paragraph{Margine.} Il margine del \SI{15}{\percent} sulla resistenza della nota precedente copre l'incertezza della correlazione e i giunti. Con la piastra da \SI{5}{\milli\metre} richiede \SI{\chQmB}{\cubic\metre\per\hour}, perché il caso di riferimento sta già nella parte piatta della curva; con il rame da \SI{10}{\milli\metre} e un buon contatto lo stesso margine si ha a \SI{\chQmH}{\cubic\metre\per\hour}.
+
+%=====================================================================
+\section{Conclusioni}
+\label{sec:summary}
+\begin{itemize}
+\item Senza piastra il dissipatore raggiunge i \SI{50}{\kelvin} sotto il disco da \SI{1200}{\watt} solo con circa \SI{\chQA}{\cubic\metre\per\hour} e \SI{\chdptA}{\pascal}, e senza alcun margine per i giunti tra i moduli: non è una soluzione praticabile.
+\item Con una piastra di rame da \SI{5}{\milli\metre} di $230\times240$~mm (da \SI{5}{\milli\metre} dal bordo d'ingresso fino a \SI{5}{\milli\metre} dal disco 2), montata con grasso termico, servono circa \SI{\chQB}{\cubic\metre\per\hour} attraverso i canali, con una perdita di carico di circa \SI{\chdptB}{\pascal} (stima turbolenta; almeno \SI{\chdplB}{\pascal}) più quella di condotti e plenum. La piastra deve avere tutta la larghezza; una piastra lunga \SI{590}{\milli\metre} sotto i tre dischi dà lo stesso risultato e li tiene alla stessa quota.
+\item A questa portata il progetto non ha margine: il requisito cade dove la resistenza dipende poco dalla portata. Il margine conviene cercarlo nella geometria: un contatto rame--alluminio di buona qualità (\SI{50}{\kilo\watt\per\metre\squared\per\kelvin}: \SI{\chQD}{\cubic\metre\per\hour}; saldato: \SI{\chQE}{\cubic\metre\per\hour}) e, se possibile, una piastra da \SI{10}{\milli\metre} (\SI{\chQG}{\cubic\metre\per\hour}; con il margine del \SI{15}{\percent} e un buon contatto \SI{\chQmH}{\cubic\metre\per\hour}).
+\item Il disco che dissipa può stare in qualsiasi delle tre posizioni e l'aria può scorrere in entrambi i versi: le differenze sono di pochi punti percentuali sulla resistenza e restano sotto il \SI{10}{\percent} sulla portata.
+\item A queste portate il flusso nei canali è di transizione o turbolento e la stima dipende dalla correlazione di Gnielinski; i giunti tra i moduli senza piastra e il contatto della piastra sono le altre incertezze. Una misura su un campione del dissipatore con la piastra, a due o tre portate, chiuderebbe la questione.
+\end{itemize}
+
+\begin{thebibliography}{9}
+\bibitem{chs250} D.~Bagnara, \emph{Stima dell'impedenza termica di un dissipatore per clamp}, profilo PADA ``G'', $225\times91\times250$~mm, Rev.~1, dicembre 2026, \path{research/power_electronics/clamp_heatsink_thermal} in questo repository.
+\bibitem{shah1978} R.~K. Shah, A.~L. London, \emph{Laminar Flow Forced Convection in Ducts}, Academic Press, New York, 1978 (correlazione di Stephan per le piastre parallele; condotti rettangolari).
+\bibitem{gnielinski1976} V.~Gnielinski, ``New equations for heat and mass transfer in turbulent pipe and channel flow,'' \emph{International Chemical Engineering}, vol.~16, no.~2, 1976, pp.~359--368.
+\bibitem{gnielinski2013} V.~Gnielinski, ``On heat transfer in tubes,'' \emph{International Journal of Heat and Mass Transfer}, vol.~63, 2013, pp.~134--140.
+\bibitem{vdi2010} VDI e.\,V. (ed.), \emph{VDI Heat Atlas}, 2nd ed., Springer, Berlin, 2010, cap.~G1 (scambio termico nei tubi).
+\bibitem{jones1976} O.~C. Jones, ``An improvement in the calculation of turbulent friction in rectangular ducts,'' \emph{Journal of Fluids Engineering}, vol.~98, no.~2, 1976, pp.~173--180.
+\bibitem{kays1984} W.~M. Kays, A.~L. London, \emph{Compact Heat Exchangers}, 3rd ed., McGraw-Hill, 1984.
+\bibitem{teertstra1999} P.~Teertstra, M.~M. Yovanovich, J.~R. Culham, ``Analytical forced convection modeling of plate fin heat sinks,'' \emph{Proc.\ 15th IEEE SEMI-THERM Symposium}, San Diego, 1999, pp.~34--41.
+\bibitem{incropera} F.~P. Incropera, D.~P. DeWitt, T.~L. Bergman, A.~S. Lavine, \emph{Fundamentals of Heat and Mass Transfer}, 6th ed., Wiley, 2007 (resistenza di contatto, tab.~3.2).
+\end{thebibliography}
+
+\appendix
+\section{Script del modello}\label{app:model}
+Il modulo \path{py/chs600_model.py} contiene la geometria, le correlazioni di convezione e di perdita di carico e il modello alle differenze finite; richiede Python~3 con NumPy e SciPy.
+\lstinputlisting{py/chs600_model.py}
+
+\section{Script dei calcoli}\label{app:run}
+Lo script \path{py/chs600_run.py} esegue tutti i casi della nota in poco meno di un quarto d'ora e scrive i dati dei grafici (\path{figures/*.dat}), i numeri citati nel testo (\path{chs600_values.tex}) e \path{py/results.json}.
+\lstinputlisting{py/chs600_run.py}
+
+\end{document}

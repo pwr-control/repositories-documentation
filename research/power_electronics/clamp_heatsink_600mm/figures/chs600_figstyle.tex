@@ -1,0 +1,37 @@
+% Stile comune delle figure di clamp_heatsink_600mm_it.tex (dallo stile di ../clamp_heatsink_thermal/figures).
+% Caricato nel preambolo dopo tikz e pgfplots. File delle figure: fig_layout.tex (disegno), fig_hx.tex, fig_rq.tex,
+% fig_plate.tex, fig_profiles.tex (grafici dei file di dati *.dat, scritti da ../py/chs600_run.py).
+\usetikzlibrary{arrows.meta,calc,positioning,patterns,decorations.pathmorphing}
+\usepgfplotslibrary{groupplots,fillbetween}
+\definecolor{chsred}{RGB}{196,58,36}       % faccia sotto il disco
+\definecolor{chsblue}{RGB}{38,92,178}      % piano di radice delle alette, aria
+\definecolor{chsgreen}{RGB}{36,138,72}
+\definecolor{chsorange}{RGB}{226,138,40}   % potenza, area di contatto
+\definecolor{chspurple}{RGB}{120,64,160}
+\colorlet{chsmetal}{gray!30}               % alluminio nei disegni
+\colorlet{chsair}{chsblue!7}               % aria nei canali
+\colorlet{chscopper}{chsorange!70!brown}   % rame (piastra, poli del disco)
+\colorlet{chsceramic}{yellow!8!gray!12}    % involucro ceramico del disco
+\pgfplotsset{
+  chs/.style={
+    grid=major, grid style={gray!22}, minor grid style={gray!10},
+    tick label style={font=\footnotesize}, label style={font=\small}, title style={font=\small},
+    legend style={font=\footnotesize, draw=gray!50, fill=white, fill opacity=0.9, text opacity=1, inner sep=2pt},
+    legend cell align=left,
+    every axis plot/.append style={line width=1pt},
+    axis line style={gray!70!black},
+    set layers=standard,
+  },
+}
+\tikzset{
+  chs dim/.style={{Latex[length=1.5mm,width=1.1mm]}-{Latex[length=1.5mm,width=1.1mm]}, line width=0.4pt},
+  chs ext/.style={line width=0.3pt, gray!60!black},
+  chs leader/.style={line width=0.4pt, -{Circle[length=0.9mm]}},
+  chs arrow/.style={-{Latex[length=1.8mm]}, line width=0.5pt},
+  chs heat/.style={-{Latex[length=2mm,width=1.6mm]}, line width=1.1pt, chsorange!85!black},
+  chs centre/.style={line width=0.4pt, dash pattern=on 6pt off 2pt on 1pt off 2pt, gray!60!black},
+  chs note/.style={font=\footnotesize, inner sep=1.5pt},
+  % flusso d'aria verso chi guarda
+  pics/airout/.style={code={\draw[line width=0.3pt, chsblue!70!black] (0,0) circle[radius=0.6mm];
+                            \fill[chsblue!70!black] (0,0) circle[radius=0.18mm];}},
+}

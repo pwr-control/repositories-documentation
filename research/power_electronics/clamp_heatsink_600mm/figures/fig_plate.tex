@@ -1,0 +1,25 @@
+% Effetto delle dimensioni della piastra di rame da 5 mm (Fig. 4): sovratemperatura al centro della faccia sotto il disco 1
+% a 1200 W e alla portata del caso di riferimento, in funzione della lunghezza della piastra per quattro larghezze.
+% Fino a 190 mm la piastra e' centrata sul disco, oltre parte da 5 mm dall'ingresso; 440 e 590 mm: piastra anche sotto
+% il disco 2 o sotto i dischi 2 e 3. Dati: plate.dat (../py/chs600_run.py).
+\begin{tikzpicture}
+\begin{axis}[chs, width=0.86\textwidth, height=6.2cm, xmin=100, xmax=600, xtick={110,150,190,240,440,590},
+  ymin=46, ymax=58, ytick={46,48,...,58}, xlabel={lunghezza della piastra lungo i canali [mm]},
+  ylabel={$\Delta T^{max}$ a \SI{1200}{\watt} [K]}, every axis plot/.append style={mark size=1.4pt},
+  legend style={at={(0.98,0.97)}, anchor=north east}, legend columns=2, x tick label style={font=\scriptsize}]
+  \addplot[chsblue, mark=*, restrict x to domain=0:300] table[x=lp, y=T9] {figures/plate.dat};
+  \addplot[chsgreen, mark=square*, restrict x to domain=0:300] table[x=lp, y=T13] {figures/plate.dat};
+  \addplot[chsorange!90!black, mark=triangle*, restrict x to domain=0:300] table[x=lp, y=T17] {figures/plate.dat};
+  \addplot[chsred, mark=diamond*, restrict x to domain=0:300] table[x=lp, y=T20] {figures/plate.dat};
+  \addplot[black!60, dashed, line width=0.8pt, domain=100:600, samples=2] {\chplateNoCu};
+  \addplot[black, dashdotted, line width=0.8pt, domain=100:600, samples=2] {50};
+  \legend{larghezza \SI{103.5}{\milli\metre},\SI{149.5}{\milli\metre},\SI{195.5}{\milli\metre},\SI{230}{\milli\metre},senza piastra}
+  \addplot[chsblue, dotted, mark=*, mark options={solid}, restrict x to domain=230:600, forget plot] table[x=lp, y=T9] {figures/plate.dat};
+  \addplot[chsgreen, dotted, mark=square*, mark options={solid}, restrict x to domain=230:600, forget plot] table[x=lp, y=T13] {figures/plate.dat};
+  \addplot[chsorange!90!black, dotted, mark=triangle*, mark options={solid}, restrict x to domain=230:600, forget plot] table[x=lp, y=T17] {figures/plate.dat};
+  \addplot[chsred, dotted, mark=diamond*, mark options={solid}, restrict x to domain=230:600, forget plot] table[x=lp, y=T20] {figures/plate.dat};
+  \node[font=\footnotesize, anchor=north, inner sep=1.5pt] at (axis cs:335,49.85) {\SI{50}{\kelvin}};
+  \node[font=\scriptsize, anchor=south, align=center, text=black!70] at (axis cs:440,46.2) {anche sotto\\il disco 2};
+  \node[font=\scriptsize, anchor=south, align=center, text=black!70] at (axis cs:560,46.2) {sotto\\i tre dischi};
+\end{axis}
+\end{tikzpicture}

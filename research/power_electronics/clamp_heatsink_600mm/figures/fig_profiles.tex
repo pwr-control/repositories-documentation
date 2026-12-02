@@ -1,0 +1,40 @@
+% Sovratemperature a 1200 W sopra l'aria in ingresso lungo la linea mediana dei dischi (a sinistra) e trasversalmente,
+% attraverso il centro del disco 1 (a destra), alla portata del caso di riferimento (Fig. 5). Linee grigie: senza piastra,
+% stessa portata. Dati: prof_x.dat, prof_y.dat (../py/chs600_run.py).
+\begin{tikzpicture}
+\begin{groupplot}[chs, group style={group size=2 by 1, horizontal sep=7mm, y descriptions at=edge left},
+  height=6.4cm, ymin=0, ymax=60, ytick={0,10,...,60}, ylabel={$\Delta T$ a \SI{1200}{\watt} [K]}]
+\nextgroupplot[width=0.62\textwidth, xmin=0, xmax=600, xtick={0,100,...,600},
+  xlabel={$x$ dall'ingresso dell'aria [mm]}, title={linea mediana $y = 0$},
+  legend style={at={(0.99,0.99)}, anchor=north east, font=\scriptsize}]
+  \begin{pgfonlayer}{axis background}
+    \fill[chsorange!16] (axis cs:50,0) rectangle (axis cs:150,60);
+    \fill[gray!10] (axis cs:250,0) rectangle (axis cs:350,60);
+    \fill[gray!10] (axis cs:450,0) rectangle (axis cs:550,60);
+    \fill[chscopper!35] (axis cs:5,58.6) rectangle (axis cs:245,60);
+  \end{pgfonlayer}
+  \addplot[chsred] table[x=x, y=Tface] {figures/prof_x.dat};
+  \addplot[chsred, dashed] table[x=x, y=Talface] {figures/prof_x.dat};
+  \addplot[chsblue] table[x=x, y=Troot] {figures/prof_x.dat};
+  \addplot[black!60, dashed] table[x=x, y=Tbot] {figures/prof_x.dat};
+  \addplot[chsblue, dotted, line width=1.2pt] table[x=x, y=Tairc] {figures/prof_x.dat};
+  \addplot[chsgreen] table[x=x, y=Tmix] {figures/prof_x.dat};
+  \addplot[black!40, line width=0.7pt] table[x=x, y=TfaceA] {figures/prof_x.dat};
+  \legend{faccia del rame,faccia dell'alluminio,radice delle alette,seconda piastra,aria nel canale centrale,aria (media di miscela),senza piastra: faccia}
+  \node[font=\scriptsize, text=chsorange!80!black, anchor=south] at (axis cs:100,19) {disco 1};
+  \node[font=\scriptsize, text=black!60, anchor=south] at (axis cs:300,19) {disco 2};
+  \node[font=\scriptsize, text=black!60, anchor=south] at (axis cs:500,19) {disco 3};
+\nextgroupplot[width=0.43\textwidth, xmin=-124, xmax=124, xtick={-115,-50,0,50,115},
+  xlabel={$y$ trasversale alle alette [mm]}, title={attraverso il centro del disco 1}]
+  \begin{pgfonlayer}{axis background}
+    \fill[chsorange!16] (axis cs:-50,0) rectangle (axis cs:50,60);
+    \fill[chscopper!35] (axis cs:-115,58.6) rectangle (axis cs:115,60);
+  \end{pgfonlayer}
+  \addplot[chsred] table[x=y, y=Tface] {figures/prof_y.dat};
+  \addplot[chsred, dashed] table[x=y, y=Talface] {figures/prof_y.dat};
+  \addplot[chsblue] table[x=y, y=Troot] {figures/prof_y.dat};
+  \addplot[black!60, dashed] table[x=y, y=Tbot] {figures/prof_y.dat};
+  \addplot[black!40, line width=0.7pt] table[x=y, y=TfaceA] {figures/prof_y.dat};
+  \addplot[black!40, line width=0.7pt, dashed] table[x=y, y=TrootA] {figures/prof_y.dat};
+\end{groupplot}
+\end{tikzpicture}
