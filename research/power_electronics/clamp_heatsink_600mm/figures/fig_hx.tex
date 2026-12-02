@@ -1,0 +1,18 @@
+% Coefficiente di convezione locale lungo i canali (Fig. 2), valore medio su ogni cella del modello, riferito alla
+% temperatura media dell'aria nella sezione. Dati: hx.dat (../py/chs600_run.py). In arancione l'impronta del disco 1.
+\begin{tikzpicture}
+\begin{axis}[chs, width=0.86\textwidth, height=5.8cm, xmin=0, xmax=600, xtick={0,100,...,600}, ymin=0, ymax=140,
+  ytick={0,20,...,140}, xlabel={$x$ dall'ingresso dell'aria [mm]}, ylabel={$h$ [W/(m$^2$\,K)]},
+  legend style={at={(0.98,0.97)}, anchor=north east}]
+  \begin{pgfonlayer}{axis background}
+    \fill[chsorange!16] (axis cs:50,0) rectangle (axis cs:150,140);
+  \end{pgfonlayer}
+  \addplot[chsred] table[x=x, y=h700] {figures/hx.dat};
+  \addplot[chsgreen] table[x=x, y=h400] {figures/hx.dat};
+  \addplot[chsblue] table[x=x, y=h200] {figures/hx.dat};
+  \addplot[chsred, dashed] table[x=x, y=h700lam] {figures/hx.dat};
+  \legend{{\SI{700}{\cubic\metre\per\hour}, $\mathrm{Re}=\num{8300}$},{\SI{400}{\cubic\metre\per\hour}, $\mathrm{Re}=\num{4700}$},
+          {\SI{200}{\cubic\metre\per\hour}, $\mathrm{Re}=\num{2400}$},{\SI{700}{\cubic\metre\per\hour}, solo laminare}}
+  \node[font=\footnotesize, text=chsorange!80!black, anchor=north] at (axis cs:100,137) {disco 1};
+\end{axis}
+\end{tikzpicture}
