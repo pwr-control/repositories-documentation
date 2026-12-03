@@ -181,6 +181,18 @@ Converters and control:
   classic per-module loop diverges with the modulator of the model (one leg moved), and why the measured
   voltages must be averaged over a switching period (DC bias); `isop_rail_auxiliary_supply_analysis.py`
   (with the switched simulator `isop_sim.py`) reproduces every number and figure.
+- `single_stage_dab_acdc` — *Single-stage DAB AC/DC converter with real-time mode transition (model
+  `single_stage_dab_acdc`)*: the 1 kW, 220 V / 60 V converter of Sha, Zhang and Zhang (IEEE TPEL 2021), a half
+  bridge of bidirectional switches on the grid voltage and a full bridge on the battery, with the two phase shifts
+  of the secondary computed in real time (open-loop power factor correction, ZVS boundary of the primary, mode 1 on
+  a circle and mode 2 on a hyperbola). The modulation derived again from the switching-period waveforms (the
+  saturation of the arcsine and the clamp of the angle that the paper does not write, the margin $C_{eq}$ that
+  it does not give), the Simscape model of modelization-and-control and its results from a Python twin that runs
+  the same control code (power factor, THD, output ripple, load step, solver step), and the main finding: the
+  ZVS margin of the primary is set by the dead time, $(|v_{ac}|/2 + n|v_{cd}|)\,t_d/L_k$, which is the margin
+  of the paper with $C_{eq} = t_d^2/(4L_k)$ in mode 2 but must be 2.1 to 2.5 times larger in mode 1; a margin
+  per mode tested in the twin, the distortion due to the edges that wait for the dead time and the input filter
+  resonance; `single_stage_dab_acdc_note.py` reproduces the numbers and figures that are not in the model folder.
 
 Line-commutated rectifiers and protection:
 - `six_pulses_thyristor_based_rectifier/acdc_thyristor_sizing_src` — *Sizing of a 400 V / 1 MW

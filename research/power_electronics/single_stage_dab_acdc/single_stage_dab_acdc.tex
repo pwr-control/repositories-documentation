@@ -1,0 +1,453 @@
+% single_stage_dab_acdc.tex
+% Single-stage DAB AC/DC converter with real-time mode transition (Sha, Zhang, Zhang, IEEE TPEL 2021): the
+% modulation of the paper, the model single_stage_dab_acdc of modelization-and-control, its results, and why the
+% dead time sets the ZVS margin of the primary.
+% pwr-control template (AAA_template_latex_settings). Numbers and figures: the scripts of the model folder
+% (claude_analysis/ssdab_runs.py, ssdab_figures.py; copies of the figures and of the numbers in figures/) and
+% single_stage_dab_acdc_note.py (figures waveforms_lossless and edge_current; python3, numpy, matplotlib, numba).
+% Compile: pdflatex (three times, for references).
+% Rev. 00 - December 2026 - first issue
+\documentclass[10pt,a4paper]{scrartcl}
+\input{../../../AAA_template_latex_settings/settings}
+% the document sits three levels below the repository root: logo path of settings.tex corrected here
+\rhead{\includegraphics[height=0.75cm]{../../../AAA_template_latex_settings/pwr-control_logo_doc.png}}
+\rfoot{\small Rev.~00}
+\geometry{left=2.0cm, right=2.0cm}
+\usetikzlibrary{arrows.meta,positioning,calc}
+
+\sisetup{per-mode=symbol,range-phrase={\text{--}},range-units=single,retain-explicit-plus}
+\setlist{nosep}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\allowdisplaybreaks
+
+% --- shorthand ---
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\absvac}{\lvert v_{ac}\rvert}
+\newcommand{\nV}{n V_{dc}}
+\newcommand{\Ipz}{I_{p,zvs}}
+\newcommand{\Ipd}{I_{p,dt}}
+\newcommand{\td}{t_{d}}
+
+% =============================================================
+%  DOCUMENT DATA (title page: AAA_template_latex_settings/titlepage.tex)
+% =============================================================
+\newcommand{\DocCategory}{Technical Note}
+\newcommand{\DocField}{Power Electronics and Control Systems}
+\newcommand{\DocTitle}{%
+	{\fontsize{20}{24}\selectfont\bfseries Single-Stage DAB AC/DC Converter} \\[12pt]
+	{\fontsize{16}{26}\selectfont\bfseries with Real-Time Mode Transition \\[4pt] (model \texttt{single\_stage\_dab\_acdc})}
+}
+\newcommand{\DocSubtitle}{The modulation of Sha, Zhang and Zhang (IEEE TPEL 2021), \\[6pt] a Simscape model of the \SI{1}{kW} prototype and its results, \\[6pt] and why the dead time sets the ZVS margin of the primary}
+\newcommand{\DocAuthor}{Davide Bagnara}
+\newcommand{\DocRevision}{00}
+\newcommand{\DocDate}{December 2026}
+\newcommand{\DocAbstract}{%
+Sha, Zhang and Zhang proposed a dual active bridge that takes power from the \SI{220}{V} grid in one stage: the primary is a half bridge of two bidirectional switches on the ac voltage, the secondary a full bridge on a \SI{60}{V} battery. Two phase shifts $x$ and $y$ of the secondary are computed in real time at every control period, so that the average current follows $A\lvert\sin\theta\rvert$ (power factor correction without a current loop) and the primary keeps zero-voltage switching (ZVS); the solution moves from one formula (mode~2, near the zero crossing) to another (mode~1, near the peak). This note derives the modulation from the switching-period waveforms, describes the Simscape model of the \SI{1}{kW} prototype built in modelization-and-control (Foundation blocks only, control and PWM in MATLAB Function blocks) and its results, obtained with a Python twin of the model that runs the same code: power factor 0.994 at \SI{1}{kW} and 0.970 at \SI{360}{W} (paper: 0.99 and 0.98), output ripple \SI{3.1}{\percent}, a \SI{4}{V} dip at the load step. The main finding is about ZVS: the margin $\Ipz$ of the paper must cover the current reversal during the dead time, not the charge of $C_{oss}$. In mode~2 this is exactly the margin of the paper with $C_{eq} = \td^2/(4L_k) = \SI{1.0}{nF}$; in mode~1 the secondary is at $-V_{dc}$ during the edge and the margin must be 2.1 to 2.5 times larger. With the margin of the paper the primary turns on hard at full voltage in the first \ang{15} of mode~1 at \SI{1}{kW}; a margin per mode, tested in the twin, removes most of it and lowers the THD of the grid current from \SI{7.1}{\percent} to \SI{4.3}{\percent}. The note also covers the distortion due to the dead time, the input filter and the numerical loss of the solver.
+}
+\newcommand{\RevisionHistory}{%
+	00 & December 2026 & First issue. & \DocAuthor \\
+}
+\newcommand{\MetaLabelA}{Project Repository}
+\newcommand{\MetaValueAUrl}{https://github.com/pwr-control/modelization-and-control.git}
+\newcommand{\MetaValueALabel}{modelization-and-control.git (theory\_analysis\_dab/single\_stage\_dab\_acdc)}
+\newcommand{\MetaLabelB}{Framework}
+\newcommand{\MetaValueB}{MATLAB/Simulink/Simscape; Python 3 (twin, companion script)}
+
+\begin{document}
+\input{../../../AAA_template_latex_settings/titlepage}
+\tableofcontents
+\newpage
+\begin{onehalfspace}
+
+% =====================================================================================================
+\section{Scope}
+\label{sec:scope}
+
+D.~Sha, D.~Zhang and J.~Zhang \cite{sha2021} proposed a single-stage dual active bridge (DAB) AC/DC converter for a \SI{220}{V}, \SI{50}{Hz} grid and a \SI{60}{V} battery or DC bus. There is no PFC boost and no DC link: the primary bridge works directly on the ac voltage, as in the single-stage DAB converters of Jauch and Biela \cite{jauch2012} and Everts et al.\ \cite{everts2014}. The contribution of the paper is a modulation that is computed in real time with a few trigonometric functions: from the reference of the average current and from the ZVS boundary of the primary, two phase shifts $x$ and $y$ of the secondary bridge are found at every control period, in one of two modes. The grid current follows its reference without a current loop; a slow voltage loop sets only its amplitude.
+
+A model of the \SI{1}{kW} prototype of the paper was built in modelization-and-control (\path{foundations_of_power_electronics/theory_analysis_dab/single_stage_dab_acdc}, December 2026). This note collects the work: Sect.~\ref{sec:converter} gives the converter and its data, Sect.~\ref{sec:modulation} the modulation of the paper, derived again from the switching-period waveforms, Sect.~\ref{sec:model} the model, Sect.~\ref{sec:results} its results against the paper, Sect.~\ref{sec:zvs} the ZVS margin of the primary (the main finding), Sect.~\ref{sec:distortion} the distortion of the grid current, Sect.~\ref{sec:summary} the summary.
+
+The Simulink model was written without MATLAB, so the results come from a Python twin of the model, \code{claude\_analysis/ssdab\_twin.py}: the same circuit (nodal equations, backward Euler at the same step as the Simscape local solver, the same models of the switches, body diodes and output capacitances) and the same control code. The code of the two MATLAB Function blocks of the model, run in Octave on the same inputs, gives exactly the same outputs as the twin. The runs are in \code{claude\_analysis/ssdab\_runs.py} of the model folder (numbers in \code{figures/ssdab\_runs\_output.txt}), the figures of the model in \code{ssdab\_figures.py}; the companion script of this note, \code{single\_stage\_dab\_acdc\_note.py}, adds the lossless waveforms and the analysis of the current at the edges of the primary.
+
+% =====================================================================================================
+\section{The converter}
+\label{sec:converter}
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,>=Stealth,
+	blk/.style={draw,rounded corners=2pt,align=center,fill=white,inner sep=2pt},
+	dot/.style={circle,fill,inner sep=1.1pt}]
+% grid and input filter
+\draw (0,0) circle (0.38); \node at (0,0) {$\sim$}; \node[left] at (-0.42,0) {$v_g$};
+\draw (0,0.38) -- (0,2.2) -- (0.7,2.2);
+\node[blk,minimum width=1.0cm] (L1) at (1.2,2.2) {$L_1$};
+\draw (L1.east) -- (2.6,2.2);
+\draw (0,-0.38) -- (0,-2.2) -- (2.6,-2.2);
+\draw[->,gray] (1.9,-1.8) -- (1.9,1.8); \node[left] at (1.9,0) {$v_{ac}$};
+% split capacitors
+\draw (2.6,2.2) -- (2.6,1.25); \draw[thick] (2.3,1.25) -- (2.9,1.25); \draw[thick] (2.3,1.05) -- (2.9,1.05);
+\draw (2.6,1.05) -- (2.6,-1.05); \node[right] at (2.9,1.15) {$C_1$};
+\draw[thick] (2.3,-1.05) -- (2.9,-1.05); \draw[thick] (2.3,-1.25) -- (2.9,-1.25);
+\draw (2.6,-1.25) -- (2.6,-2.2); \node[right] at (2.9,-1.15) {$C_2$};
+% bidirectional switches
+\node[blk,minimum width=1.0cm,minimum height=0.9cm] (S1) at (4.4,1.2) {S1a\\[-2pt]S1b};
+\node[blk,minimum width=1.0cm,minimum height=0.9cm] (S2) at (4.4,-1.2) {S2a\\[-2pt]S2b};
+\draw (2.6,2.2) -- (4.4,2.2) -- (S1.north);
+\draw (S2.south) -- (4.4,-2.2) -- (2.6,-2.2);
+% return of the high-frequency current from b, crossing the switch leg without connection
+\draw (2.6,0) -- (3.3,0) -- (3.3,-0.45) -- (5.2,-0.45) -- (5.2,-1.6) -- (7.0,-1.6);
+\draw (S1.south) -- (S2.north);
+\draw[white,line width=4pt] (4.4,-0.3) -- (4.4,-0.6);
+\draw (4.4,-0.3) -- (4.4,-0.6);
+% primary: Lk, Lm, transformer
+\draw (4.4,0) -- (5.3,0);
+\node[blk,minimum width=1.0cm] (Lk) at (5.8,0) {$L_k$};
+\draw[->] (4.65,0.22) -- (5.15,0.22) node[midway,above,font=\footnotesize] {$i_{Lk}$};
+\draw (Lk.east) -- (7.0,0) -- (7.0,-0.4);
+\node[blk,minimum width=0.7cm,minimum height=0.8cm] (Lm) at (7.0,-0.8) {$L_m$};
+\draw (Lm.south) -- (7.0,-1.6);
+\draw (7.0,0) -- (8.0,0) -- (8.0,-0.3);
+\draw (7.0,-1.6) -- (8.0,-1.6) -- (8.0,-1.3);
+\node[draw,minimum width=0.5cm,minimum height=1.0cm] (W1) at (8.0,-0.8) {};
+\node[draw,minimum width=0.5cm,minimum height=1.0cm] (W2) at (8.8,-0.8) {};
+\draw[thick] (8.37,-0.2) -- (8.37,-1.4); \draw[thick] (8.43,-0.2) -- (8.43,-1.4);
+\node[above] at (8.4,0.05) {$n:1$};
+% secondary
+\draw (8.8,-0.3) -- (8.8,0) -- (9.8,0); \node[above] at (9.45,0) {c};
+\draw (8.8,-1.3) -- (8.8,-1.6) -- (9.8,-1.6); \node[below] at (9.45,-1.6) {d};
+\node[blk,minimum width=2.0cm,minimum height=2.6cm] (FB) at (10.8,-0.8) {full bridge\\S3 \ldots S6\\[2pt]{\footnotesize leg c: S5, S6}\\{\footnotesize leg d: S3, S4}};
+\draw (11.8,0.1) -- (14.2,0.1); \draw (11.8,-1.7) -- (14.2,-1.7);
+\draw (12.7,0.1) -- (12.7,-0.7); \draw[thick] (12.4,-0.7) -- (13.0,-0.7); \draw[thick] (12.4,-0.9) -- (13.0,-0.9);
+\draw (12.7,-0.9) -- (12.7,-1.7); \node[right] at (13.0,-0.8) {$C_3$};
+\node[blk,minimum width=0.6cm,minimum height=1.0cm] (R) at (14.2,-0.8) {$R$};
+\draw (14.2,0.1) -- (R.north); \draw (R.south) -- (14.2,-1.7);
+\node[right] at (14.55,-0.8) {$V_{dc}$};
+% voltage of the half bridge
+\draw[->,gray] (2.75,0.3) to[bend left=25] node[midway,above,font=\footnotesize,text=black] {$v_{ab}$} (4.25,0.3);
+% nodes
+\foreach \p in {(2.6,2.2),(2.6,-2.2),(2.6,0),(4.4,0),(7.0,0),(7.0,-1.6),(12.7,0.1),(12.7,-1.7)} \node[dot] at \p {};
+\node[above] at (2.6,2.25) {P}; \node[below] at (2.6,-2.25) {N};
+\node[left] at (2.55,0) {b}; \node[left] at (4.35,0.12) {a};
+\end{tikzpicture}
+\caption{Power stage. The primary is a half bridge of two bidirectional switches (each an anti-series pair of MOSFETs with a common source) across the split capacitors $C_1$, $C_2$; the midpoint b is the return of the high-frequency current. $L_k$ is the leakage inductance on the primary side, $L_m$ the magnetizing inductance after it; the secondary full bridge has the legs c (S5 upper, S6 lower) and d (S3 upper, S4 lower). $v_{ac}$ is the voltage of $C_1$ and $C_2$ in series, $v_{ab}$ the voltage of the half bridge.}
+\label{fig:circuit}
+\end{figure}
+
+\begin{table}[htb]
+\centering
+\caption{Data of the prototype (Table III of \cite{sha2021}) and the estimates of the model, which the paper does not give.}
+\label{tab:data}
+\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+Item & Value \\
+\midrule
+grid, output & \SI{220}{V} rms, \SI{50}{Hz}; \SI{60}{V} battery or DC bus; \SI{1}{kW} \\
+switching, control & $f_s = \SI{100}{kHz}$ ($T_s = \SI{10}{\micro s}$), dead time $\td = \SI{200}{ns}$; control sampled at \SI{50}{kHz} (TMS320F28335) \\
+filter, split capacitors & $L_1 = \SI{100}{\micro H}$, $C_1 = C_2 = \SI{10}{\micro F}$ (estimates: \SI{50}{m\ohm} for $L_1$, \SI{10}{m\ohm} ESR) \\
+transformer & $n = 2.8$, $L_k = \SI{10}{\micro H}$, $L_m = \SI{121}{\micro H}$ (estimate: \SI{40}{m\ohm} in series with $L_k$) \\
+output capacitor & $C_3 = \SI{30.12}{mF}$ (estimate: \SI{5}{m\ohm} ESR) \\
+primary switches & C3M0030090K, \SI{900}{V} SiC; model: \SI{30}{m\ohm}, body diode \SI{3.0}{V} + \SI{86}{m\ohm}, $C_{oss}$ \SI{200}{pF} linear \\
+secondary switches & IPT015N10N5, \SI{100}{V} Si; model: \SI{1.5}{m\ohm}, body diode \SI{0.7}{V} + \SI{2}{m\ohm}, $C_{oss}$ \SI{3.9}{nF} linear ($Q_{oss} \approx \SI{235}{nC}$ at \SI{60}{V}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Fig.~\ref{fig:circuit} shows the power stage and Table~\ref{tab:data} the data. When $v_{ac} > 0$, S1b and S2b are on during the whole half cycle of the grid and S1a, S2a switch at \SI{50}{\percent} duty cycle: S1a in the first half of the switching period, S2a in the second. The half bridge then puts $v_{ab} = +v_{ac}/2$ and $-v_{ac}/2$ across the transformer branch. When $v_{ac} < 0$ the roles of the a and b switches are exchanged. The secondary full bridge makes a three-level voltage $v_{cd}$ with two phase shifts: leg c is high on $[x,\ 1/2 + x)\,T_s$ and leg d is high on $[1-y,\ 3/2 - y)\,T_s$, so that
+\begin{equation}
+v_{cd} = +V_{dc} \ \text{on}\ \left[\tfrac{1}{2} - y,\ \tfrac{1}{2} + x\right) T_s, \qquad v_{cd} = -V_{dc}\ \text{half a period later}, \qquad v_{cd} = 0 \ \text{elsewhere}.
+\label{eq:vcd}
+\end{equation}
+The pulse has the width $(x + y)\,T_s$. With $x + y = 1/2$ the secondary is a square wave and the converter is a DAB with single phase shift $x$ \cite{dedoncker1991}. Leg d makes the leading edges of the pulses, leg c the trailing ones.
+
+% =====================================================================================================
+\section{The modulation of the paper}
+\label{sec:modulation}
+
+\subsection{Switching period}
+
+Over one switching period the ac voltage and the output voltage are constant; the current in $L_k$ follows $L_k\,\mathrm{d}i/\mathrm{d}t = v_{ab} - n\,v_{cd}$ (lossless, $L_m$ left out). Let $\absvac$ be the ac voltage, $\nV$ the secondary voltage referred to the primary and $Z = 2 f_s L_k$ (\SI{2}{\ohm}). With the edge of the primary at $t_0 = 0$, two cases exist (Table I of \cite{sha2021}):
+
+\textbf{Mode 1} ($x \ge 0$): the negative secondary pulse is still on at $t_0$; the next edges are $t_1 = x\,T_s$ (end of the negative pulse) and $t_2 = (1/2 - y)\,T_s$ (start of the positive pulse). The currents at the edges and the average power are
+\begin{align}
+i_0 &= -\frac{\absvac/4 + (x - y)\,\nV}{Z}, \quad i_1 = \frac{(x - \tfrac14)\absvac + (x + y)\,\nV}{Z}, \quad i_2 = \frac{(\tfrac14 - y)\absvac + (x + y)\,\nV}{Z}, \label{eq:m1i}\\
+P &= \frac{\nV\,\absvac}{Z}\left[\frac18 - \left(x - \frac14\right)^2 - \left(y - \frac14\right)^2\right]. \label{eq:m1p}
+\end{align}
+
+\textbf{Mode 2} ($x < 0$): the negative pulse ends before $t_0$, so the edge of the primary falls in the zero level of the secondary; the next edges are $t_1 = (1/2 - y)\,T_s$ and $t_2 = (1/2 + x)\,T_s$:
+\begin{align}
+i_0 &= -\frac{\absvac/4 - (x + y)\,\nV}{Z}, \quad i_1 = \frac{(\tfrac14 - y)\absvac + (x + y)\,\nV}{Z}, \quad i_2 = \frac{(\tfrac14 + x)\absvac - (x + y)\,\nV}{Z}, \label{eq:m2i}\\
+P &= \frac{\nV\,\absvac}{Z}\left[\left(x + \frac14\right)^2 - \left(y - \frac14\right)^2\right]. \label{eq:m2p}
+\end{align}
+The check of the companion study (400 random operating points against the piecewise-linear waveforms) confirms these expressions within \SI{0.1}{\percent}. The two forms meet at $x = 0$, so the power is continuous at the mode change.
+
+\subsection{Real-time calculation}
+
+The average current taken from the ac side is $P/\absvac$. For a sinusoidal grid current the bracket of \eqref{eq:m1p} or \eqref{eq:m2p}, a per-unit current $i_{ref}$, must follow
+\begin{equation}
+i_{ref} = A\,\lvert\sin\theta\rvert, \qquad i_{ac} = \frac{\nV}{Z}\,i_{ref},
+\label{eq:iref}
+\end{equation}
+with $A$ the output of the voltage loop and $\theta$ the grid angle. Then the operating point lies on a circle in mode~1 and on a hyperbola in mode~2, with the parameters (equations (4) to (6) of \cite{sha2021})
+\begin{align}
+\text{mode 1:}\quad & x = \frac14 + C_1\cos\varphi, \quad y = \frac14 + C_1\sin\varphi, \quad C_1 = \sqrt{\tfrac18 - i_{ref}}, \label{eq:circle}\\
+\text{mode 2:}\quad & x = \frac{C_2}{\cos\varphi} - \frac14, \quad y = \frac14 + C_2\tan\varphi, \quad C_2 = \sqrt{i_{ref}}. \label{eq:hyperbola}
+\end{align}
+The free angle $\varphi$ is set by the ZVS of the primary: the current at its edge must flow in the direction that discharges the output capacitance of the incoming switch, with at least the margin
+\begin{equation}
+i_0 = -\Ipz, \qquad \Ipz = \absvac\sqrt{\frac{C_{eq}}{L_k}},
+\label{eq:ipzvs}
+\end{equation}
+which is equation (7) of the paper: the current that charges an equivalent capacitance $C_{eq}$ to $\absvac$ in the resonance with $L_k$. With \eqref{eq:m1i}, \eqref{eq:m2i} and the parametrizations above, the boundary $i_0 = -\Ipz$ gives (equation (11) of the paper)
+\begin{align}
+\text{mode 1:}\quad & \sin\!\left(\varphi + \frac{3\pi}{4}\right) = \frac{Z\Ipz - \absvac/4}{\sqrt{2}\,C_1\,\nV}, & \varphi \in \left[-\frac{5\pi}{4},\ -\frac{\pi}{4}\right], \label{eq:phi1}\\
+\text{mode 2:}\quad & \tan\!\left(\frac{\varphi}{2} + \frac{\pi}{4}\right) = \frac{\absvac/4 - Z\Ipz}{C_2\,\nV}, & \varphi \in \left[-\frac{\pi}{4},\ \frac{\pi}{4}\right]. \label{eq:phi2}
+\end{align}
+At every control period the algorithm computes $i_{ref}$, $C_1$, $\varphi$ and $x$, $y$ of mode~1; if $x \ge 0$ it uses them, otherwise it computes mode~2. Three points are not written in the paper and are needed in an implementation: the argument of the arcsine in \eqref{eq:phi1} goes below $-1$ near the peak of the grid voltage and must be saturated (the solution then sits at $\varphi = -5\pi/4$, i.e.\ $x + y = 1/2$, single phase shift); the angle of mode~2 must be clamped to its interval (equation (12) of the paper); and the paper does not give $C_{eq}$. The mode boundaries of Fig.~7 of the paper are reproduced with $\Ipz = 0.0203\,\absvac$ ($C_{eq} = \SI{4.1}{nF}$), those of its Fig.~9 with $\Ipz = 0.0098\,\absvac$ ($C_{eq} = \SI{1.0}{nF}$): the two figures were made with margins in the ratio of about 2:1. Two C3M0030090K have about \SI{0.35}{nF}. The model uses \SI{1.0}{nF}, the margin of Fig.~9.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.94\textwidth]{figures/waveforms_lossless.pdf}
+\caption{One switching period at \SI{1}{kW} (lossless, $A = 0.0812$, $C_{eq} = \SI{1.0}{nF}$). Left: \ang{50} after the zero crossing, mode~1, the negative secondary pulse ends \SI{0.18}{\micro s} after the edge of the primary. Right: \ang{30}, mode~2, the edge of the primary falls in the zero level of the secondary. The dot is $i_0 = -\Ipz$.}
+\label{fig:lossless}
+\end{figure}
+
+Fig.~\ref{fig:lossless} shows the two cases. The grid current follows \eqref{eq:iref} by construction, so the power factor correction works in open loop; in the lossless model the ac-side current is $A\lvert\sin\theta\rvert\,\nV/Z$ within \SI{0.1}{\percent}.
+
+\subsection{Voltage loop}
+
+With \eqref{eq:iref} the average output current is $i_o = k_{io}A$, with $k_{io} = n V_1/(4 f_s L_k) = \SI{217.8}{A}$ per unit of $A$ ($V_1$ is the peak of the grid voltage), independent of $V_{dc}$. The plant of the voltage loop is then $V_{dc}(s)/A(s) = k_{io}/(sC_3)$ above the corner of the load, and the \SI{100}{Hz} ripple of $V_{dc}$ must be kept out of $A$, or the grid current gets a third harmonic. The paper uses a PI with a notch at \SI{100}{Hz} and does not give its gains.
+
+% =====================================================================================================
+\section{The model}
+\label{sec:model}
+
+\textbf{Power stage.} The model \code{single\_stage\_dab\_acdc.slx} uses Simscape Foundation blocks only. Each MOSFET is a subsystem with a switch ($R_{on}$ when the gate is high, \SI{1e-8}{S} when low), a piecewise-linear body diode and a linear $C_{oss}$ in series with \SI{1}{m\ohm}, from drain to source, with the values of Table~\ref{tab:data}; the two bidirectional switches are anti-series pairs with a common source. $L_k$, $L_m$ and an ideal transformer form the magnetic part. The load is \SI{10}{\ohm} (\SI{360}{W}) with \SI{5.625}{\ohm} added in parallel at \SI{0.15}{s} (\SI{1}{kW}), as in Fig.~16 of the paper. The Simscape local solver is backward Euler at $t_c = \SI{25}{ns}$: 400 steps per switching period and 8 per dead time.
+
+\textbf{Control} (MATLAB Function block, \SI{50}{kHz}, behind a unit delay of $v_{ac}$ and $V_{dc}$ as the sampling and computation delay):
+\begin{itemize}
+\item PLL: second-order generalized integrator (gain $\sqrt2$) \cite{ciobotaru2006} and a PI on the normalized phase error (\SI{20}{Hz}, damping 0.707), giving $\theta$ and the amplitude of $v_{ac}$;
+\item voltage loop: notch at \SI{100}{Hz} ($Q = 1$, bilinear with prewarping) on $V_{dc}$, PI with clamping anti-windup, $A \in [0,\ 1/8]$; gains from the plant above: crossover \SI{15}{Hz}, zero at \SI{3.75}{Hz} ($k_p = \SI{0.0130}{V^{-1}}$, $k_i = \SI{0.307}{V^{-1}s^{-1}}$), an estimate;
+\item modulation \eqref{eq:iref}--\eqref{eq:phi2} with the angle advanced by 1.5 control periods, to the middle of the period in which $x$ and $y$ are used;
+\item polarity of the bidirectional switches from the sign of $v_{ac}$ (\SI{0.5}{V} hysteresis), no switching while $\lvert v_{ac}\rvert < \SI{10}{V}$ (near the zero crossing the secondary pulses become shorter than the dead time).
+\end{itemize}
+
+\textbf{PWM} (MATLAB Function block at the solver step): $x$, $y$, the polarity and the enable are latched at the start of each switching period; the gates follow Sect.~\ref{sec:converter}, with \SI{200}{ns} of dead time on every rising gate edge.
+
+\textbf{Twin and checks.} The twin runs the same circuit with the same step and the same control code; the Octave run of the code of the two blocks gives the same outputs on 6000 control calls and 300 switching periods, and the initialization script runs in Octave with all 34 parameter references of the model resolved. The model itself still has to be run in MATLAB.
+
+% =====================================================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Steady state}
+
+\begin{table}[htb]
+\centering
+\caption{Steady state of the twin (runs of \SI{0.1}{s} starting at the load, window \SIrange{0.06}{0.10}{s}, two grid periods) against the prototype. THD: harmonics 2 to 40 of the grid current. Hard turn-on: drain-source voltage above half the blocked voltage when the gate turns on; angles from the nearest zero crossing.}
+\label{tab:steady}
+\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+ & \SI{360}{W} & \SI{1}{kW} & paper \cite{sha2021} \\
+\midrule
+input / output power & \SI{379.4}{W} / \SI{360.8}{W} & \SI{1048.0}{W} / \SI{1000.0}{W} & \\
+efficiency at $t_c = \SI{25}{ns}$ & \SI{95.1}{\percent} & \SI{95.4}{\percent} (\SI{97.2}{\percent} for $t_c \to 0$) & about \SI{94.6}{\percent} at \SI{1}{kW}, \SI{95.75}{\percent} at the peak \\
+power factor & 0.970 & 0.994 & 0.98 and 0.99 (Fig.~12) \\
+THD of the grid current & \SI{16.7}{\percent} (3rd \SI{13.8}{\percent}) & \SI{7.1}{\percent} (3rd \SI{2.5}{\percent}, 5th \SI{2.8}{\percent}) & not given \\
+\SI{100}{Hz} ripple of $V_{dc}$ (pk-pk) & \SI{0.75}{V} & \SI{1.84}{V} (\SI{3.1}{\percent}) & \SI{3.6}{\percent} at \SI{1}{kW} \\
+modulation & mode 2 over the whole period & mode 1 from \ang{45} to \ang{135} & mode 2 only below about \SI{410}{W} \\
+peak of $i_{Lk}$ & \SI{10.9}{A} & \SI{20.7}{A} & \SI{19.4}{A}, (8) of the paper (lossless) \\
+hard turn-ons, primary & \SI{2.6}{\percent} (\ang{4}--\ang{13}) & \SI{17.0}{\percent} (\ang{4}--\ang{20}, \ang{45}--\ang{60}) & ZVS on all switches at \SI{1}{kW} \\
+hard turn-ons, S5 and S6 & \SI{19.5}{\percent} (\ang{72}--\ang{90}) & none & S5, S6 hard near the peak at \SI{360}{W} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Table~\ref{tab:steady} compares the steady state with the prototype. The power factor is close to the one of the paper. It is below 1 mostly because of the \SI{50}{Hz} current of $C_1$ and $C_2$ (\SI{0.49}{A} peak; with an ideal current shape the power factor would be 0.981 at \SI{360}{W} and 0.997 at \SI{1}{kW}); the rest is the distortion of Sect.~\ref{sec:distortion}. The \SI{100}{Hz} ripple of the output is close to the paper. The efficiency of the twin is above the measured one once the numerical loss of the solver is removed (Sect.~\ref{sec:solver}): the model has no core loss and no gate-drive loss, and its only switching loss is the energy of $C_{oss}$ at a hard turn-on. As in the paper, S5 and S6 lose ZVS near the peak at \SI{360}{W}. Unlike the paper, the primary turns on hard at \SI{1}{kW} at the start of mode~1: Sect.~\ref{sec:zvs} explains why.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.74\textwidth]{figures/line_period.pdf}
+\caption{One grid period at \SI{1}{kW} and \SI{360}{W} (twin): grid current, $x$ and $y$ at \SI{1}{kW}, mode (the \SI{360}{W} curve is drawn slightly above 2).}
+\label{fig:lineperiod}
+\end{figure}
+
+Fig.~\ref{fig:lineperiod} shows one grid period. At \SI{1}{kW} mode~1 runs from \ang{45} to \ang{135} (Fig.~9 of the paper: \ang{47.5}); at \SI{360}{W} the converter stays in mode~2. In the first degrees of mode~1 $x$ and $y$ change steeply: the arcsine of \eqref{eq:phi1} has a vertical tangent where it reaches $-1$, at about \ang{52}; from there to \ang{128} the secondary is a square wave. The grid current has a small step at each mode change.
+
+\subsection{Load step}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.70\textwidth]{figures/bench.pdf}
+\caption{Load step from \SI{360}{W} to \SI{1}{kW} at \SI{0.15}{s} (twin of the bench of the model): grid current, output voltage, amplitude $A$ of the current reference.}
+\label{fig:bench}
+\end{figure}
+
+At \SI{0.15}{s} the load goes from \SI{360}{W} to \SI{1}{kW} (Fig.~\ref{fig:bench}). The output voltage falls to \SI{56.0}{V} (its \SI{10}{ms} average to \SI{57.0}{V} at \SI{0.170}{s}) and is back within \SI{0.5}{V} of \SI{60}{V} \SI{100}{ms} after the step; $A$ goes from 0.026 to 0.083 in \SI{30}{ms}, peaks at 0.085 and settles at 0.081. The dip is set by the crossover of the voltage loop: $\Delta P/(2\pi f_c C_3 V_{dc}) \approx \SI{3.8}{V}$ for \SI{15}{Hz}. The paper shows a small dip; its gains are not known. The grid current follows $A$ within a few switching periods, since there is no current loop to settle.
+
+\subsection{Switching waveforms}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.84\textwidth]{figures/switching.pdf}
+\caption{Three switching periods at \SI{1}{kW} (twin, negative half cycle). Left: peak of the grid voltage, mode~1, square-wave secondary. Right: mode~2, three-level secondary.}
+\label{fig:switching}
+\end{figure}
+
+Fig.~\ref{fig:switching} shows the voltages and currents of the transformer at the peak and in mode~2. The magnetizing current ($\pm\SI{3.5}{A}$ at the peak) is part of $i_{Lk}$; at the edge of the primary it has the sign that helps ZVS.
+
+\subsection{Solver step}
+\label{sec:solver}
+
+Backward Euler loses energy at every edge: the ringing of $L_k$ with the output capacitances and the fast transitions are damped numerically, and the loss grows with the step (Table~\ref{tab:solver}). At \SI{25}{ns}, the default of the model, the numerical loss is \num{1.7} points of efficiency; the power factor, the THD and the currents change little. For the efficiency, a step of \SI{10}{ns} or less, or the extrapolation of Table~\ref{tab:solver}, is needed.
+
+\begin{table}[htb]
+\centering
+\caption{Solver step at \SI{1}{kW} (twin, window \SIrange{0.06}{0.10}{s}).}
+\label{tab:solver}
+\small
+\begin{tabular}{@{}lllll@{}}
+\toprule
+$t_c$ & \SI{50}{ns} & \SI{25}{ns} & \SI{10}{ns} & $\to 0$ (straight line) \\
+\midrule
+input power & \SI{1066.2}{W} & \SI{1048.0}{W} & \SI{1036.9}{W} & \\
+efficiency & \SI{93.7}{\percent} & \SI{95.4}{\percent} & \SI{96.5}{\percent} & \SI{97.2}{\percent} \\
+THD of the grid current & \SI{7.4}{\percent} & \SI{7.1}{\percent} & \SI{6.8}{\percent} & \\
+peak of $i_{Lk}$ & \SI{22.0}{A} & \SI{20.7}{A} & \SI{20.4}{A} & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================================================
+\section{ZVS of the primary and the dead time}
+\label{sec:zvs}
+
+\subsection{The edge is short, the dead time is long}
+
+The margin \eqref{eq:ipzvs} of the paper is built on the charge of the output capacitances: the current at the edge must swing the voltage of the half bridge over $\absvac$. With the switches of the prototype this is easy: \SI{2.5}{A} charge the \SI{0.4}{nF} of the two switches in about \SI{40}{ns}. What happens after the swing matters more. Once the voltage has swung over, the body diode of the incoming switch conducts while the current goes back towards zero, driven by the voltage across $L_k$. The gate turns on only one dead time after the turn-off of the outgoing switch, and the turn-on is soft only if the current still flows in the body diode then. So the current at the edge must be at least
+\begin{equation}
+\Ipd = \left(\frac{\absvac}{2} + n\,\lvert v_{cd}(t_0)\rvert\right)\frac{\td}{L_k},
+\label{eq:ipdt}
+\end{equation}
+with $v_{cd}(t_0)$ the secondary voltage at the edge of the primary. From \eqref{eq:vcd} and Sect.~\ref{sec:modulation}:
+\begin{itemize}
+\item \textbf{Mode 2}: the edge falls in the zero level of the secondary, $v_{cd}(t_0) = 0$ and $\Ipd = \absvac\,\td/(2L_k)$. This is \eqref{eq:ipzvs} with
+\begin{equation}
+C_{eq} = \frac{\td^2}{4\,L_k} = \frac{(\SI{200}{ns})^2}{4\cdot\SI{10}{\micro H}} = \SI{1.0}{nF},
+\end{equation}
+exactly the margin of Fig.~9 of the paper.
+\item \textbf{Mode 1}: the negative secondary pulse is still on, $v_{cd}(t_0) = -V_{dc}$ and $\Ipd = (\absvac/2 + \nV)\,\td/L_k$: \SI{5.6}{A} at the start of mode~1 at \SI{1}{kW} (\ang{45}, $\absvac = \SI{220}{V}$), 2.5 times the \SI{2.2}{A} of \eqref{eq:ipzvs} with \SI{1.0}{nF}; \SI{6.5}{A} at the peak, i.e.\ $0.0208\,\absvac$, close to the margin of Fig.~7 of the paper ($0.0203\,\absvac$, \SI{4.1}{nF}).
+\end{itemize}
+The two figures of the paper are therefore consistent with the two cases of \eqref{eq:ipdt}. The difference between the two cases is large because in mode~1 the voltage across $L_k$ after the edge is $\absvac/2 + \nV$ instead of $\absvac/2$, and the current comes back to zero up to \num{2.5} times faster.
+
+\subsection{What the model shows}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.80\textwidth]{figures/primary_edge.pdf}
+\caption{Edge of the primary at \SI{1}{kW} (twin, \SI{0.29}{s} of the bench), \ang{55} after the zero crossing (start of mode~1) and at the peak. The grey band is the dead time.}
+\label{fig:edge}
+\end{figure}
+
+Fig.~\ref{fig:edge} shows an edge of the primary at the start of mode~1 and one at the peak. At \ang{55} after the zero crossing the current is \SI{-2.6}{A} at the turn-off, as \eqref{eq:ipzvs} asks: the voltage swings over in about \SI{40}{ns}, but the current reverses after about \SI{80}{ns}, the body diode stops conducting and the voltage swings back before the gate turns on at \SI{200}{ns}, a turn-on at full voltage. At the peak the current is \SI{-14}{A} and stays negative until the gate turns on.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.94\textwidth]{figures/edge_current.pdf}
+\caption{Current of the primary just before each of its edges over one grid period at \SI{1}{kW} (twin, signed so that positive helps ZVS), against \eqref{eq:ipdt} for the mode of each edge and against \eqref{eq:ipzvs} with \SI{1.0}{nF}. Left: margin of the paper, as in the model. Right: margin per mode (Sect.~\ref{sec:margin}).}
+\label{fig:edgecurrent}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/zvs.pdf}
+\caption{Drain-source voltage at every turn-on, relative to the blocked voltage, against the grid angle (twin, two grid periods): \SI{1}{kW} with the margin of the paper and with the margin per mode, \SI{360}{W}. Grey band: mode~1.}
+\label{fig:zvs}
+\end{figure}
+
+Fig.~\ref{fig:edgecurrent} (left) shows the current at every edge of a grid period. In mode~2 the current is at most \eqref{eq:ipdt}: on it at the edges before the zero crossing, up to \SI{1.5}{A} below it at the edges after the zero crossing. The margin of the paper equals the dead-time condition, with nothing to spare, so the current reverses before or near the end of the dead time and the voltage swings back partly (10 to \SI{30}{\percent} of the blocked voltage at the turn-on, Fig.~\ref{fig:zvs}). In mode~1 the current at the edge is about zero from \ang{45} to \ang{55}, below even the \SIrange{2.3}{2.5}{A} of \eqref{eq:ipzvs}: there the turn-on is hard, the voltage of the half bridge changes only when the gate turns on, one dead time after the turn-off, and this delay moves the current of the whole period, so that in steady state the current at the edge is near zero instead of the lossless \SI{-2.4}{A}. From \ang{55} the current grows quickly with the angle (the arcsine of \eqref{eq:phi1} is saturated from \ang{52}) and crosses the dead-time condition at about \ang{60}; from there to the peak the turn-on is soft. Near the zero crossing the blocked voltage is small (below \SI{100}{V} at \ang{18}) and the hard turn-ons there cost little energy.
+
+\subsection{A margin per mode}
+\label{sec:margin}
+
+The two cases of \eqref{eq:ipdt} suggest one margin per mode: \eqref{eq:ipzvs} with \SI{1.0}{nF} in mode~2, where it already is the dead-time condition, and
+\begin{equation}
+I_{p,1} = \Ipz + \nV\,\frac{\td}{L_k}
+\end{equation}
+in mode~1, which is \eqref{eq:ipdt} for $C_{eq} = \td^2/(4L_k)$. The twin has it as an option (\code{zvs\_dt = 1}); it is not in the model, which follows the paper. The mode is still chosen with \eqref{eq:ipzvs}, then in mode~1 $x$ and $y$ are computed again with $I_{p,1}$ in \eqref{eq:phi1}. It is a first try: near the mode boundary the second calculation can give a slightly negative $x$, a short zero level that mode~1 does not assume.
+
+\begin{table}[htb]
+\centering
+\caption{ZVS and distortion at \SI{1}{kW} for four settings (twin, window \SIrange{0.06}{0.10}{s}): the margin of the paper as in the model, the margin of Fig.~7 of the paper, a shorter dead time, and the margin per mode.}
+\label{tab:zvs1k}
+\small
+\begin{tabular}{@{}lllll@{}}
+\toprule
+\SI{1}{kW} & paper, \SI{1.0}{nF} (model) & Fig.~7, \SI{4.1}{nF} & $\td = \SI{100}{ns}$ & margin per mode \\
+\midrule
+efficiency ($t_c = \SI{25}{ns}$) & \SI{95.4}{\percent} & \SI{96.0}{\percent} & \SI{95.8}{\percent} & \SI{95.8}{\percent} \\
+power factor & 0.994 & 0.996 & 0.997 & 0.996 \\
+THD of the grid current & \SI{7.1}{\percent} & \SI{6.2}{\percent} & \SI{2.2}{\percent} & \SI{4.3}{\percent} \\
+hard turn-ons, primary & \SI{17.0}{\percent} (\ang{4}--\ang{60}) & \SI{1.1}{\percent} (\ang{4}--\ang{7}) & \SI{10.8}{\percent} (\ang{4}--\ang{56}) & \SI{4.6}{\percent} (\ang{4}--\ang{16}) \\
+hard turn-ons, S5 and S6 & none & \SI{14.0}{\percent} (\ang{38}--\ang{52}) & \SI{1.2}{\percent} & \SI{4.9}{\percent} (\ang{47}--\ang{54}) \\
+mode 1 from & \ang{45} & \ang{51} & \ang{46} & \ang{47} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:zvs1k} and Figs.~\ref{fig:edgecurrent} (right) and~\ref{fig:zvs} (middle) give the result at \SI{1}{kW}. With the margin per mode the current at the edges of mode~1 stays close to \eqref{eq:ipdt} (\SIrange{5.4}{7.4}{A} from \ang{50} to \ang{55}; where it is a little below, the voltage swings back only partly), the hard turn-ons of the primary fall from \SI{17}{\percent} to \SI{4.6}{\percent} (all left near the zero crossing, at small voltage), the THD falls from \SI{7.1}{\percent} to \SI{4.3}{\percent} and the efficiency rises by \num{0.4} points. S5 and S6 now turn on hard in \ang{47}--\ang{54}, where $x$ is small and their edge comes right after the one of the primary. The margin of Fig.~7 of the paper, used in both modes, also makes the primary soft in mode~1, but it moves the edges of mode~2 too, and S5 and S6 turn on hard in \ang{38}--\ang{52} (the lossless check of Fig.~7 predicts \ang{41}--\ang{53}). At \SI{360}{W} the converter stays in mode~2 and the margin per mode changes nothing; there the hard turn-ons of S5 and S6 near the peak (\SI{19.5}{\percent}, \ang{72}--\ang{90}) remain, as in the paper.
+
+% =====================================================================================================
+\section{Distortion of the grid current}
+\label{sec:distortion}
+
+The current shape comes from the modulation only, and the modulation assumes ideal edges. A real edge comes either when the outgoing switch turns off, if the current charges the output capacitances in the right direction, or when the incoming switch turns on, one dead time later, if it does not. Near the zero crossing the secondary pulses are only a few hundred nanoseconds long (\SI{203}{ns} at \ang{1.8} at \SI{1}{kW}), so a delay of up to \SI{200}{ns} changes the transferred current a lot. With \SI{100}{ns} of dead time the THD falls from \SI{7.1}{\percent} to \SI{2.2}{\percent} at \SI{1}{kW} and from \SI{16.7}{\percent} to \SI{8.8}{\percent} at \SI{360}{W} (Tables~\ref{tab:zvs1k} and~\ref{tab:zvs360}). At \SI{360}{W} the top of the current is also flattened from \ang{72}, where S5 and S6 lose ZVS. A correction of $x$ and $y$ by the expected delay of each edge, a dead-time compensation for this modulation, is a possible improvement.
+
+\begin{table}[htb]
+\centering
+\caption{The same settings at \SI{360}{W} (mode~2 over the whole period: the margin per mode gives the same result as the model).}
+\label{tab:zvs360}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+\SI{360}{W} & paper, \SI{1.0}{nF} (model) & Fig.~7, \SI{4.1}{nF} & $\td = \SI{100}{ns}$ \\
+\midrule
+efficiency ($t_c = \SI{25}{ns}$) & \SI{95.1}{\percent} & \SI{95.1}{\percent} & \SI{94.9}{\percent} \\
+power factor & 0.970 & 0.970 & 0.978 \\
+THD of the grid current & \SI{16.7}{\percent} & \SI{14.2}{\percent} & \SI{8.8}{\percent} \\
+hard turn-ons, primary & \SI{2.6}{\percent} & \SI{0.2}{\percent} & \SI{3.5}{\percent} \\
+hard turn-ons, S5 and S6 & \SI{19.5}{\percent} (\ang{72}--\ang{90}) & \SI{20.4}{\percent} (\ang{72}--\ang{90}) & \SI{17.6}{\percent} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The grid current also carries an oscillation at about \SI{7}{kHz}, up to \SI{0.7}{A} in mode~1 at \SI{1}{kW} (Fig.~\ref{fig:lineperiod}): the resonance of $L_1$ with $C_1$ and $C_2$ in series, \SI{7.1}{kHz}, excited at the mode changes. Only the estimated resistances of the filter (\SI{70}{m\ohm} in all) damp it: its quality factor is about 60 and it decays in about \SI{3}{ms}, \ang{50} of the grid. In the prototype the grid impedance and the losses of $L_1$ add damping; the filter itself has little.
+
+% =====================================================================================================
+\section{Summary}
+\label{sec:summary}
+
+\begin{itemize}
+\item The modulation of the paper follows from the switching-period currents \eqref{eq:m1i}--\eqref{eq:m2p}: the current reference fixes a circle (mode~1) or a hyperbola (mode~2) in the $x$--$y$ plane, and the ZVS boundary of the primary fixes the point on it. An implementation needs the saturation of the arcsine, the clamp of the angle of mode~2 and a value for $C_{eq}$, which the paper does not give.
+\item The model (Foundation Simscape, control and PWM in MATLAB Function blocks) reproduces the power factor, the output ripple and the mode map of the paper within a few per cent; its efficiency is above the measured one once the numerical loss of the solver (\num{1.7} points at \SI{25}{ns}) is removed.
+\item The ZVS margin of the primary is set by the dead time: the current at the edge must not reverse before the gate turns on, \eqref{eq:ipdt}. In mode~2 the margin of the paper with $C_{eq} = \td^2/(4L_k) = \SI{1.0}{nF}$ is exactly this condition; in mode~1 the secondary is at $-V_{dc}$ during the edge and the margin must be 2.1 to 2.5 times larger. With the margin of the paper the primary turns on hard at full voltage in the first \ang{15} of mode~1 at \SI{1}{kW}.
+\item A margin per mode, tested in the twin, keeps the primary soft in mode~1 and lowers the THD from \SI{7.1}{\percent} to \SI{4.3}{\percent} at \SI{1}{kW}; S5 and S6 then turn on hard in a few degrees at the start of mode~1. It is not in the model yet.
+\item Most of the distortion of the grid current comes from the edges that wait for the dead time; \SI{100}{ns} of dead time gives \SI{2.2}{\percent} THD at \SI{1}{kW}. The input filter resonance (\SI{7.1}{kHz}) is lightly damped and visible on the grid current in mode~1.
+\end{itemize}
+
+{\small
+\raggedright
+\begin{thebibliography}{9}
+\bibitem{sha2021} D.~Sha, D.~Zhang, J.~Zhang, ``A single-stage dual-active-bridge AC--DC converter employing mode transition based on real-time calculation,'' \emph{IEEE Trans. Power Electron.}, vol.~36, no.~9, pp.~10081--10088, Sept.~2021.
+\bibitem{jauch2012} F.~Jauch, J.~Biela, ``Single-phase single-stage bidirectional isolated ZVS AC-DC converter with PFC,'' in \emph{Proc. 15th Int. Power Electronics and Motion Control Conf. (EPE/PEMC)}, 2012.
+\bibitem{everts2014} J.~Everts, F.~Krismer, J.~Van den Keybus, J.~Driesen, J.~W.~Kolar, ``Optimal ZVS modulation of single-phase single-stage bidirectional DAB AC--DC converters,'' \emph{IEEE Trans. Power Electron.}, vol.~29, no.~8, pp.~3954--3970, 2014.
+\bibitem{dedoncker1991} R.~W.~De~Doncker, D.~M.~Divan, M.~H.~Kheraluwala, ``A three-phase soft-switched high-power-density DC/DC converter for high-power applications,'' \emph{IEEE Trans. Ind. Appl.}, vol.~27, no.~1, pp.~63--73, 1991.
+\bibitem{ciobotaru2006} M.~Ciobotaru, R.~Teodorescu, F.~Blaabjerg, ``A new single-phase PLL structure based on second order generalized integrator,'' in \emph{Proc. IEEE PESC}, 2006.
+\end{thebibliography}
+}
+
+\end{onehalfspace}
+\end{document}

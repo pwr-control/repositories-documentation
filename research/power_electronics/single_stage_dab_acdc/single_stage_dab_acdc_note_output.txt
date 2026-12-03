@@ -1,0 +1,42 @@
+1. ZVS margin of the primary: (7) of the paper and the dead-time condition
+   t_dead^2/(4 Lk) = 1.000 nF: (7) with this Ceq_ac is the dead-time condition of mode 2
+     45 deg, |vac| 220.0 V: (7) 1.0 nF 2.20 A, 4.1 nF 4.45 A; dead time: mode 2 2.20 A, mode 1 5.56 A = 0.0253 |vac|
+     55 deg, |vac| 254.9 V: (7) 1.0 nF 2.55 A, 4.1 nF 5.16 A; dead time: mode 2 2.55 A, mode 1 5.91 A = 0.0232 |vac|
+     90 deg, |vac| 311.1 V: (7) 1.0 nF 3.11 A, 4.1 nF 6.30 A; dead time: mode 2 3.11 A, mode 1 6.47 A = 0.0208 |vac|
+   2 Qoss/t_dead of the primary (2 x 200 pF linear): charge 1.24e-07 C at the peak, edge in 41 ns with 2.5 A at 55 deg
+
+2. Lossless switching periods at 1 kW (A = 0.0812, margin of the paper, Ceq_ac 1.0 nF)
+     50 deg: mode 1, x 0.0177, y 0.3440, positive secondary pulse from 1.56 to 5.18 us, i0 = -2.35 A (target -Ip of (7) = -2.38 A)
+     30 deg: mode 2, x -0.0482, y 0.2612, positive secondary pulse from 2.39 to 4.52 us, i0 = -1.54 A (target -Ip of (7) = -1.56 A)
+
+3. Current of the primary at its edges, twin at 1 kW, 0.08-0.10 s (one grid period, every edge)
+   paper: 3836 edges, current below the dead-time condition at 60.1 % of them (mode 1: 34.9 %, mode 2: 86.3 %); below between 3.6 and 63.0 deg
+      after the zero crossing,  30.0 deg: mode 2, current at the edge   0.36 A, dead-time condition  1.55 A, (7) with 1.0 nF  1.55 A
+      after the zero crossing,  47.0 deg: mode 1, current at the edge  -0.13 A, dead-time condition  5.65 A, (7) with 1.0 nF  2.29 A
+      after the zero crossing,  50.0 deg: mode 1, current at the edge  -0.51 A, dead-time condition  5.75 A, (7) with 1.0 nF  2.39 A
+      after the zero crossing,  55.0 deg: mode 1, current at the edge   1.52 A, dead-time condition  5.91 A, (7) with 1.0 nF  2.55 A
+      after the zero crossing,  60.0 deg: mode 1, current at the edge   5.91 A, dead-time condition  6.06 A, (7) with 1.0 nF  2.70 A
+      after the zero crossing,  70.0 deg: mode 1, current at the edge  10.75 A, dead-time condition  6.30 A, (7) with 1.0 nF  2.94 A
+      after the zero crossing,  89.0 deg: mode 1, current at the edge  13.28 A, dead-time condition  6.44 A, (7) with 1.0 nF  3.08 A
+      before the zero crossing,  30.0 deg: mode 2, current at the edge   1.41 A, dead-time condition  1.56 A, (7) with 1.0 nF  1.56 A
+      before the zero crossing,  47.0 deg: mode 1, current at the edge   0.65 A, dead-time condition  5.61 A, (7) with 1.0 nF  2.25 A
+      before the zero crossing,  50.0 deg: mode 1, current at the edge  -0.19 A, dead-time condition  5.76 A, (7) with 1.0 nF  2.40 A
+      before the zero crossing,  55.0 deg: mode 1, current at the edge  -0.06 A, dead-time condition  5.92 A, (7) with 1.0 nF  2.56 A
+      before the zero crossing,  60.0 deg: mode 1, current at the edge   4.80 A, dead-time condition  6.05 A, (7) with 1.0 nF  2.69 A
+      before the zero crossing,  70.0 deg: mode 1, current at the edge   9.82 A, dead-time condition  6.29 A, (7) with 1.0 nF  2.93 A
+      before the zero crossing,  89.0 deg: mode 1, current at the edge  13.45 A, dead-time condition  6.46 A, (7) with 1.0 nF  3.10 A
+   dt   : 3836 edges, current below the dead-time condition at 54.5 % of them (mode 1: 20.4 %, mode 2: 86.4 %); below between 3.6 and 63.7 deg
+      after the zero crossing,  30.0 deg: mode 2, current at the edge   0.74 A, dead-time condition  1.55 A, (7) with 1.0 nF  1.55 A
+      after the zero crossing,  47.0 deg: mode 2, current at the edge   1.40 A, dead-time condition  2.27 A, (7) with 1.0 nF  2.27 A
+      after the zero crossing,  50.0 deg: mode 1, current at the edge   5.93 A, dead-time condition  5.70 A, (7) with 1.0 nF  2.34 A
+      after the zero crossing,  55.0 deg: mode 1, current at the edge   5.36 A, dead-time condition  5.88 A, (7) with 1.0 nF  2.52 A
+      after the zero crossing,  60.0 deg: mode 1, current at the edge   5.47 A, dead-time condition  6.04 A, (7) with 1.0 nF  2.68 A
+      after the zero crossing,  70.0 deg: mode 1, current at the edge   9.60 A, dead-time condition  6.28 A, (7) with 1.0 nF  2.92 A
+      after the zero crossing,  89.0 deg: mode 1, current at the edge  12.26 A, dead-time condition  6.46 A, (7) with 1.0 nF  3.10 A
+      before the zero crossing,  30.0 deg: mode 2, current at the edge   1.02 A, dead-time condition  1.56 A, (7) with 1.0 nF  1.56 A
+      before the zero crossing,  47.0 deg: mode 2, current at the edge   1.44 A, dead-time condition  2.28 A, (7) with 1.0 nF  2.28 A
+      before the zero crossing,  50.0 deg: mode 1, current at the edge   7.44 A, dead-time condition  5.75 A, (7) with 1.0 nF  2.39 A
+      before the zero crossing,  55.0 deg: mode 1, current at the edge   6.45 A, dead-time condition  5.91 A, (7) with 1.0 nF  2.55 A
+      before the zero crossing,  60.0 deg: mode 1, current at the edge   5.93 A, dead-time condition  6.06 A, (7) with 1.0 nF  2.70 A
+      before the zero crossing,  70.0 deg: mode 1, current at the edge   9.09 A, dead-time condition  6.29 A, (7) with 1.0 nF  2.93 A
+      before the zero crossing,  89.0 deg: mode 1, current at the edge  12.28 A, dead-time condition  6.47 A, (7) with 1.0 nF  3.11 A
