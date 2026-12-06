@@ -1,0 +1,21 @@
+% Neutral-point balancing, variant 0: subsystem dclink_balancing (Davide, December 2026), Figure fig:np_v0.
+\begin{tikzpicture}[cd]
+  \node[sum] (s) at (0.45,0) {};
+  \node[blk, minimum width=8mm] (x) at (2.3,0) {$\times$};
+  \node[blk, minimum width=17mm] (lp) at (-0.1,-1.55) {low-pass\\$\tau_i = 20$\,ms};
+  \node[blk, minimum width=12mm] (sg) at (2.3,-1.55) {sign};
+  \node[blk, minimum width=29mm, minimum height=12mm] (pi) at (5.4,0) {PI (Fig.~\ref{fig:pi})\\$k\ped{p} = 0.374$, $k\ped{i} = 2.94$\,s$^{-1}$\\limit $\pm 0.15$};
+  \node[blk, minimum width=11mm] (mx) at (8.65,0) {$[m\ped{b};\, c]$};
+  \draw[<-] (s.west) -- ++(-5mm,0) node[sl, left] {$u_1$};
+  \draw[<-] (s.north) -- ++(0,4mm) node[sl, above] {$u_2$};
+  \sgn{s}{-150}{+} \sgn{s}{60}{-}
+  \draw[->] (s) -- (x);
+  \draw[<-] (lp.west) -- ++(-5mm,0) node[sl, left] {$i\ped{b}$};
+  \draw[->] (lp) -- node[sl, above] {$i\ped{f}$} (sg);
+  \draw[->] (sg) -- (x);
+  \draw[->] (x) -- node[sl, above] {$u$} (pi);
+  \draw[<-] (pi.north) -- ++(0,4mm) node[sl, above] {$u\ped{ref} = 0$};
+  \draw[->] (pi) -- node[sl, above] {$c$} (mx);
+  \draw[<-] (mx.north) -- ++(0,4mm) node[sl, above] {$m\ped{b}$};
+  \draw[->] (mx.east) -- ++(6mm,0) node[sl, right] {$m_{12}$};
+\end{tikzpicture}

@@ -1,0 +1,23 @@
+% Three-level modulator of the ripple port: library block single_phase_three_levels_PWM_modulator with the input
+% m12 = [m_b; c] (block leg_references) and the phase-disposition comparison of each leg (Figure fig:pwm3).
+\begin{tikzpicture}[cd]
+  \node[blk, minimum width=21mm, minimum height=29mm] (lr) at (1.2,0) {leg\\references\\[1mm] $r_1 = m\ped{b} + c$\\$r_2 = -m\ped{b} + c$};
+  \node[blk, minimum width=17mm] (f1) at (4.1,1.05) {$\dfrac{1}{t\ped{c}s + 1}$};
+  \node[blk, minimum width=17mm] (f2) at (4.1,-1.05) {$\dfrac{1}{t\ped{c}s + 1}$};
+  \node[blk, minimum width=14mm] (l1) at (6.35,1.05) {limit\\$\pm 1$};
+  \node[blk, minimum width=14mm] (l2) at (6.35,-1.05) {limit\\$\pm 1$};
+  \node[pblk, minimum width=13mm, minimum height=9mm] (car) at (8.35,0) {carrier\\0\ldots1, 5\,kHz};
+  \node[blk, minimum width=25mm] (c1) at (10.65,1.05) {three-level\\comparison\\dead time 1\,\textmu s};
+  \node[blk, minimum width=25mm] (c2) at (10.65,-1.05) {three-level\\comparison\\dead time 1\,\textmu s};
+  \draw[<-] (lr.west) -- ++(-5mm,0) node[sl, left] {$m_{12}$};
+  \draw[->] (lr.east |- f1) -- node[sl, above] {$r_1$} (f1);
+  \draw[->] (lr.east |- f2) -- node[sl, above] {$r_2$} (f2);
+  \draw[->] (f1) -- (l1); \draw[->] (f2) -- (l2);
+  \draw[->] (l1) -- (c1); \draw[->] (l2) -- (c2);
+  \node[pt] (C) at (10.65,0) {};
+  \draw (car) -- (C);
+  \draw[->] (C) -- (c1.south);
+  \draw[->] (C) -- (c2.north);
+  \draw[->] (c1.east) -- ++(6mm,0) node[sl, right] {leg 1: $Q_1 \ldots Q_4$};
+  \draw[->] (c2.east) -- ++(6mm,0) node[sl, right] {leg 2: $Q_5 \ldots Q_8$};
+\end{tikzpicture}

@@ -1,16 +1,26 @@
 #!/usr/bin/env python3
-"""Design check of single_phase_afe.slx (modelization-and-control, foundations_of_power_electronics/single_phase_afe).
+"""Design check of single_phase_afe.slx (modelization-and-control,
+foundations_of_power_electronics/single_phase_afe_with_active_power_decoupling), rev. 01, December 2026.
 
-Companion of init_model.m: the numbers below are the ones of the init (param.*). The script prints
+Companion of init_model.m: the numbers below are the ones of the init (param.*) of the model on dev 3bec8f9:
+buffer of two 7.2 mF halves (3.6 mF in series) at 1500 V with two T-type legs, LCL filter with the 250 uH
+converter-side inductor, the 200 uF capacitor and the 250 uH grid-side inductor, grid behind the short-circuit
+impedance of a 1 MVA transformer (ucc 5 %, ur 1 %), and a DC current source that INJECTS 275 kW into the
+DC link (the AFE works as an inverter). The script prints
   1. the ratings and the passive components (DC link, LCL filter, ripple port) against the single-phase
      power pulsation at 2f;
   2. the loop analyses in the frequency domain: grid current loop (dq vector PI seen from the stationary frame,
-     LCL plant with the converter-side current), DC-link voltage loop, buffer current loop, buffer voltage loop,
-     and the envelope (dq) dynamics of the 100 Hz ripple loop;
-  3. an averaged time-domain simulation (no switching, ideal PLL) of the DC-link side with the discrete control
-     loops of the model at ts = 100 us: load ramp, ripple loop enabled at 0.5 s, THD of the grid current before
-     and after the decoupling,
-and writes the figures to ./figures (PDF and PNG). Run: python3 single_phase_afe_design_check.py [--no-sim]
+     LCL plant with the converter-side current), PLL, DC-link voltage loop, buffer current loop, buffer voltage
+     loop, and the envelope (dq) dynamics of the 100 Hz ripple loop;
+  3. the neutral-point balancing of the split buffer: plant gain, PI design, and the effective gain of the
+     variant dclink_balancing, whose current sign comes after a 20 ms low-pass;
+  4. an averaged time-domain simulation (no switching, ideal PLL, balanced buffer halves) of the DC-link side
+     with the discrete control loops of the model at ts = 100 us: source ramp, ripple loop enabled at 0.5 s,
+     THD of the grid current before and after the decoupling,
+and writes the figures of the note to ./figures (vector PDF): the power pulsation and the Bode diagrams of the
+grid-side loops and of the ripple-port loops. The figures of the averaged simulation are written only with
+--sim-figures (the note shows the switching model instead, see single_phase_afe_switching_results.py).
+Run: python3 single_phase_afe_design_check.py [--no-sim] [--sim-figures] [--png]
 Dependencies: numpy, scipy, matplotlib.
 """
 import os, sys, math
@@ -22,12 +32,25 @@ import matplotlib.pyplot as plt
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIG = os.path.join(HERE, 'figures')
 os.makedirs(FIG, exist_ok=True)
-plt.rcParams.update({'font.size': 9, 'axes.grid': True, 'grid.alpha': 0.4, 'figure.dpi': 110})
+# same look as single_phase_afe_switching_results.py: neutral ink for the first series, then the validated
+# categorical slots blue and orange; every series also has its own line style (gray-scale print)
+INK = '#191919'
+C1, C2 = '#257de0', '#f47230'
+REF = '#888888'
+plt.rcParams.update({
+    'font.size': 8, 'axes.labelsize': 8, 'axes.titlesize': 8, 'legend.fontsize': 7.5, 'xtick.labelsize': 7.5,
+    'ytick.labelsize': 7.5, 'axes.linewidth': 0.6, 'axes.edgecolor': '#666666', 'xtick.color': '#444444',
+    'ytick.color': '#444444', 'axes.grid': True, 'grid.color': '#d9d9d9', 'grid.linewidth': 0.5,
+    'legend.frameon': False, 'lines.linewidth': 0.9, 'figure.dpi': 110, 'savefig.bbox': 'tight',
+    'savefig.pad_inches': 0.02, 'pdf.fonttype': 42,
+})
+W_FULL = 6.3                                   # [in] text width of the note (16 cm)
 
 
 def savefig(fig, name):
     fig.savefig(os.path.join(FIG, name + '.pdf'))
-    fig.savefig(os.path.join(FIG, name + '.png'), dpi=150)
+    if '--png' in sys.argv:
+        fig.savefig(os.path.join(FIG, name + '.png'), dpi=150)
     plt.close(fig)
 
 
@@ -38,19 +61,29 @@ f_nom = 50.0; w = 2*math.pi*f_nom
 fpwm = 5e3; ts = 1/(2*fpwm); tc = 1e-6; dead_time = 1e-6
 U_ll = 690.0                                   # [V] rms grid voltage between the two phases
 P_nom = 225e3                                  # [W] AFE rating
-P_load = 275e3                                 # [W] load of the model (current source on the DC link)
+P_load = 275e3                                 # [W] DC current source of the model (it injects: the AFE inverts)
 # legacy bases of the library single-phase data set
 us_nom = U_ll*1.35*0.9/math.sqrt(2); is_nom = P_nom/us_nom
 udc_nom = 2/math.sqrt(3)*1.1*U_ll*math.sqrt(2)
 ubez = us_nom*math.sqrt(2); ibez = is_nom*math.sqrt(2)
 # passives
 Cdc = 7.2e-3/3; L1 = 250e-6; L2 = 250e-6; R1 = 157*0.05*500e-6/2; R2 = R1; Cf = 200e-6; Rcf = 50e-3
-Lt = L1 + L2; Rt = R1 + R2
-Cb = 7.2e-3/2; Lb = 2*250e-6; Rb = 2*4e-3; Vb_ref = 2000.0; ib_bez = 750.0
+# transformer short-circuit impedance per phase (grid_emulator_param: 1 MVA, ucc 5 %, ur 1 %); the AFE is between
+# phases a and b, so two of them are in series with the grid-side inductor
+S_tr = 1e6; Z_tr = U_ll**2/S_tr
+Rtr = 0.01*Z_tr; Ltr = math.sqrt(0.05**2 - 0.01**2)*Z_tr/w
+L2g = L2 + 2*Ltr; R2g = R2 + 2*Rtr
+Lt = L1 + L2g; Rt = R1 + R2g                     # series inductance seen by the bridge (averaged model, no Cf)
+Cb_half = 7.2e-3; Cb = Cb_half/2                 # two halves of 7.2 mF in series (param.afe.buffer.C = 3.6 mF)
+Lb = 2*250e-6; Rb = 2*4e-3; Vb_ref = 1500.0; ib_bez = 750.0
+# neutral-point balancing (private/np_balancing_param)
+K_np = ib_bez/(Cb_half*udc_nom); f_np = 5.0
+kp_np = 2*math.pi*f_np/K_np; ki_np = kp_np*2*math.pi*f_np/4; c_lim = 0.15; tau_i_np = 20e-3
 # control
 kp_udc, ki_udc, i_ref_lim, tau_udc_ref = 2.0, 35.0, 1.65, 20e-3
 kp_i, ki_i, u_lim = 0.5, 45.0, 1.0
 fht_delta = 0.05
+kp_pll, ki_pll = 1.0, 80.0                    # pll_stageB: PI on the normalized eta, output omega in pu
 kp_apd, ki_apd, lim_apd, t_apd = 1.0, 18.0, 1.0, 0.5
 kp_bu, ki_bu, lim_bu, tau_b_ref = 2.0, 18.0, 1.0, 20e-3
 kp_bi, ki_bi, lim_bi = 1.0, 18.0, 1.0
@@ -80,11 +113,13 @@ print(f'rating {P_nom/1e3:.0f} kW: {I_nom:.1f} A rms = {I_pk:.1f} A peak = {I_pk
 u_conv = math.sqrt(U_pk**2 + (w*Lt*I_pk)**2)
 m_nom = u_conv/udc_nom
 f_res = math.sqrt((L1 + L2)/(L1*L2*Cf))/2/math.pi
+f_res_tr = math.sqrt((L1 + L2g)/(L1*L2g*Cf))/2/math.pi
 f_lc1 = 1/(2*math.pi*math.sqrt(L1*Cf))
 q_cf = U_ll**2*w*Cf
 di_sw = udc_nom/(8*fpwm*L1)                     # unipolar modulation: ripple at 2 fpwm, worst case m = 0.5
 print(f'converter voltage at {P_nom/1e3:.0f} kW: {u_conv:.0f} V peak -> modulation index {m_nom:.3f} (limit u_lim = {u_lim}); at {P_load/1e3:.0f} kW: {math.sqrt(U_pk**2 + (w*Lt*I_load_pk)**2)/udc_nom:.3f}')
-print(f'LCL: L1 = {L1*1e6:.0f} uH, Cf = {Cf*1e6:.0f} uF ({q_cf/P_nom*100:.1f} % of Pnom), L2 = {L2*1e6:.0f} uH; f_res = {f_res:.0f} Hz (fs/6 = {2*fpwm/6:.0f} Hz), f(L1,Cf) = {f_lc1:.0f} Hz; X_Lt = {w*Lt/(ubez/ibez)*100:.1f} % of Zbez')
+print(f'transformer per phase: {Ltr*1e6:.1f} uH, {Rtr*1e3:.2f} mOhm (two in series between a and b: {2*Ltr*1e6:.1f} uH)')
+print(f'LCL: L1 = {L1*1e6:.0f} uH, Cf = {Cf*1e6:.0f} uF ({q_cf/P_nom*100:.1f} % of Pnom), L2 = {L2*1e6:.0f} uH; f_res = {f_res:.0f} Hz stiff grid, {f_res_tr:.0f} Hz with the transformer (fs/6 = {2*fpwm/6:.0f} Hz), f(L1,Cf) = {f_lc1:.0f} Hz; X_Lt = {w*Lt/(ubez/ibez)*100:.1f} % of Zbez')
 print(f'converter-side switching ripple (unipolar, 2 fpwm): {di_sw:.0f} A pk-pk worst case = {di_sw/I_pk*100:.0f} % of the peak current')
 print(f'dead time {dead_time*1e6:.1f} us vs FF1200R17IP5 td_off + tf = {1.25 + 0.49:.2f} us; dead-time voltage error {dead_time*2*fpwm*udc_nom:.0f} V (unipolar, 2 commutations per period per leg)')
 
@@ -97,21 +132,29 @@ Ib_ac = P_nom/udc_nom
 m_b = udc_nom/Vb_ref
 uL_b = 2*w*Lb*Ib_ac
 Cb_10 = E_rip/(0.5*((1.05*Vb_ref)**2 - (0.95*Vb_ref)**2))
-Cb_1500 = E_rip/(0.5*((1.05*1500)**2 - (0.95*1500)**2))
+Cb_2000 = E_rip/(0.5*((1.05*2000)**2 - (0.95*2000)**2))
 print(f'power pulsation at 2f: {I_ripple:.0f} A amplitude into the DC link, udc ripple {dU:.0f} V = {dU/udc_nom*100:.1f} % (capacitor alone, {Cdc*1e3:.1f} mF), Cdc rms current {I_ripple/math.sqrt(2):.0f} A')
 print(f'at {P_load/1e3:.0f} kW: {P_load/udc_nom:.0f} A, {P_load/(2*w*Cdc*udc_nom):.0f} V = {P_load/(2*w*Cdc*udc_nom)/udc_nom*100:.1f} %')
 print(f'energy to buffer: {E_rip:.0f} J pk-pk ({P_load/w:.0f} J at {P_load/1e3:.0f} kW); buffer {Cb*1e3:.1f} mF at {Vb_ref:.0f} V = {0.5*Cb*Vb_ref**2:.0f} J -> swing {Vb_min:.0f}-{Vb_max:.0f} V ({(Vb_max - Vb_min)/Vb_ref*100:.1f} %)')
-print(f'buffer current {Ib_ac:.0f} A peak at 100 Hz = {Ib_ac/ib_bez:.2f} pu of {ib_bez:.0f} A; modulation index of the ripple port {m_b:.2f}; {uL_b:.0f} V on the {Lb*1e6:.0f} uH at 100 Hz; switching ripple {Vb_ref/(8*fpwm*Lb):.0f} A pk-pk worst case')
-print(f'buffer capacitor for a +-5 % swing: {Cb_10*1e3:.2f} mF at {Vb_ref:.0f} V, {Cb_1500*1e3:.2f} mF at 1500 V')
-print(f'1700 V class module (FF1200R17IP5) on the ripple port at {Vb_ref:.0f} V: {Vb_ref/1700*100:.0f} % of the blocking voltage')
+# three-level port (two T-type legs, phase-disposition carrier, references m and -m): for m > 0.5 the bridge voltage
+# steps between u_b/2 and u_b at 2 fpwm, ripple u_b (2m - 1)(1 - m)/(2 fpwm L), largest at m = 0.75: u_b/(16 fpwm L)
+di_b3 = Vb_ref*(2*m_b - 1)*(1 - m_b)/(2*fpwm*Lb)
+print(f'buffer current {Ib_ac:.0f} A peak at 100 Hz = {Ib_ac/ib_bez:.2f} pu of {ib_bez:.0f} A; modulation index of the ripple port {m_b:.2f}; {uL_b:.0f} V on the {Lb*1e6:.0f} uH at 100 Hz; '
+      f'switching ripple of the three-level port {di_b3:.0f} A pk-pk at m = {m_b:.2f} ({Vb_ref/(16*fpwm*Lb):.1f} A at m = 0.75, the largest; a two-level port would have {Vb_ref/(8*fpwm*Lb):.0f} A)')
+print(f'buffer capacitor for a +-5 % swing: {Cb_10*1e3:.2f} mF at {Vb_ref:.0f} V, {Cb_2000*1e3:.2f} mF at 2000 V')
+Vb_max_l = math.sqrt(Vb_ref**2 + P_load/w/Cb)
+print(f'at {P_load/1e3:.0f} kW: buffer swing {math.sqrt(Vb_ref**2 - P_load/w/Cb):.0f}-{Vb_max_l:.0f} V ({Vb_max_l - math.sqrt(Vb_ref**2 - P_load/w/Cb):.0f} V pk-pk), current {P_load/udc_nom:.0f} A')
+print(f'T-type legs on a {Vb_ref:.0f} V buffer: the outer switches block the whole buffer ({Vb_max_l:.0f} V at the top of the swing = {Vb_max_l/1700*100:.0f} % of a 1700 V device), the inner (neutral-point) switches half of it')
 
 # ============================================================================================================
 # 2. loops in the frequency domain
 # ============================================================================================================
-def margins(L, f):
-    """gain crossover(s) and phase margin, phase crossover and gain margin of the open loop L(jw) on the grid f."""
-    mag = np.abs(L); ph = np.unwrap(np.angle(L))
-    ph_deg = np.degrees(ph)
+def margins(L, f, ph_deg=None):
+    """gain crossover(s) and phase margin, phase crossover and gain margin of the open loop L(jw) on the grid f.
+    ph_deg: continuous phase in degrees, when np.unwrap cannot follow a lightly damped resonance."""
+    mag = np.abs(L)
+    if ph_deg is None:
+        ph_deg = np.degrees(np.unwrap(np.angle(L)))
     out = {}
     idx = np.where(np.diff(np.sign(mag - 1)) != 0)[0]
     out['fc'] = [f[i] for i in idx]
@@ -125,22 +168,33 @@ def margins(L, f):
 f = np.logspace(0, np.log10(5e3), 4000); s = 2j*np.pi*f
 delay = np.exp(-1.5*s*ts)                                  # ZOH (ts/2) + one computation step
 
-# ----- 2a. grid current loop: dq PI -> stationary frame PR, plant = LCL converter-side current (grid = short)
+# ----- 2a. grid current loop: dq PI -> stationary frame PR, plant = LCL converter-side current (grid = short behind
+#            the transformer impedance of the two phases)
 def lcl_plant(s):
-    Z1 = R1 + s*L1; Z2 = R2 + s*L2; Zc = Rcf + 1/(s*Cf)
+    Z1 = R1 + s*L1; Z2 = R2g + s*L2g; Zc = Rcf + 1/(s*Cf)
     return udc_nom/ibez/(Z1 + Z2*Zc/(Z2 + Zc))             # i1_pu / u (u = PI output in pu of udc_nom)
 def l_plant(s):
     return udc_nom/ibez/(Rt + s*Lt)
 C_pr = kp_i + ki_i*s/(s**2 + w**2)                         # dq PI of the symmetric (positive-sequence) component
 L_i_lcl = C_pr*delay*lcl_plant(s)
 L_i_l = C_pr*delay*l_plant(s)
-mi = margins(L_i_lcl, f); mi2 = margins(L_i_l, f)
+# phase of the LCL loop = phase of the L-only loop + angle of the ratio LCL/L (anti-resonance +180 deg, resonance
+# -180 deg): np.unwrap alone can take the two sharp steps the same way and leave the curve 360 deg too high
+ph_i_l = np.degrees(np.unwrap(np.angle(L_i_l)))
+ph_i_lcl = ph_i_l + np.degrees(np.angle(L_i_lcl/L_i_l))
+mi = margins(L_i_lcl, f, ph_i_lcl); mi2 = margins(L_i_l, f)
 print('-' * 100)
 print(f'grid current loop (kp {kp_i}, ki {ki_i}, delay 1.5 ts): crossover {", ".join(f"{x:.0f} Hz" for x in mi["fc"])}, phase margin {", ".join(f"{x:.0f} deg" for x in mi["pm"])} with the LCL; '
       f'{mi2["fc"][0]:.0f} Hz / {mi2["pm"][0]:.0f} deg with L only; gain margin {", ".join(f"{x:.1f} dB at {y:.0f} Hz" for x, y in zip(mi["gm_db"], mi["f180"]))}')
-print(f'  loop gain at the LCL resonance {f_res:.0f} Hz: {20*np.log10(np.abs(L_i_lcl[np.argmin(np.abs(f - f_res))])):.1f} dB')
+print(f'  loop gain at the LCL resonance {f_res_tr:.0f} Hz: {20*np.log10(np.abs(L_i_lcl[np.argmin(np.abs(f - f_res_tr))])):.1f} dB')
 k_i_static = udc_nom/(ibez*Lt); print(f'  static estimate kp*udc_nom/(ibez*Lt)/2pi = {kp_i*k_i_static/2/math.pi:.0f} Hz; PI zero ki/kp = {ki_i/kp_i:.0f} rad/s ({ki_i/kp_i/2/math.pi:.1f} Hz) vs R/L = {Rt/Lt:.1f} rad/s')
 wc_i = 2*math.pi*mi2['fc'][0]
+
+# ----- 2a'. PLL (stage B): eta/|u+| = sin(angle error) ~ angle error; PI -> omega_pu -> x omega_nom -> integrator,
+#            one sample of delay; the first harmonic trackers in front of it are left out (fast: poles -w, -4w)
+L_pll = (kp_pll + ki_pll/s)*w/s*np.exp(-s*ts)
+mp = margins(L_pll, f)
+print(f'PLL (kp {kp_pll}, ki {ki_pll}, on the normalized eta): crossover {mp["fc"][0]:.0f} Hz, phase margin {mp["pm"][0]:.0f} deg (without the FHT in front); PI zero {ki_pll/kp_pll:.0f} rad/s ({ki_pll/kp_pll/2/math.pi:.1f} Hz)')
 
 # ----- 2b. DC-link voltage loop (plant: integrator through the power balance, current loop as first order)
 K_u = 0.5*U_pk*ibez/(Cdc*udc_nom**2)                       # [1/s] d(udc_pu)/dt per pu of current amplitude
@@ -212,27 +266,57 @@ r_env = env_poly_roots()
 r_dom = r_env[np.argsort(-r_env.real)][:2]
 print('  envelope poles with the observer and the buffer current loop dynamics: ' + ', '.join(f'{r.real:.1f}{r.imag:+.1f}j' for r in np.sort_complex(r_env)) + ' rad/s')
 
-# ----- 2f. figure: Bode of the four loops
-fig, ax = plt.subplots(2, 4, figsize=(14, 6), sharex=True)
-for k, (L, name, mg) in enumerate([(L_i_lcl, 'grid current loop (LCL, converter-side current)', mi),
-                                   (L_u, 'DC-link voltage loop', mu),
-                                   (L_bi, 'buffer current loop', mbi),
-                                   (L_bu, 'buffer voltage loop', mbu)]):
-    ax[0, k].semilogx(f, 20*np.log10(np.abs(L)), 'k')
-    if k == 0:
-        ax[0, k].semilogx(f, 20*np.log10(np.abs(L_i_l)), 'k--', lw=0.8, label='L only')
-        ax[0, k].legend(loc='lower left')
-    ax[0, k].axhline(0, color='0.5', lw=0.8)
-    ax[0, k].set_title(name, fontsize=9)
-    ax[0, k].set_ylim(-40, 60)
-    ax[1, k].semilogx(f, np.degrees(np.unwrap(np.angle(L))), 'k')
-    ax[1, k].axhline(-180, color='0.5', lw=0.8)
-    ax[1, k].set_ylim(-360, 90); ax[1, k].set_xlabel('f [Hz]')
-    for fc, pm in zip(mg['fc'][:1], mg['pm'][:1]):
-        ax[0, k].axvline(fc, color='C3', lw=0.8); ax[1, k].axvline(fc, color='C3', lw=0.8)
-        ax[1, k].text(fc*1.1, -330, f'fc = {fc:.0f} Hz\nPM = {pm:.0f} deg', fontsize=8, color='C3')
-ax[0, 0].set_ylabel('|L| [dB]'); ax[1, 0].set_ylabel('phase [deg]')
-fig.tight_layout(); savefig(fig, 'single_phase_afe_loops_bode')
+# ----- 2g. neutral-point balancing of the split buffer
+# average current pushed into the neutral point by the two T-type legs (leg references m + c and -m + c, buffer
+# current i entering leg 1): i_np = (|r2| - |r1|) i = -2 c sign(m) i; C_half d(u1 - u2)/dt = -i_np.
+print('-' * 100)
+print(f'NP balancing: plant d(du_pu)/dt = K_np i_bal_pu, K_np = {ib_bez:.0f}/({Cb_half*1e3:.1f} mF x {udc_nom:.1f} V) = {K_np:.1f} 1/s; '
+      f'PI crossover {f_np:.0f} Hz: kp {kp_np:.3f}, ki {ki_np:.2f} 1/s (zero at {ki_np/kp_np/2/math.pi:.2f} Hz)')
+I_b_pu = P_load/udc_nom/ib_bez
+phi_lpf = math.atan(2*w*tau_i_np)
+g_v0 = 2*(2/math.pi)*I_b_pu*math.cos(phi_lpf)
+print(f'  variant 1 (np_balancing_ctrl): c = k sign(m) sat(i/i_band), k = i_req/(2 mean|i|): i_bal = i_req, loop gain independent of the load')
+print(f'  variant 0 (dclink_balancing): c = PI((u1 - u2) sign(lpf(i))); the {tau_i_np*1e3:.0f} ms low-pass delays the 100 Hz current by {math.degrees(phi_lpf):.1f} deg, '
+      f'so the mean of 2 sign(i_flt) i is 2 (2/pi) I cos(phi) = {g_v0:.4f} pu per unit of c at {I_b_pu*ib_bez:.0f} A peak '
+      f'(variant 1 gives 2 (2/pi) I = {2*(2/math.pi)*I_b_pu:.3f}); the integrator input (u1 - u2) sign(i_flt) changes sign every 5 ms: '
+      f'P-only crossover {kp_np*K_np*g_v0/2/math.pi:.2f} Hz, a DC drain needs |u1 - u2| = i_drain/(kp {kp_np:.3f} x {g_v0:.4f}) '
+      f'= {0.000900/(kp_np*g_v0)*udc_nom:.0f} V for 0.68 A (1 kOhm across one half)')
+
+# ----- 2f. figures: Bode diagrams of the loops, grid side and ripple port (two small figures)
+def bode_pair(ax_mag, ax_ph, L, mg, title, L_alt=None, alt_label=None, ylim_mag=(-40, 60), ph=None):
+    ax_mag.semilogx(f, 20*np.log10(np.abs(L)), color=INK, label='with the LCL' if L_alt is not None else None)
+    ax_ph.semilogx(f, np.degrees(np.unwrap(np.angle(L))) if ph is None else ph, color=INK)
+    if L_alt is not None:
+        ax_mag.semilogx(f, 20*np.log10(np.abs(L_alt)), color=C1, ls='--', label=alt_label)
+        ax_ph.semilogx(f, np.degrees(np.unwrap(np.angle(L_alt))), color=C1, ls='--')
+        ax_mag.legend(loc='lower left')
+    ax_mag.axhline(0, color=REF, lw=0.6)
+    ax_ph.axhline(-180, color=REF, lw=0.6)
+    ax_mag.set_title(title)
+    ax_mag.set_ylim(*ylim_mag)
+    ax_ph.set_ylim(-360, 90)
+    ax_ph.set_yticks([-360, -270, -180, -90, 0, 90])
+    ax_ph.set_xlabel('f [Hz]')
+    ax_mag.set_xlim(f[0], f[-1])
+    fc, pm = mg['fc'][0], mg['pm'][0]
+    for a in (ax_mag, ax_ph):
+        a.axvline(fc, color=REF, lw=0.6, ls='-.')
+    ax_ph.text(fc*1.12, -340, f'$f_c$ = {fc:.0f} Hz\nPM = {pm:.0f}$^\\circ$', fontsize=7.5, color=INK, va='bottom')
+
+
+fig, ax = plt.subplots(2, 2, figsize=(W_FULL, 3.9), sharex='col')
+bode_pair(ax[0, 0], ax[1, 0], L_i_lcl, mi, '(a) grid current loop', L_alt=L_i_l, alt_label='inductor only', ph=ph_i_lcl)
+bode_pair(ax[0, 1], ax[1, 1], L_u, mu, '(b) DC-link voltage loop')
+ax[0, 0].set_ylabel('$|L|$ [dB]'); ax[1, 0].set_ylabel('phase [deg]')
+fig.align_ylabels(ax[:, 0])
+fig.tight_layout(h_pad=0.3, w_pad=0.8); savefig(fig, 'single_phase_afe_bode_grid')
+
+fig, ax = plt.subplots(2, 2, figsize=(W_FULL, 3.9), sharex='col')
+bode_pair(ax[0, 0], ax[1, 0], L_bi, mbi, '(a) buffer current loop')
+bode_pair(ax[0, 1], ax[1, 1], L_bu, mbu, '(b) buffer voltage loop')
+ax[0, 0].set_ylabel('$|L|$ [dB]'); ax[1, 0].set_ylabel('phase [deg]')
+fig.align_ylabels(ax[:, 0])
+fig.tight_layout(h_pad=0.3, w_pad=0.8); savefig(fig, 'single_phase_afe_bode_buffer')
 
 # ============================================================================================================
 # 3. averaged time-domain simulation
@@ -240,34 +324,39 @@ fig.tight_layout(); savefig(fig, 'single_phase_afe_loops_bode')
 def simulate(enable_apd=True, t_end=1.25, dt=10e-6, log_every=5):
     """DC-link side averaged model with the discrete control loops of the model.
     States: i_g (converter current towards the grid), udc, i_b (buffer current from the DC link into the ripple
-    port), V_b (buffer voltage). Ideal PLL, unipolar PWM as a one-step delay + ZOH, no switching ripple, no LCL
-    capacitor. Initial conditions: DC link at the rectified grid peak (diode precharge), buffer precharged at udc,
-    reference filters at the initial values (the model starts both references from zero: see the README)."""
+    port), V_b (buffer voltage, the two halves equal: the averaged three-level legs act as a full bridge).
+    Ideal PLL on u_ab, unipolar PWM as a one-step delay + ZOH, no switching ripple, no LCL capacitor (the series
+    inductance includes the transformer). The DC current source INJECTS its current (as in the model): the AFE
+    works as an inverter. Initial conditions: a clean start, not the one of the model (see the open points of
+    the note): DC link precharged at udc_nom, buffer at its reference (750 V per half, as in the model), the
+    reference filters at these values, the integrator of the grid current PI at the grid voltage and the one
+    of the buffer current PI at the duty offset udc/V_b - udc_pu, so that the run shows the source ramp and
+    the ripple loop and not a start-up transient."""
     n = int(round(t_end/dt)); nctl = int(round(ts/dt))
     # plant
-    i_g = 0.0; udc = U_pk; i_b = 0.0; V_b = udc
-    v_conv = 0.0; m_b = udc/V_b
+    i_g = 0.0; udc = udc_nom; i_b = 0.0; V_b = Vb_ref
+    v_conv = U_pk; m_b = udc/V_b                             # bridge voltage = grid voltage at t = 0
     # controllers
     ref_f = udc/udc_nom; I_udc = 0.0
     fht1 = fht2 = fht_out = 0.0
-    Id_i = Iq_i = 0.0; clip = False
+    Id_i = U_pk/udc_nom; Iq_i = 0.0; clip = False          # grid current PI output = grid voltage at the start
     a11 = 1 - 0.5*w**2*ts**2; a12 = ts - 0.5*fht_delta*w*ts**2
     a21 = -w**2*ts + 0.5*w**2*fht_delta*w*ts**2; a22 = 1 - fht_delta*w*ts + 0.5*(-w**2 + (fht_delta*w)**2)*ts**2
     l1, l2 = Ld_fht
     x_o = v_o = 0.0                                          # derivative observer
     a_ps = 1 + 2*math.pi*ts*2*f_nom; b_ps = 1 - 2*math.pi*ts*2*f_nom; ps_u1 = ps_y1 = 0.0
     Id_a = Iq_a = 0.0
-    refb_f = V_b/udc_nom; I_bu = 0.0; I_bi = 0.0
+    refb_f = V_b/udc_nom; I_bu = 0.0; I_bi = udc/V_b - udc/udc_nom      # buffer current PI at the duty offset
     i_ref_amp = 0.0; i_b_ref = 0.0
     N = n//log_every + 1
-    log = {k: np.zeros(N) for k in ['t', 'i_g', 'udc', 'i_b', 'V_b', 'i_load', 'i_ref', 'd', 'q', 'i_ac_ref', 'ud', 'uq', 'm_b', 'clip', 'm_g']}
+    log = {k: np.zeros(N) for k in ['t', 'i_g', 'udc', 'i_b', 'V_b', 'i_src', 'i_ref', 'd', 'q', 'i_ac_ref', 'ud', 'uq', 'm_b', 'clip', 'm_g']}
     d_det = q_det = 0.0; i_ac_ref = 0.0; ud_a = uq_a = 0.0; m_g = 0.0
     k_log = 0
     for k in range(n):
         t = k*dt
         theta = w*t
         v_g = U_pk*math.cos(theta)
-        i_load = min(P_load/udc_nom, 4*P_load/udc_nom*t)
+        i_src = min(P_load/udc_nom, 4*P_load/udc_nom*t)     # DC source current INTO the DC link
         if k % nctl == 0:
             # ---------------- control step at ts (measurements at the sampling instant)
             udc_pu = udc/udc_nom; i_pu = i_g/ibez; ib_pu = i_b/ib_bez; Vb_pu = V_b/udc_nom
@@ -276,7 +365,7 @@ def simulate(enable_apd=True, t_end=1.25, dt=10e-6, log_every=5):
             e = ref_f - udc_pu
             P_ = kp_udc*e; u = P_ + ki_udc*ts*e + I_udc
             u_sat = max(-i_ref_lim, min(i_ref_lim, u)); I_udc = u_sat - P_
-            i_ref_amp = -u_sat                                 # i_xi_pu_ref (inverter convention: negative = rectifying)
+            i_ref_amp = -u_sat                                 # i_xi_pu_ref (positive = inverting, current in phase with u_ab)
             # virtual beta of the current: first harmonic tracker (C code, Taylor-2 state matrix), beta = -x2/w
             if t < 0.0125:
                 fht1 = fht2 = fht_out = 0.0
@@ -335,12 +424,12 @@ def simulate(enable_apd=True, t_end=1.25, dt=10e-6, log_every=5):
         # ---------------- plant (forward Euler at dt)
         di_g = (v_conv - v_g - Rt*i_g)/Lt
         i_dc_bridge = v_conv*i_g/max(udc, 50.0)              # power balance of the grid bridge (inverter convention)
-        dudc = (-i_dc_bridge - i_load - i_b)/Cdc
+        dudc = (-i_dc_bridge + i_src - i_b)/Cdc
         di_b = (udc - m_b*V_b - Rb*i_b)/Lb
         dV_b = m_b*i_b/Cb
         i_g += dt*di_g; udc += dt*dudc; i_b += dt*di_b; V_b += dt*dV_b
         if k % log_every == 0:
-            for key, val in (('t', t), ('i_g', i_g), ('udc', udc), ('i_b', i_b), ('V_b', V_b), ('i_load', i_load),
+            for key, val in (('t', t), ('i_g', i_g), ('udc', udc), ('i_b', i_b), ('V_b', V_b), ('i_src', i_src),
                              ('i_ref', i_ref_amp), ('d', d_det), ('q', q_det), ('i_ac_ref', i_ac_ref), ('ud', ud_a), ('uq', uq_a), ('m_b', m_b),
                              ('clip', float(clip)), ('m_g', m_g)):
                 log[key][k_log] = val
@@ -390,14 +479,15 @@ if '--no-sim' not in sys.argv:
     log0 = simulate(False, t_end=0.6)
     th0, amp0, fr0, X0 = thd(log0['i_g'][(log0['t'] >= 0.4) & (log0['t'] < 0.6)], log0['t'][(log0['t'] >= 0.4) & (log0['t'] < 0.6)], f_nom)
 
-    # ----- figures
+    # ----- figures of the averaged simulation (not in the note rev. 01): only with --sim-figures
+if '--no-sim' not in sys.argv and '--sim-figures' in sys.argv:
     fig, ax = plt.subplots(3, 1, figsize=(10, 8), sharex=True)
     ax[0].plot(t, log['udc'], 'k', lw=0.6, label='udc'); ax[0].plot(t, log['V_b'], 'C0', lw=0.6, label='buffer voltage')
     ax[0].axhline(udc_nom, color='0.6', lw=0.6, ls='--'); ax[0].axhline(Vb_ref, color='C0', lw=0.6, ls='--')
-    ax[0].set_ylabel('[V]'); ax[0].legend(loc='lower right'); ax[0].set_title('averaged simulation: load ramp to %.0f kW in 0.25 s, ripple loop enabled at %.1f s' % (P_load/1e3, t_apd), fontsize=9)
-    ax[1].plot(t, log['i_b'], 'C1', lw=0.5, label='buffer current (into the ripple port)'); ax[1].plot(t, log['i_load'], 'k', lw=0.8, label='load current')
+    ax[0].set_ylabel('[V]'); ax[0].legend(loc='lower right'); ax[0].set_title('averaged simulation: DC source ramp to %.0f kW in 0.25 s, ripple loop enabled at %.1f s' % (P_load/1e3, t_apd), fontsize=9)
+    ax[1].plot(t, log['i_b'], 'C1', lw=0.5, label='buffer current (into the ripple port)'); ax[1].plot(t, log['i_src'], 'k', lw=0.8, label='DC source current (into the DC link)')
     ax[1].set_ylabel('[A]'); ax[1].legend(loc='upper right')
-    ax[2].plot(t, log['i_g'], 'C2', lw=0.4, label='grid current'); ax[2].plot(t, -log['i_ref']*ibez, 'k', lw=0.8, label='amplitude reference (rectifying)')
+    ax[2].plot(t, log['i_g'], 'C2', lw=0.4, label='grid current (from the AFE)'); ax[2].plot(t, log['i_ref']*ibez, 'k', lw=0.8, label='amplitude reference I*')
     ax[2].set_ylabel('[A]'); ax[2].set_xlabel('t [s]'); ax[2].legend(loc='upper right')
     fig.tight_layout(); savefig(fig, 'single_phase_afe_sim_overview')
 
@@ -429,17 +519,28 @@ if '--no-sim' not in sys.argv:
     ax[1].set_ylabel('[A]'); ax[1].set_xlabel('t [s]'); ax[1].legend()
     fig.tight_layout(); savefig(fig, 'single_phase_afe_sim_ripple_loop')
 
-# ----- figure: the power pulsation and the ideal buffer waveforms (for the note)
+# ----- figure: the power pulsation and the ideal buffer waveforms (for the note), at the operating point of the
+#       simulations (the DC source injects P_load; the AFE delivers it to the grid at unity power factor)
 tt = np.linspace(0, 0.04, 2000)
-# v = U cos(wt), i = I cos(wt): p = U I cos^2(wt) = P (1 + cos(2wt)); the excess p - P goes into the buffer
-p = P_nom*(1 + np.cos(2*w*tt)); e_b = P_nom/(2*w)*np.sin(2*w*tt)
-vb = np.sqrt(Vb_ref**2 + 2*e_b/Cb); ib = P_nom*np.cos(2*w*tt)/udc_nom
-fig, ax = plt.subplots(3, 1, figsize=(7, 6), sharex=True)
-ax[0].plot(tt*1e3, U_pk*np.cos(w*tt)/1e3, 'k', lw=0.8, label='grid voltage [kV]'); ax[0].plot(tt*1e3, I_pk*np.cos(w*tt)/1e3, 'C2', lw=0.8, label='grid current [kA]')
-ax[0].legend(loc='upper right'); ax[0].set_title('single-phase power pulsation at %.0f kW, unity power factor' % (P_nom/1e3), fontsize=9)
-ax[1].plot(tt*1e3, p/1e3, 'k', lw=0.8, label='instantaneous power [kW]'); ax[1].axhline(P_nom/1e3, color='0.5', lw=0.8, ls='--', label='average')
-ax[1].legend(loc='upper right')
-ax[2].plot(tt*1e3, ib, 'C1', lw=0.8, label='buffer current [A]'); ax2 = ax[2].twinx(); ax2.plot(tt*1e3, vb, 'C0', lw=0.8, label='buffer voltage [V]')
-ax[2].set_xlabel('t [ms]'); ax[2].legend(loc='upper left'); ax2.legend(loc='upper right'); ax2.grid(False)
-fig.tight_layout(); savefig(fig, 'single_phase_afe_power_pulsation')
+# u = U cos(wt), i = I cos(wt): p = U I cos^2(wt) = P (1 + cos(2wt)); the part p - P is taken from the buffer
+P_fig = P_load
+p = P_fig*(1 + np.cos(2*w*tt)); e_b = P_fig/(2*w)*np.sin(2*w*tt)
+vb = np.sqrt(Vb_ref**2 - 2*e_b/Cb); ib = -P_fig*np.cos(2*w*tt)/udc_nom   # i_b positive from the DC link into the port
+fig, ax = plt.subplots(4, 1, figsize=(W_FULL, 4.9), sharex=True)
+ax[0].plot(tt*1e3, np.cos(w*tt), color=INK)
+ax[0].set_ylabel('$u_{ab}/U = i/I$'); ax[0].set_ylim(-1.25, 1.25)
+ax[1].plot(tt*1e3, p/1e3, color=INK, label='instantaneous power $p$')
+ax[1].axhline(P_fig/1e3, color=REF, lw=0.8, ls='--', label='mean $P$')
+ax[1].set_ylabel('[kW]'); ax[1].set_ylim(-30, 720); ax[1].legend(loc='upper right', ncol=2)
+ax[2].plot(tt*1e3, ib, color=INK)
+ax[2].set_ylabel('$i_\\mathrm{b}$ [A]')
+ax[3].plot(tt*1e3, vb, color=INK)
+ax[3].axhline(Vb_ref, color=REF, lw=0.8, ls='--')
+ax[3].set_ylabel('$u_\\mathrm{b}$ [V]'); ax[3].set_xlabel('t [ms]')
+ax[3].set_xlim(0, 40)
+for a, lab in zip(ax, ('(a)', '(b)', '(c)', '(d)')):
+    a.text(0.005, 0.95, lab, transform=a.transAxes, va='top', ha='left', fontsize=8, fontweight='bold',
+           bbox=dict(boxstyle='square,pad=0.1', fc='white', ec='none', alpha=0.85))
+fig.align_ylabels(ax)
+fig.tight_layout(h_pad=0.3); savefig(fig, 'single_phase_afe_power_pulsation')
 print('figures written to', FIG)

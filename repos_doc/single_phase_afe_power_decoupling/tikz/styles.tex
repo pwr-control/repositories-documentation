@@ -1,0 +1,21 @@
+% Styles of the block diagrams and circuits of the note (input by single_phase_afe_power_decoupling.tex).
+% cd   : every block diagram and circuit (line width, arrow tips, font)
+% blk  : control block (light blue); pblk: power stage, plant or measurement (light gray)
+% sum  : summing junction, with the signs written next to its inputs (\sgn)
+% gain : gain triangle pointing right
+% sl   : label of a signal; pt: branch point
+\tikzset{
+  cd/.style={font=\footnotesize, line width=0.55pt, >={Latex[length=2.1mm,width=1.5mm]}, line cap=round},
+  blk/.style={draw, line width=0.55pt, rounded corners=1.5pt, fill=blue!6, minimum height=8.5mm,
+              minimum width=11mm, align=center, inner sep=2.5pt},
+  pblk/.style={blk, fill=black!8},
+  sum/.style={draw, circle, line width=0.55pt, minimum size=4.4mm, inner sep=0pt, fill=white},
+  gain/.style={draw, line width=0.55pt, fill=blue!6, isosceles triangle, isosceles triangle apex angle=60,
+               inner sep=0.6pt, minimum height=7.5mm, font=\scriptsize},
+  sl/.style={font=\scriptsize, inner sep=1.5pt},
+  pt/.style={circle, fill, inner sep=0pt, minimum size=2.8pt},
+  note/.style={font=\scriptsize, align=center, text=black!75},
+  sig/.style={->},
+}
+% sign next to an input of a summing junction: \sgn{node}{angle}{sign}, e.g. \sgn{s1}{135}{+}
+\newcommand{\sgn}[3]{\node[font=\tiny, inner sep=0pt] at ($(#1.#2)+(#2:1.6mm)$) {$#3$};}

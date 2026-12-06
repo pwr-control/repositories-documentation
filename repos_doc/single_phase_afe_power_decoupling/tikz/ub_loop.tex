@@ -1,0 +1,12 @@
+% Buffer voltage loop of single_phase_afe (udc_buffer_ctrl), Figure fig:ub_loop.
+\begin{tikzpicture}[cd, node distance=6mm]
+  \node[blk] (st) {step 0\,$\to$\,1.21\,pu\\at 1\,ms};
+  \node[blk, right=of st] (lp) {low-pass\\$\tau = 20$\,ms};
+  \node[blk, right=12mm of lp, minimum width=27mm] (pi) {PI (Fig.~\ref{fig:pi})\\$k\ped{p} = 2$, $k\ped{i} = 18$\,s$^{-1}$\\limit $\pm 1$};
+  \draw[->] (st) -- (lp);
+  \draw[->] (lp) -- node[sl, above] {$u^*\ped{b,pu}$} (pi);
+  \draw[<-] (pi.south) -- ++(0,-5mm) node[sl, below] {$u\ped{b,pu} = u_1 + u_2$};
+  \draw[->] (pi.east) -- ++(8mm,0) node[sl, right] {$i^*\ped{b,dc}$};
+  \node[note, above=1mm of pi] {no feed-forward};
+  \node[note, below=1.5mm of st] {1500\,V\,/\,1239.4\,V};
+\end{tikzpicture}

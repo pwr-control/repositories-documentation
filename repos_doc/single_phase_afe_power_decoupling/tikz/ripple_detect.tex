@@ -1,0 +1,24 @@
+% Ripple loop of single_phase_afe, first part (dclink_decoupling_ctrl: dx_dt, phase_shift_method_ccaller,
+% alphabeta2dq): the 100 Hz ripple of the DC-link voltage becomes two constants d, q (Figure fig:ripple_detect).
+\begin{tikzpicture}[cd]
+  \node[blk, minimum width=37mm, minimum height=15mm] (obs) at (1.6,0)
+       {double-integrator observer\\[0.5mm] $\dot{\hat x} = \hat v + k_x(u - \hat x)$\\$\dot{\hat v} = k_v(u - \hat x)$};
+  \node[blk, minimum width=14mm] (g) at (5.2,0) {$\times 1/\omega\ped{nom}$};
+  \node[blk, minimum width=22mm] (psf) at (7.65,-1.6) {phase-shift filter\\at $2f\ped{nom}$};
+  \node[gain] (neg) at (9.6,-1.6) {$-1$};
+  \node[blk, minimum width=17mm, minimum height=27mm] (pk) at (11.85,-0.8) {$\alpha\beta \to dq$\\at $2\theta$};
+  \node[gain, shape border rotate=-90] (two) at (11.85,1.35) {$2$};
+  \draw[<-] (obs.west) -- ++(-5mm,0) node[sl, left] {$u\ped{dc,pu}$};
+  \draw[->] (obs) -- node[sl, above] {$\hat v$} (g);
+  \node[pt] (S) at (6.25,0) {};
+  \draw (g) -- (S);
+  \draw[->] (S) -- node[sl, above, pos=0.55] {$\alpha$} (pk.west |- S);
+  \draw[->] (S) |- (psf);
+  \draw[->] (psf) -- (neg);
+  \draw[->] (neg) -- node[sl, above] {$\beta$} (pk.west |- neg);
+  \draw[->] (two.apex) -- (pk.north);
+  \draw[<-] (two.lower side) -- ++(0,4mm) node[sl, above] {$\theta$};
+  \draw[->] (pk.east |- S) -- ++(9mm,0) node[sl, right] {$d$};
+  \draw[->] (pk.east |- neg) -- ++(9mm,0) node[sl, right] {$q$};
+  \node[note, below=1.5mm of obs] {$k_x = 1490$\,s$^{-1}$, $k_v = 3.65\cdot10^{5}$\,s$^{-2}$\\$\hat x$ is not used};
+\end{tikzpicture}

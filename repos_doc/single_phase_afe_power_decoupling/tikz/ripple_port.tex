@@ -1,0 +1,43 @@
+% Ripple port of single_phase_afe: the two inductors, the two T-type legs drawn as three-position switches
+% (P, O, N) and the split buffer with its bleeders (Figure fig:ripple_port). Leg 1 is drawn in the state P,
+% leg 2 in the state N.
+\begin{circuitikz}[cd]
+  % DC-link side
+  \draw (0,4.6) node[ocirc] {} to[short, i=$i\ped{b}$] (0.9,4.6)
+        to[L, l=$L\ped{b}$, a=250\,\textmu H] (2.9,4.6) -- (2.9,2.0) -- (3.35,2.0) coordinate (o1);
+  \draw (0,-1.4) node[ocirc] {} -- (6.9,-1.4)
+        to[L, l=$L\ped{b}$, a=250\,\textmu H] (9.6,-1.4) -- (10.2,-1.4) -- (10.2,2.0) -- (9.65,2.0) coordinate (o2);
+  \draw (0,4.6) to[open, v_=$u\ped{dc}$] (0,-1.4);
+  \node[sl, left=2.5mm] at (0,4.6) {DC link $+$};
+  \node[sl, left=2.5mm] at (0,-1.4) {DC link $-$};
+  % buffer rails P, np, N
+  \draw (4.2,4.0) -- (8.8,4.0);
+  \draw (4.2,2.0) -- (8.8,2.0);
+  \draw (4.2,0) -- (8.8,0);
+  % leg 1 (left of the buffer), contacts P, O, N
+  \draw (4.2,3.0) -- (4.2,4.0);  \draw (4.2,1.0) -- (4.2,0);
+  \foreach \y in {3.0,2.0,1.0} {\node[ocirc] at (4.2,\y) {};}
+  \node[pt] at (o1) {};
+  \draw[line width=1.1pt] (o1) -- (4.12,2.94);
+  \node[sl, anchor=south east] at (4.15,3.05) {P};
+  \node[sl, anchor=south east] at (4.15,2.05) {O};
+  \node[sl, anchor=north east] at (4.15,0.95) {N};
+  % leg 2 (right of the buffer)
+  \draw (8.8,3.0) -- (8.8,4.0);  \draw (8.8,1.0) -- (8.8,0);
+  \foreach \y in {3.0,2.0,1.0} {\node[ocirc] at (8.8,\y) {};}
+  \node[pt] at (o2) {};
+  \draw[line width=1.1pt] (o2) -- (8.88,1.06);
+  \node[sl, anchor=south west] at (8.85,3.05) {P};
+  \node[sl, anchor=south west] at (8.85,2.05) {O};
+  \node[sl, anchor=north west] at (8.85,0.95) {N};
+  % buffer halves and bleeders
+  \draw (5.7,4.0) to[C, l_=$C_1$, v^=$u_1$] (5.7,2.0) to[C, l_=$C_2$, v^=$u_2$] (5.7,0);
+  \draw (7.3,4.0) to[R, l=10\,k$\Omega$] (7.3,2.0) to[R, l=10\,k$\Omega$] (7.3,0);
+  \foreach \p in {(5.7,4.0),(5.7,2.0),(5.7,0),(7.3,4.0),(7.3,2.0),(7.3,0)} {\node[pt] at \p {};}
+  \node[sl, above] at (6.5,4.0) {P};
+  \node[sl, above] at (6.5,2.0) {NP};
+  \node[sl, below] at (6.5,0) {N};
+  \node[note] at (3.75,-0.55) {leg 1};
+  \node[note] at (9.25,-0.55) {leg 2};
+  \node[note] at (6.5,4.75) {buffer: $C_1 = C_2 = 7.2$\,mF};
+\end{circuitikz}

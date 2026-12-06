@@ -1,0 +1,26 @@
+% PLL of single_phase_afe, stage A (subsystem phase PLL/FHT-PLL/pll_stageA): Clarke transform, one first harmonic
+% tracker per axis, positive sequence and its magnitude, rotation at the PLL angle (Figure fig:pll_a).
+\begin{tikzpicture}[cd]
+  \node[blk, minimum width=15mm, minimum height=21mm] (clk) at (0.9,0) {Clarke\\$abc \to \alpha\beta$};
+  \node[blk, minimum width=15mm] (fa) at (3.45,0.6) {FHT};
+  \node[blk, minimum width=15mm] (fb) at (3.45,-0.6) {FHT};
+  \node[blk, minimum width=39mm, minimum height=21mm] (ps) at (7.35,0)
+       {positive sequence\\[1mm] $u^+_\alpha = -\tfrac12(\hat u_\alpha + \hat v_\beta)$\\[0.5mm] $u^+_\beta = -\tfrac12(\hat u_\beta - \hat v_\alpha)$};
+  \node[blk, minimum width=17mm, minimum height=21mm] (pk) at (11.4,0) {$\alpha\beta \to \xi\eta$\\at $\theta\ped{PLL}$};
+  \draw[<-] (clk.north) -- ++(0,4mm) node[sl, above] {$u_a$, $u_b$, $u_c$ (pu)};
+  \draw[->] (clk.east |- fa) -- node[sl, above] {$u_\alpha$} (fa);
+  \draw[->] (clk.east |- fb) -- node[sl, above] {$u_\beta$} (fb);
+  \coordinate (fa1) at ([yshift=2mm]fa.east);  \coordinate (fa2) at ([yshift=-2mm]fa.east);
+  \coordinate (fb1) at ([yshift=2mm]fb.east);  \coordinate (fb2) at ([yshift=-2mm]fb.east);
+  \draw[->] (fa1) -- node[sl, above] {$\hat u_\alpha$} (ps.west |- fa1);
+  \draw[->] (fa2) -- node[sl, below] {$\hat v_\alpha$} (ps.west |- fa2);
+  \draw[->] (fb1) -- node[sl, above] {$\hat u_\beta$} (ps.west |- fb1);
+  \draw[->] (fb2) -- node[sl, below] {$\hat v_\beta$} (ps.west |- fb2);
+  \draw[->] (ps.east |- fa) -- node[sl, above] {$u^+_\alpha$} (pk.west |- fa);
+  \draw[->] (ps.east |- fb) -- node[sl, above] {$u^+_\beta$} (pk.west |- fb);
+  \draw[->] (pk.east |- fa) -- ++(8mm,0) node[sl, right] {$\xi$ (unused)};
+  \draw[->] (pk.east |- fb) -- ++(8mm,0) node[sl, right] {$\eta$};
+  \draw[<-] (pk.north) -- ++(0,4mm) node[sl, above] {$\theta\ped{PLL}$ (Fig.~\ref{fig:pll_b})};
+  \draw[->] (ps.south) -- ++(0,-5mm) node[sl, below, align=center] {$1/|u^+|$, with $|u^+|^2 \ge 0.02$};
+  \node[note, below=1.5mm of fb] {resonant observers\\at $\omega$, $\delta = 0.05$,\\$\hat v = \dot{\hat u}/\omega$};
+\end{tikzpicture}

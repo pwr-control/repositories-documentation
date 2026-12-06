@@ -1,0 +1,24 @@
+% Modulator of the AFE: library block "single phase two level PWM generator with global TRGO" (Figure fig:afe_pwm).
+% Each comparison gives the two gates of one leg, complementary with a dead band of 2 dead_time f around d.
+\begin{tikzpicture}[cd]
+  \node[blk, minimum width=18mm] (f) at (1.2,0) {$\dfrac{1}{t\ped{c}s + 1}$};
+  \node[blk, minimum width=18mm] (da) at (4.0,1.05) {$(1 + m)/2$};
+  \node[blk, minimum width=18mm] (db) at (4.0,-1.05) {$(1 - m)/2$};
+  \node[blk, minimum width=20mm] (la) at (6.75,1.05) {limit\\0.02\ldots0.98};
+  \node[blk, minimum width=20mm] (lb) at (6.75,-1.05) {limit\\0.02\ldots0.98};
+  \node[pblk, minimum width=13mm, minimum height=9mm] (car) at (8.75,0) {carrier\\0\ldots1, 5\,kHz};
+  \node[blk, minimum width=25mm] (ca) at (11.2,1.05) {$d_A$ vs carrier\\dead time 1\,\textmu s};
+  \node[blk, minimum width=25mm] (cb) at (11.2,-1.05) {$d_B$ vs carrier\\dead time 1\,\textmu s};
+  \draw[<-] (f.west) -- ++(-6mm,0) node[sl, left] {$m$};
+  \node[pt] (S) at (2.6,0) {};
+  \draw (f) -- (S);
+  \draw[->] (S) |- (da); \draw[->] (S) |- (db);
+  \draw[->] (da) -- (la); \draw[->] (db) -- (lb);
+  \draw[->] (la) -- node[sl, above, pos=0.3] {$d_A$} (ca); \draw[->] (lb) -- node[sl, below, pos=0.3] {$d_B$} (cb);
+  \node[pt] (C) at (11.2,0) {};
+  \draw (car) -- (C);
+  \draw[->] (C) -- (ca.south);
+  \draw[->] (C) -- (cb.north);
+  \draw[->] (ca.east) -- ++(6mm,0) node[sl, right] {leg A};
+  \draw[->] (cb.east) -- ++(6mm,0) node[sl, right] {leg B};
+\end{tikzpicture}

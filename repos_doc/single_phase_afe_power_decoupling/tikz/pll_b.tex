@@ -1,0 +1,24 @@
+% PLL of single_phase_afe, stage B (pll_stageB) and the angle offset of the block add_theta_offset (Figure fig:pll_b).
+\begin{tikzpicture}[cd]
+  \node[blk, minimum width=8mm] (mul) at (0.5,0) {$\times$};
+  \node[gain] (neg) at (1.65,0) {$-1$};
+  \node[blk, minimum width=21mm] (pi) at (4.15,0) {PI\\$k\ped{p} = 1$, $k\ped{i} = 80$\,s$^{-1}$};
+  \node[gain, minimum height=10mm, inner sep=1.4pt] (wn) at (6.8,0) {$\omega\ped{nom}$};
+  \node[blk, minimum width=29mm] (acc) at (9.5,0) {$\theta_k = \mathrm{wrap}\big(\theta_{k-1}$\\$+\, t\ped{s}\, \omega\ped{nom}\, \omega\ped{pu}\big)$};
+  \node[blk, minimum width=9mm, minimum height=7mm] (z) at (11.85,0) {$z^{-1}$};
+  \node[sum] (so) at (14.05,0) {};
+  \draw[<-] (mul.west) -- ++(-6mm,0) node[sl, left] {$\eta$};
+  \draw[<-] (mul.south) -- ++(0,-5mm) node[sl, below] {$1/|u^+|$};
+  \draw[->] (mul) -- (neg);
+  \draw[->] (neg) -- node[sl, above, pos=0.45] {$e$} (pi);
+  \draw[->] (pi) -- node[sl, above, pos=0.42] {$\omega\ped{pu}$} (wn);
+  \draw[->] (wn) -- (acc);
+  \draw[->] (acc) -- (z);
+  \draw[->] (z) -- node[sl, above, pos=0.6] {$\theta\ped{PLL}$} (so);
+  \draw[->] (so.east) -- ++(6mm,0) node[sl, right] {$\theta$};
+  \draw[<-] (so.north) -- ++(0,5mm) node[sl, above] {$\pi/6$};
+  \node[pt] (T) at (12.65,0) {};
+  \draw[->] (T) -- ++(0,-7mm) node[sl, below] {to stage A};
+  \sgn{so}{-150}{+} \sgn{so}{60}{+}
+  \node[note, below=2mm of acc] {wrap to $[-\pi, \pi)$};
+\end{tikzpicture}

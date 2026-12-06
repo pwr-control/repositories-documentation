@@ -1,0 +1,13 @@
+% DC-link voltage loop of single_phase_afe (subsystem dclink_voltage_ctrl), Figure fig:udc_loop.
+\begin{tikzpicture}[cd, node distance=6mm]
+  \node[blk] (st) {step 0\,$\to$\,1\,pu\\at 1\,ms};
+  \node[blk, right=of st] (lp) {low-pass\\$\tau = 20$\,ms};
+  \node[blk, right=12mm of lp, minimum width=27mm] (pi) {PI (Fig.~\ref{fig:pi})\\$k\ped{p} = 2$, $k\ped{i} = 35$\,s$^{-1}$\\limit $\pm 1.65$};
+  \node[gain, right=of pi] (neg) {$-1$};
+  \draw[->] (st) -- (lp);
+  \draw[->] (lp) -- node[sl, above] {$u^*\ped{dc,pu}$} (pi);
+  \draw[<-] (pi.south) -- ++(0,-5mm) node[sl, below] {$u\ped{dc,pu}$ (measured)};
+  \draw[->] (neg.east) -- ++(8mm,0) node[sl, right, align=left] {$I^*$: amplitude of the\\grid current reference};
+  \draw[->] (pi) -- (neg);
+  \node[note, above=1mm of pi] {no feed-forward};
+\end{tikzpicture}

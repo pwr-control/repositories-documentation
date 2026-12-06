@@ -1,0 +1,39 @@
+% Neutral-point balancing, variant 1 (default): MATLAB Function np_balancing_ctrl in dclink_balancing_mfcn
+% (Figure fig:np_v1). Signals in pu: voltages of udc_nom, currents of 750 A.
+\begin{tikzpicture}[cd]
+  \node[sum] (se) at (0.1,0) {};
+  \node[blk, minimum width=22mm, minimum height=12mm] (pi) at (2.25,0) {PI, back-calc.\\$k\ped{p} = 0.374$\\$k\ped{i} = 2.94$\,s$^{-1}$};
+  \node[blk, minimum width=17mm] (dv) at (5.25,0) {$k = \dfrac{i\ped{req}}{2\,\bar\imath}$};
+  \node[blk, minimum width=18mm] (lim) at (7.45,0) {limit\\$\pm k\ped{max}$};
+  \node[blk, minimum width=27mm, minimum height=12mm] (pr) at (10.65,0) {$c = k\ped{lim}\,\mathrm{sign}(m\ped{b})$\\$\times\,\mathrm{sat}(i\ped{b}/i\ped{band})$};
+  \node[blk, minimum width=11mm] (mx) at (13.2,0) {$[m\ped{b};\, c]$};
+  \node[blk, minimum width=15mm] (ach) at (7.45,-1.6) {$\times\, 2\,\bar\imath$};
+  \node[sum] (sa) at (3.85,-1.6) {};
+  % main path
+  \draw[<-] (se.west) -- ++(-5mm,0) node[sl, left] {$0$};
+  \draw[<-] (se.north) -- ++(0,4mm) node[sl, above] {$u_1$};
+  \draw[<-] (se.south) -- ++(0,-4mm) node[sl, below] {$u_2$};
+  \sgn{se}{150}{+} \sgn{se}{60}{-} \sgn{se}{-60}{+}
+  \draw[->] (se) -- node[sl, above, pos=0.45] {$e$} (pi);
+  \node[pt] (B1) at (3.85,0) {};
+  \draw (pi) -- (B1);
+  \draw[->] (B1) -- node[sl, above] {$i\ped{req}$} (dv);
+  \draw[->] (dv) -- (lim);
+  \node[pt] (B2) at (9.0,0) {};
+  \draw (lim) -- node[sl, above] {$k\ped{lim}$} (B2);
+  \draw[->] (B2) -- (pr);
+  \draw[->] (pr) -- node[sl, above] {$c$} (mx);
+  \draw[->] (mx.east) -- ++(6mm,0) node[sl, right, align=left] {$m_{12}$};
+  % inputs from above
+  \draw[<-] (dv.north) -- ++(0,4mm) node[sl, above] {$\bar\imath$};
+  \draw[<-] (lim.north) -- ++(0,4mm) node[sl, above] {$k\ped{max}$};
+  \draw[<-] ([xshift=-7mm]pr.north) -- ++(0,4mm) node[sl, above] {$m\ped{b}$};
+  \draw[<-] ([xshift=7mm]pr.north) -- ++(0,4mm) node[sl, above] {$i\ped{b}$};
+  \draw[<-] (mx.north) -- ++(0,4mm) node[sl, above] {$m\ped{b}$};
+  % anti-windup by back-calculation
+  \draw[->] (B2) |- (ach);
+  \draw[->] (ach) -- node[sl, above] {$i\ped{ach}$} (sa);
+  \draw[->] (B1) -- (sa);
+  \sgn{sa}{30}{+} \sgn{sa}{120}{-}
+  \draw[->] (sa) -| node[sl, below, pos=0.25] {$i\ped{ach} - i\ped{req}$} (pi.south);
+\end{tikzpicture}

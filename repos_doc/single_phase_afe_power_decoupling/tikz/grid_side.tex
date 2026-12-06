@@ -1,0 +1,23 @@
+% Grid side of single_phase_afe: ideal three-phase source, transformer impedance per phase, measurement
+% point, phase c open, AFE between phases a and b (Figure fig:grid_side).
+\begin{circuitikz}[cd]
+  \foreach \y/\p in {3.6/a, 2.1/b, 0.6/c} {
+    \draw (0,\y) to[sV, l=$u_\p$] (1.8,\y) to[L] (4.2,\y) -- (5.6,\y);
+    \node[pt] at (5.0,\y) {};
+  }
+  \node[sl, above] at (3.0,3.85) {$L\ped{tr}$, $R\ped{tr}$};
+  \draw (0,0.6) -- (0,3.6);
+  \draw (0,0.6) -- (0,0.35) node[ground] {};
+  \node[sl, left] at (0,2.1) {N};
+  % measurement point (grid subsystem, block threephase_vi_measures)
+  \draw[dashed, black!60] (4.75,0.25) rectangle (5.25,3.95);
+  \node[note, anchor=south west, align=left] at (4.75,3.95) {measured here: phase voltages\\and currents (PLL, meters)};
+  % phase c open, phases a and b to the AFE
+  \draw (5.6,0.6) node[ocirc] {} node[sl, right=1mm] {open};
+  \draw (5.6,3.6) -- (7.6,3.6);
+  \draw (5.6,2.1) -- (7.6,2.1);
+  \draw (6.8,3.6) to[open, v^=$u\ped{ab}$] (6.8,2.1);
+  \node[pblk, minimum width=20mm, minimum height=20mm, anchor=west] at (7.6,2.85) {LCL filter\\and AFE\\(Figs.~\ref{fig:lcl}, \ref{fig:afe})};
+  \node[note, anchor=north west, align=left] at (0.45,0.1) {ideal sources, 690\,V between phases;\\$L\ped{tr} = 74.2$\,\textmu H, $R\ped{tr} = 4.76$\,m$\Omega$ per phase};
+  \node[note, anchor=north, align=center] at (8.6,1.7) {$u\ped{ab} = u_a - u_b$\\leads $u_a$ by 30\textdegree};
+\end{circuitikz}

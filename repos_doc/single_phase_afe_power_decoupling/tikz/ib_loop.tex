@@ -1,0 +1,16 @@
+% Buffer current loop of single_phase_afe (idc_buffer_ctrl and the sum of the two references), Figure fig:ib_loop.
+\begin{tikzpicture}[cd]
+  \node[sum] (s) at (0.6,0) {};
+  \node[gain] (n1) at (1.75,0) {$-1$};
+  \node[blk, minimum width=32mm, minimum height=15mm] (pi) at (4.95,0) {PI (Fig.~\ref{fig:pi})\\$k\ped{p} = 1$, $k\ped{i} = 18$\,s$^{-1}$\\limits $\pm 1$};
+  \node[gain, shape border rotate=90] (n2) at (4.95,-1.95) {$-1$};
+  \draw[<-] (s.west) -- ++(-6mm,0) node[sl, left] {$i^*\ped{b,dc}$};
+  \draw[<-] (s.north) -- ++(0,5mm) node[sl, above] {$i^*\ped{b,ac}$};
+  \sgn{s}{-150}{+} \sgn{s}{60}{+}
+  \draw[->] (s) -- node[sl, below] {$i^*\ped{b}$} (n1);
+  \draw[->] (n1) -- node[sl, above] {$u\ped{ref}$} (pi);
+  \draw[<-] (n2.lower side) -- ++(0,-4mm) node[sl, below] {$i\ped{b}$ (pu of 750\,A)};
+  \draw[->] (n2.apex) -- node[sl, left, pos=0.4] {$u$} (pi.south);
+  \draw[<-] ([xshift=-8mm]pi.north) -- ++(0,5mm) node[sl, above] {$u\ped{ff} = u\ped{dc,pu}$};
+  \draw[->] (pi.east) -- ++(8mm,0) node[sl, right] {$m\ped{b}$};
+\end{tikzpicture}

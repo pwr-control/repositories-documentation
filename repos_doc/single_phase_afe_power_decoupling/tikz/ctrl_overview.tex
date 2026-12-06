@@ -1,0 +1,36 @@
+% Control of single_phase_afe at block level (Figure fig:ctrl_overview). Every block is drawn in detail in the
+% figures of Section sec:control; the inputs from the measurements are drawn as short stubs.
+\begin{tikzpicture}[cd]
+  \tikzset{ob/.style={blk, minimum width=24mm, minimum height=10mm}}
+  % grid side
+  \node[ob] (pll) at (5.45,0) {PLL\\(Figs.~\ref{fig:pll_a}, \ref{fig:pll_b})};
+  \node[ob] (udc) at (1.0,-2.0) {DC-link voltage\\loop (Fig.~\ref{fig:udc_loop})};
+  \node[ob] (cc) at (5.45,-2.0) {grid current\\loop (Fig.~\ref{fig:current_loop})};
+  \node[ob] (pwm) at (9.1,-2.0) {unipolar PWM\\(Fig.~\ref{fig:afe_pwm})};
+  \draw[->] (udc) -- node[sl, above] {$I^*$} (cc);
+  \draw[->] (cc) -- node[sl, above] {$m$} (pwm);
+  \draw[->] (pwm.east) -- ++(6mm,0) node[sl, right] {gates of the AFE};
+  \draw[->] (pll) -- node[sl, right] {$\theta$} (cc);
+  \draw[<-] (pll.north) -- ++(0,4mm) node[sl, above] {$u_a, u_b, u_c$};
+  \draw[<-] (udc.north) -- ++(0,4mm) node[sl, above] {$u\ped{dc,pu}$};
+  \draw[<-] ([xshift=8mm]cc.north) -- ++(0,4mm) node[sl, above right=0mm and -2mm] {$i\ped{br,pu}$, $u\ped{dc,pu}$};
+  % ripple port
+  \node[ob] (ub) at (1.0,-4.4) {buffer voltage\\loop (Fig.~\ref{fig:ub_loop})};
+  \node[sum] (s) at (3.35,-4.4) {};
+  \node[ob] (ib) at (5.45,-4.4) {buffer current\\loop (Fig.~\ref{fig:ib_loop})};
+  \node[ob] (np) at (9.1,-4.4) {NP balancing\\(Figs.~\ref{fig:np_v1}, \ref{fig:np_v0})};
+  \node[ob] (pwm3) at (13.0,-4.4) {three-level PWM\\(Fig.~\ref{fig:pwm3})};
+  \node[ob] (apd) at (3.35,-6.5) {ripple loop\\(Figs.~\ref{fig:ripple_detect}, \ref{fig:ripple_ctrl})};
+  \draw[->] (ub) -- node[sl, above, pos=0.42] {$i^*\ped{b,dc}$} (s);
+  \draw[->] (apd) -- node[sl, right] {$i^*\ped{b,ac}$} (s);
+  \draw[->] (s) -- node[sl, above] {$i^*\ped{b}$} (ib);
+  \draw[->] (ib) -- node[sl, above] {$m\ped{b}$} (np);
+  \draw[->] (np) -- node[sl, above] {$[m\ped{b};\, c]$} (pwm3);
+  \draw[->] (pwm3.south) -- ++(0,-6mm) node[sl, below] {gates of the ripple port};
+  \sgn{s}{-150}{+} \sgn{s}{-60}{+}
+  \draw[<-] (ub.north) -- ++(0,4mm) node[sl, above] {$u_1 + u_2$};
+  \draw[<-] (ib.north) -- ++(0,4mm) node[sl, above] {$i\ped{b}$, $u\ped{dc,pu}$};
+  \draw[<-] (np.north) -- ++(0,4mm) node[sl, above] {$u_1, u_2, i\ped{b}$};
+  \draw[<-] (apd.west) -- ++(-5mm,0) node[sl, left] {$u\ped{dc,pu}$};
+  \draw[<-] (apd.south) -- ++(0,-4mm) node[sl, below] {$\theta$};
+\end{tikzpicture}
