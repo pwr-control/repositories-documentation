@@ -1,0 +1,30 @@
+% Library block dq_vector_pi (masked_models/controllers): two PIs with a common vector limit (Figure fig:vpi).
+\begin{tikzpicture}[cd]
+  \foreach \ax/\y in {d/0.95, q/-0.95} {
+    \node[sum] (s\ax) at (0.7,\y) {};
+    \node[blk, minimum width=26mm] (pi\ax) at (2.95,\y) {$k\ped{p} e_\ax + x_\ax$};
+    \node[blk, minimum width=15mm] (dv\ax) at (5.45,\y) {divide by\\$u\ped{dc,pu}$};
+    \draw[<-] (s\ax.west) -- ++(-6mm,0) node[sl, left] {$\ax^*$};
+    \draw[->] (s\ax) -- node[sl, above, pos=0.6] {$e_\ax$} (pi\ax);
+    \draw[->] (pi\ax) -- (dv\ax);
+  }
+  \draw[<-] (sd.north) -- ++(0,4mm) node[sl, above] {$d$};
+  \draw[<-] (sq.south) -- ++(0,-4mm) node[sl, below] {$q$};
+  \sgn{sd}{-150}{+} \sgn{sd}{60}{-}
+  \sgn{sq}{150}{+} \sgn{sq}{-60}{-}
+  \node[blk, minimum width=30mm, minimum height=27mm, align=center] (lim) at (9.1,0)
+       {vector limit\\[1mm] if $|u'| > 1$:\\ $u = u'/|u'|$,\\ clip $= 1$};
+  \draw[->] (dvd) -- node[sl, above] {$u'_d$} (lim.west |- dvd);
+  \draw[->] (dvq) -- node[sl, above] {$u'_q$} (lim.west |- dvq);
+  \draw[->] (lim.east |- dvd) -- ++(9mm,0) node[sl, right] {$u_d$};
+  \draw[->] (lim.east |- dvq) -- ++(9mm,0) node[sl, right] {$u_q$};
+  % udc input between the rows
+  \node[pt] (U) at (5.45,0) {};
+  \draw (4.4,0) node[sl, left] {$u\ped{dc,pu}$ (at least 0.25)} -- (U);
+  \draw[->] (U) -- (dvd.south);
+  \draw[->] (U) -- (dvq.north);
+  % clip flag back to the integrators (one step later)
+  \draw[->, dashed] (lim.north) -- ++(0,6mm) -| node[sl, above, pos=0.25] {clip (one step later): integrators frozen} (pid.north);
+  \draw[->, dashed] (lim.south) -- ++(0,-6mm) -| (piq.south);
+  \node[note, anchor=north] at (5.0,-2.15) {integrators: $x_{k+1} = x_k + k\ped{i} t\ped{s} e_k$ when clip $= 0$};
+\end{tikzpicture}

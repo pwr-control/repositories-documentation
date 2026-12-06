@@ -1,0 +1,19 @@
+% LCL filter of single_phase_afe as it is wired in single_phase_inverter/grid_filter (Figure fig:lcl):
+% CFu is between the grid side of LFu1 (+ line) and the bridge side of LFu2 (- line).
+\begin{circuitikz}[cd]
+  \draw (0,2.6) node[ocirc] {} to[short, i=$i\ped{br}$] (1.1,2.6)
+        to[L, l=$L_1$\,(\code{LFu1}), a=250\,\textmu H] (3.4,2.6) -- (4.4,2.6) coordinate (X)
+        to[short, i=$i\ped{g}$] (8.6,2.6) node[ocirc] {};
+  \draw (0,0) node[ocirc] {} -- (4.4,0) coordinate (Y) -- (6.4,0)
+        to[L, l=$L_2$\,(\code{LFu2}), a=250\,\textmu H] (8.0,0) -- (8.6,0) node[ocirc] {};
+  \draw (X) to[R] (4.4,1.35) to[C] (Y);
+  \node[sl, anchor=west] at (4.7,1.97) {50\,m$\Omega$};
+  \node[sl, anchor=west, align=left] at (4.8,0.67) {$C\ped{f}$ (\code{CFu})\\200\,\textmu F};
+  \node[pt] at (X) {}; \node[pt] at (Y) {};
+  \draw (0,2.6) to[open, v_=$u\ped{br}$] (0,0);
+  \draw (8.6,2.6) to[open, v^=$u\ped{ab}$] (8.6,0);
+  \node[sl, left=2mm, align=right] at (0,2.6) {bridge $+$};
+  \node[sl, left=2mm, align=right] at (0,0) {bridge $-$};
+  \node[sl, right=2mm, align=left] at (8.6,2.6) {phase $a$};
+  \node[sl, right=2mm, align=left] at (8.6,0) {phase $b$};
+\end{circuitikz}

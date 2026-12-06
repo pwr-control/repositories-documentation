@@ -1,0 +1,40 @@
+single_phase_afe, switching model (dev 3bec8f9), runs of sim/doc_run.m, buffer halves 7.2 mF + 7.2 mF
+
+1. start-up of the run sym (DC link from 0 V, buffer halves precharged to 750 V each)
+   DC link: maximum 1778 V at 14.4 ms
+   buffer: maximum 1880 V at 61.8 ms
+   buffer current: largest -806 A at 0.60 ms
+   grid current phase a: largest -1284 A at 8.5 ms
+   bridge current: largest 1331 A at 8.4 ms
+   buffer mean over the 10 ms before 0.2 s: 1675 V
+   buffer mean over the 10 ms before 0.3 s: 1576 V
+   buffer mean over the 10 ms before 0.4 s: 1522 V
+   buffer mean over the 10 ms before 0.5 s: 1503 V
+
+2. steady state of the run sym: 5 grid periods before (0.40-0.50 s) and after (1.15-1.25 s) the ripple loop
+   before udc mean 1236.4 V, pk-pk 313.1 V, 100 Hz amplitude 151.7 V (12.24 % of udc_nom)
+          buffer mean 1509.8 V, pk-pk 27.8 V, 100 Hz amplitude 6.1 V; buffer current 100 Hz 15.7 A, rms 14.6 A, peak 33.9 A
+          current into the grid: rms 397.3 A, fundamental 557.5 A, THD 12.51 %, 3rd harmonic 12.48 %; P 272.6 kW, cos phi 0.994; buffer modulation m 0.820
+   after  udc mean 1238.7 V, pk-pk 19.0 V, 100 Hz amplitude 6.4 V (0.52 % of udc_nom)
+          buffer mean 1500.2 V, pk-pk 160.3 V, 100 Hz amplitude 79.6 V; buffer current 100 Hz 218.2 A, rms 154.6 A, peak 238.6 A
+          current into the grid: rms 393.7 A, fundamental 556.7 A, THD 1.53 %, 3rd harmonic 1.38 %; P 272.1 kW, cos phi 0.994; buffer modulation m 0.825
+   harmonics of the current into the grid, % of the fundamental (2nd to 9th): before 0.04, 12.48, 0.05, 0.78, 0.09, 0.29, 0.03, 0.25; after 0.01, 1.38, 0.03, 0.46, 0.04, 0.29, 0.04, 0.24
+   50 % of the 100 Hz ripple of udc removed 110 ms after the enable
+   90 % of the 100 Hz ripple of udc removed 430 ms after the enable
+   100 Hz amplitude of udc over the last 20 ms: 5.29 V
+   PI output of the ripple loop over 1.20-1.25 s: u_d -89.5 A, u_q -224.9 A, |u| 242.0 A
+
+3. neutral point: u1 - u2 = 100 V at t = 0 and 1 kOhm across the lower half (mean over 10 ms windows)
+   sym_open       0.10 s: 109.8 V, 0.30 s: 127.9 V, 0.50 s: 143.2 V, 0.60 s: 150.9 V, 0.80 s: 166.0 V, 1.00 s: 180.9 V, 1.25 s: 199.1 V
+   sym_v0_dist    0.10 s: 92.0 V, 0.30 s: 104.7 V, 0.50 s: 121.2 V, 0.60 s: 130.9 V, 0.80 s: 156.8 V, 1.00 s: 187.4 V, 1.25 s: 233.1 V
+   sym_v0_tau_ts  0.10 s: 72.2 V, 0.30 s: 77.5 V, 0.50 s: 80.0 V, 0.60 s: 58.4 V, 0.80 s: 20.5 V, 1.00 s: 10.5 V, 1.25 s: 8.0 V
+   sym_v1_dist    0.10 s: 22.6 V, 0.30 s: 8.0 V, 0.50 s: 7.6 V, 0.60 s: -1.6 V, 0.80 s: -0.3 V, 1.00 s: 0.1 V, 1.25 s: -1.0 V
+   average current that the bridge pushes against the drift, mean(2 c sign(m) i) over 1.20-1.22 s:
+   sym_open       +0.00 A; resistors (1 kOhm || 10 kOhm below, 10 kOhm above) +0.63 A; C_half d(u1 - u2)/dt = +0.52 A
+   sym_v0_dist    +0.89 A; resistors (1 kOhm || 10 kOhm below, 10 kOhm above) +0.61 A; C_half d(u1 - u2)/dt = +1.36 A
+   sym_v0_tau_ts  -0.71 A; resistors (1 kOhm || 10 kOhm below, 10 kOhm above) +0.75 A; C_half d(u1 - u2)/dt = -0.18 A
+   sym_v1_dist    -0.65 A; resistors (1 kOhm || 10 kOhm below, 10 kOhm above) +0.75 A; C_half d(u1 - u2)/dt = -0.06 A
+   variant 0: the offset c is -kp (u1 - u2) sign(i_f) plus a small integral part; phase of -c against i_b:
+   sym_v0_dist    -c lags i_b by 91.7 deg
+   sym_v0_tau_ts  -c lags i_b by 7.5 deg
+   a first-order filter with tau = 20 ms lags 100 Hz by 85.5 deg; one sample at ts = 100 us adds 3.6 deg

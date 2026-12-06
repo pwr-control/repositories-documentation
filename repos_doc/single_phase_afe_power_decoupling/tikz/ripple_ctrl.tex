@@ -1,0 +1,24 @@
+% Ripple loop of single_phase_afe, second part (dclink_decoupling_ctrl: dq_vector_pi with the enable products,
+% dq2alphabeta): the vector PI drives d and q to zero, its output rotated back at 2 theta gives the 100 Hz
+% buffer current reference (Figure fig:ripple_ctrl).
+\begin{tikzpicture}[cd]
+  \node[blk, minimum width=8mm] (pd) at (1.0,1.05) {$\times$};
+  \node[blk, minimum width=8mm] (pq) at (1.0,-1.05) {$\times$};
+  \node[pblk, minimum width=15mm] (en) at (-0.75,0) {step 0\,$\to$\,1\\at 0.5\,s};
+  \node[blk, minimum width=28mm, minimum height=29mm] (vpi) at (4.4,0) {vector PI\\(Fig.~\ref{fig:vpi})\\$k\ped{p} = 1$, $k\ped{i} = 18$\,s$^{-1}$\\limit 1\\$d^* = q^* = 0$};
+  \node[blk, minimum width=17mm, minimum height=29mm] (ipk) at (8.1,0) {$dq \to \alpha\beta$\\at $2\theta$};
+  \draw[<-] (pd.west) -- ++(-8mm,0) node[sl, left] {$d$};
+  \draw[<-] (pq.west) -- ++(-8mm,0) node[sl, left] {$q$};
+  \node[pt] (E) at (1.0,0) {};
+  \draw (en) -- (E);
+  \draw[->] (E) -- (pd.south);
+  \draw[->] (E) -- (pq.north);
+  \draw[->] (pd) -- (vpi.west |- pd);
+  \draw[->] (pq) -- (vpi.west |- pq);
+  \draw[->] (vpi.east |- pd) -- node[sl, above] {$u_d$} (ipk.west |- pd);
+  \draw[->] (vpi.east |- pq) -- node[sl, below] {$u_q$} (ipk.west |- pq);
+  \draw[<-] (vpi.south) -- ++(0,-5mm) node[sl, below] {$u\ped{dc,pu}$ input $= 1$};
+  \draw[<-] (ipk.north) -- ++(0,5mm) node[sl, above] {$2\theta$};
+  \draw[->] (ipk.east |- pd) -- ++(7mm,0) node[sl, right] {$\alpha$ (unused)};
+  \draw[->] (ipk.east |- pq) -- ++(7mm,0) node[sl, right] {$\beta = i^*\ped{b,ac}$};
+\end{tikzpicture}

@@ -1,0 +1,26 @@
+% Power stage of single_phase_afe, block level (Figure fig:power_overview).
+% A short slash with a number on a connection gives the number of wires.
+\begin{tikzpicture}[cd, node distance=6mm]
+  \tikzset{pb/.style={pblk, minimum width=20mm, text width=19mm, minimum height=13mm}}
+  \newcommand{\wires}[2]{\draw[thin] ($(#1)+(-0.9mm,-1.4mm)$) -- ++(1.8mm,2.8mm) node[font=\tiny, above, inner sep=1pt] {#2};}
+  \node[pb] (grid) {grid\\emulator\\690\,V, 50\,Hz};
+  \node[pb, right=of grid] (tr) {transformer\\impedance\\1\,MVA, 5\,\%};
+  \node[pb, right=of tr] (lcl) {LCL filter\\$2\times250$\,\textmu H\\200\,\textmu F};
+  \node[pb, right=of lcl] (afe) {AFE\\two-level\\full bridge};
+  \node[pb, right=of afe] (dc) {DC link\\$C\ped{dc}$ 2.4\,mF};
+  \node[pb, right=of dc] (src) {DC source\\222\,A\\(275\,kW)};
+  \node[pb, below=9mm of dc] (rp) {ripple port\\2 T-type legs\\$2\times250$\,\textmu H};
+  \node[pb, below=9mm of src] (buf) {buffer\\$2\times7.2$\,mF\\1500\,V};
+  \draw[very thick] (grid) -- coordinate[midway] (w1) (tr);
+  \draw[very thick] (tr) -- coordinate[midway] (w2) (lcl);
+  \draw[very thick] (lcl) -- coordinate[midway] (w3) (afe);
+  \draw[very thick] (afe) -- coordinate[midway] (w4) (dc);
+  \draw[very thick] (dc) -- coordinate[midway] (w5) (src);
+  \draw[very thick] (dc) -- coordinate[midway] (w6) (rp);
+  \draw[very thick] (rp) -- coordinate[midway] (w7) (buf);
+  \wires{w1}{3} \wires{w2}{2} \wires{w3}{2} \wires{w4}{2} \wires{w5}{2} \wires{w6}{2} \wires{w7}{3}
+  \node[note, below=2mm of tr] {phase $c$ is open};
+  \node[note, below=2mm of afe] {unipolar PWM, 5\,kHz};
+  \node[note, left=3mm of rp, align=right] {three-level PWM, 5\,kHz};
+  \node[note, below=2mm of buf] {rails P, NP, N:\\halves $u_1$, $u_2$};
+\end{tikzpicture}

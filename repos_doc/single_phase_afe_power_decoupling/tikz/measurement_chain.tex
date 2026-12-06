@@ -1,0 +1,13 @@
+% Path of every measured signal into the control (Figure fig:meas).
+\begin{tikzpicture}[cd, node distance=5mm]
+  \node[pblk] (sen) {sensor\\(Simscape)};
+  \node[pblk, right=of sen] (sc) {$\times 1/x\ped{base}$};
+  \node[pblk, right=of sc] (q) {quantizer\\(ADC step)};
+  \node[pblk, right=of q] (zoh) {zero-order\\hold};
+  \node[pblk, right=of zoh] (ud) {$z^{-1}$};
+  \node[blk, right=9mm of ud] (ctl) {control\\step $k$};
+  \draw[->] (sen) -- (sc); \draw[->] (sc) -- (q); \draw[->] (q) -- (zoh);
+  \draw[->] (zoh) -- (ud); \draw[->] (ud) -- node[sl, above] {$x_{k-1}$} (ctl);
+  \draw[->] (ctl.east) -- ++(6mm,0) node[sl, right] {PWM};
+  \node[note, below=2mm of zoh] {trigger at the top and the bottom of the 5\,kHz carrier: $t\ped{s} = 100$\,\textmu s};
+\end{tikzpicture}

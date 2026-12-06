@@ -1,0 +1,24 @@
+% Grid current loop of single_phase_afe (single_phase_current_control/dqpi_current_controller, default variant:
+% virtual beta from the first harmonic tracker, Simulink vector PI), Figure fig:current_loop.
+\begin{tikzpicture}[cd]
+  \node[blk, minimum width=17mm, minimum height=17mm] (pk) at (3.4,0) {$\alpha\beta \to dq$\\at $\theta$};
+  \node[blk, minimum width=27mm, minimum height=17mm] (vpi) at (6.85,0) {vector PI\\(Fig.~\ref{fig:vpi})\\$k\ped{p} = 0.5$, $k\ped{i} = 45$\,s$^{-1}$\\limit 1};
+  \node[blk, minimum width=17mm, minimum height=17mm] (ipk) at (10.3,0) {$dq \to \alpha\beta$\\at $\theta$};
+  \node[blk, minimum width=22mm] (fht) at (1.05,-1.6) {FHT\\$\beta = -\dot{\hat\imath}/\omega$};
+  \coordinate (a) at (0,0.4); \coordinate (b) at (0,-0.4);
+  \draw[<-] (pk.west |- a) -- node[sl, above, pos=0.5] {$\alpha$} (-0.6,0.4) node[sl, left] {$i\ped{br,pu}$};
+  \node[pt] (S) at (-0.25,0.4) {};
+  \draw[->] (S) |- (fht.west);
+  \draw[->] (fht.east) -- (2.35,-1.6) |- node[sl, left, pos=0.3] {$\beta$} (pk.west |- b);
+  \draw[->] (pk.east |- a) -- node[sl, above] {$i_d$} (vpi.west |- a);
+  \draw[->] (pk.east |- b) -- node[sl, below] {$i_q$} (vpi.west |- b);
+  \draw[->] (vpi.east |- a) -- node[sl, above] {$u_d$} (ipk.west |- a);
+  \draw[->] (vpi.east |- b) -- node[sl, below] {$u_q$} (ipk.west |- b);
+  \draw[->] (ipk.east |- a) -- ++(7mm,0) node[sl, right] {$\alpha = m$};
+  \draw[->] (ipk.east |- b) -- ++(7mm,0) node[sl, right] {$\beta$ (unused)};
+  \draw[<-] ([xshift=-6mm]vpi.north) -- ++(0,5mm) node[sl, above] {$d^* = I^*$};
+  \draw[<-] ([xshift=6mm]vpi.north) -- ++(0,5mm) node[sl, above] {$q^* = 0$};
+  \draw[<-] (vpi.south) -- ++(0,-5mm) node[sl, below] {$u\ped{dc,pu}$};
+  \draw[<-] (pk.north) -- ++(0,5mm) node[sl, above] {$\theta$};
+  \draw[<-] (ipk.north) -- ++(0,5mm) node[sl, above] {$\theta$};
+\end{tikzpicture}

@@ -1,0 +1,46 @@
+% Library block pi_ctrl (masked_models/controllers): discrete PI with output limit, anti-windup and
+% feed-forward (Figure fig:pi). Drawn in an equivalent form: the block computes x(k+1) = y_PI(k) - kp e(k),
+% which is the same as adding sat(v) - v to the integrator, as drawn here.
+\begin{tikzpicture}[cd]
+  \node[sum] (se) at (0.6,0) {};
+  \node[gain] (ki) at (2.15,0) {$k\ped{i} t\ped{s}$};
+  \node[sum] (sa) at (3.45,0) {};
+  \node[sum] (sc) at (4.95,0) {};
+  \node[blk, minimum width=12mm] (sat) at (6.55,0) {$\pm$lim};
+  \node[sum] (sf) at (8.55,0) {};
+  \node[blk, minimum width=12mm] (sat2) at (9.9,0) {$\pm$lim};
+  \node[gain] (kp) at (2.6,1.15) {$k\ped{p}$};
+  \node[sum] (s3) at (6.55,-1.15) {};
+  \node[sum] (sb) at (4.2,-2.15) {};
+  \node[blk, minimum width=9mm, minimum height=7mm] (z) at (3.45,-1.15) {$z^{-1}$};
+  \draw[<-] (se.west) -- ++(-6mm,0) node[sl, left] {$u\ped{ref}$};
+  \draw[<-] (se.south) -- ++(0,-5mm) node[sl, below] {$u$};
+  \draw[->] (se) -- node[sl, above, pos=0.62] {$e$} (ki);
+  \node[pt] (E) at (1.15,0) {};
+  \draw[->] (E) |- (kp);
+  \draw[->] (ki) -- (sa);
+  \draw[->] (sa) -- node[sl, above, pos=0.4] {$w$} (sc);
+  \draw[->] (kp) -| (sc);
+  \draw[->] (sc) -- node[sl, above, pos=0.4] {$v$} (sat);
+  \draw[->] (sat) -- node[sl, above, pos=0.6] {$y\ped{PI}$} (sf);
+  \draw[->] (sf) -- (sat2);
+  \draw[->] (sat2.east) -- ++(6mm,0) node[sl, right] {$y$};
+  \draw[<-] (sf.north) -- ++(0,5mm) node[sl, above] {$u\ped{ff}$};
+  % anti-windup: sat(v) - v added to the integrator
+  \node[pt] (V) at (5.55,0) {};
+  \node[pt] (Y) at (7.55,0) {};
+  \node[pt] (W) at (4.2,0) {};
+  \draw[->] (V) |- (s3);
+  \draw[->] (Y) |- (s3);
+  \draw[->] (s3) |- (sb);
+  \draw[->] (W) -- (sb);
+  \draw[->] (sb) -| (z);
+  \draw[->] (z) -- node[sl, left] {$x_k$} (sa);
+  \node[sl, below left] at (3.45,-1.6) {$x_{k+1}$};
+  \sgn{se}{150}{+} \sgn{se}{-60}{-}
+  \sgn{sa}{150}{+} \sgn{sa}{-60}{+}
+  \sgn{sc}{-150}{+} \sgn{sc}{60}{+}
+  \sgn{s3}{-150}{-} \sgn{s3}{-30}{+}
+  \sgn{sb}{60}{+} \sgn{sb}{-30}{+}
+  \sgn{sf}{-150}{+} \sgn{sf}{60}{+}
+\end{tikzpicture}

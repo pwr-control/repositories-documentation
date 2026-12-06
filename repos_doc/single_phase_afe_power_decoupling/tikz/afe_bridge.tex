@@ -1,0 +1,26 @@
+% AFE of single_phase_afe: two-level full bridge (library full_bridge_two_level_ideal_switch: each device is a switch
+% with an antiparallel diode), DC link and the DC current source (Figure fig:afe).
+\begin{circuitikz}[cd]
+  \draw (0.9,3.6) -- (9.5,3.6);
+  \draw (0.9,0) -- (9.5,0);
+  % leg A (Q1, Q2) and leg B (Q3, Q4); gates on the right of each device
+  \draw (2.0,3.6) to[Tnigbt, bodydiode, n=Q1] (2.0,1.8) to[Tnigbt, bodydiode, n=Q2] (2.0,0);
+  \draw (5.8,3.6) to[Tnigbt, bodydiode, n=Q3] (5.8,1.8) to[Tnigbt, bodydiode, n=Q4] (5.8,0);
+  \node[sl, anchor=west] at (2.6,3.0) {$Q_1$};
+  \node[sl, anchor=west] at (2.6,0.6) {$Q_2$};
+  \node[sl, anchor=west] at (6.4,3.0) {$Q_3$};
+  \node[sl, anchor=west] at (6.4,0.6) {$Q_4$};
+  \foreach \p in {(2.0,3.6),(2.0,1.8),(2.0,0),(5.8,3.6),(5.8,1.8),(5.8,0)} {\node[pt] at \p {};}
+  % AC terminals between the legs
+  \draw (2.0,1.8) -- (3.3,1.8) node[ocirc] {};
+  \draw (5.8,1.8) -- (4.5,1.8) node[ocirc] {};
+  \draw (3.3,1.8) to[open, v^=$u\ped{br}$] (4.5,1.8);
+  \node[note] at (3.9,1.2) {to the\\LCL filter};
+  % DC link and source
+  \draw (7.9,3.6) to[C, l_=$C\ped{dc}$, v^=$u\ped{dc}$] (7.9,0);
+  \draw (9.5,0) to[I, l_=$i\ped{src}$] (9.5,3.6);
+  \node[pt] at (7.9,3.6) {}; \node[pt] at (7.9,0) {};
+  \node[note, below, align=center] at (2.0,-0.1) {leg A: $Q_1$ on for\\a fraction $(1+m)/2$};
+  \node[note, below, align=center] at (5.8,-0.1) {leg B: $Q_3$ on for\\a fraction $(1-m)/2$};
+  \node[note, below, align=center] at (8.7,-0.1) {2.4\,mF,\\222\,A};
+\end{circuitikz}

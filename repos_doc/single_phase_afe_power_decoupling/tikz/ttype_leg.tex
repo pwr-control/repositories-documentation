@@ -1,0 +1,25 @@
+% One T-type leg of the ripple port (library full_bridge_three_level_ttype_ideal_switch, devices Q1..Q4 of
+% leg 1; Q5..Q8 of leg 2 in the same order) with the two buffer halves (Figure fig:ttype).
+% Each device is a switch with an antiparallel diode. Q2 and Q3 have a common emitter.
+\begin{circuitikz}[cd]
+  \draw (-1.6,4.0) -- (3.0,4.0);
+  \draw (-1.6,0) -- (3.0,0);
+  \draw (-1.6,4.0) to[C, l_=$C_1$, v^=$u_1$] (-1.6,2.0) to[C, l_=$C_2$, v^=$u_2$] (-1.6,0);
+  \node[sl, above] at (-0.6,4.0) {P};
+  \node[sl, below] at (-0.6,0) {N};
+  % outer devices
+  \draw (3.0,4.0) to[Tnigbt, bodydiode, n=Q1] (3.0,2.0) to[Tnigbt, bodydiode, n=Q4] (3.0,0);
+  \node[sl, anchor=west] at (3.6,3.3) {$Q_1$};
+  \node[sl, anchor=west] at (3.6,0.7) {$Q_4$};
+  % neutral pair: Q2 (collector at np) and Q3 (collector at the output), common emitter, gates below
+  \node[nigbt, bodydiode, rotate=90] (Q2) at (0.15,2.0) {};
+  \node[nigbt, bodydiode, yscale=-1, rotate=-90] (Q3) at (1.85,2.0) {};
+  \draw (-1.6,2.0) -- (Q2.C);
+  \draw (Q2.E) -- (Q3.E);
+  \draw (Q3.C) -- (3.0,2.0);
+  \node[sl, below=0.5mm] at (Q2.G) {$Q_2$};
+  \node[sl, below=0.5mm] at (Q3.G) {$Q_3$};
+  \node[sl, above] at (-1.0,2.0) {NP};
+  \foreach \p in {(-1.6,2.0),(3.0,2.0)} {\node[pt] at \p {};}
+  \draw (3.0,2.0) -- (4.6,2.0) node[ocirc] {} node[sl, right] {to $L\ped{b}$};
+\end{circuitikz}

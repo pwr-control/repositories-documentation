@@ -1,0 +1,20 @@
+% Ripple loop of single_phase_afe seen on the envelope at 100 Hz (Figure fig:envelope): every block is a
+% complex gain at 2 omega; the -90 deg of the beta output cancels the +90 deg of the DC-link capacitor.
+\begin{tikzpicture}[cd]
+  \node[sum] (s) at (0,0) {};
+  \node[blk, minimum width=21mm] (pi) at (1.85,0) {vector PI\\$1 + 18/s$};
+  \node[blk, minimum width=21mm] (bo) at (5.75,0) {$\beta$ output\\$e^{-j90^\circ}$};
+  \node[blk, minimum width=25mm] (il) at (9.35,0) {buffer current\\loop\\$1.003\,\angle{-9^\circ}$};
+  \node[pblk, minimum width=25mm] (cap) at (9.35,-2.2) {DC-link capacitor\\(pu)\\$0.401\,\angle{+90^\circ}$};
+  \node[blk, minimum width=21mm] (ob) at (5.75,-2.2) {observer\\and Park\\$0.78\,\angle{-2^\circ}$};
+  \draw[<-] (s.west) -- ++(-6mm,0) node[sl, left] {$0$};
+  \sgn{s}{150}{+} \sgn{s}{-60}{-}
+  \draw[->] (s) -- (pi);
+  \draw[->] (pi) -- node[sl, above] {$u_d + j u_q$} (bo);
+  \draw[->] (bo) -- node[sl, above] {$i^*\ped{b,ac}$} (il);
+  \draw[->] (il.east) -- ++(7mm,0) |- node[sl, right, pos=0.25] {$i\ped{b}$} (cap.east);
+  \draw[->] (cap) -- node[sl, above] {$u\ped{dc,pu}$} (ob);
+  \draw[->] (ob.west) -| node[sl, above, pos=0.25] {$d + j q$} (s.south);
+  \node[draw, dashed, black!55, rounded corners=2pt, inner sep=2.2mm, fit={(bo) (il) (cap) (ob) ($(il.east)+(9mm,0)$)}] (G) {};
+  \node[note, anchor=north] at (G.south) {chain from $u_d + j u_q$ to $d + j q$: $G = 0.31\,\angle{-11^\circ}$};
+\end{tikzpicture}
