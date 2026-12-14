@@ -296,6 +296,12 @@ Magnetics and thermal:
   phasor analysis in the RST plane for the different neutral earthing cases.
 - `dy11_fault_analysis` — the Dy11 note extended with the grid-voltage constraint for AFE
   operation.
+- `frequency_accuracy_by_role` — *Frequency accuracy by role in an islanded power system:
+  required accuracy and clock hardware* (Rev. 00, Dec 2026): accuracy of the frequency value
+  required from each role of a 1 GW islanded network (unit control, FCR, protection, power quality,
+  central secondary control, synchronous time, PMU), equivalent time-base tolerance in ppm and the
+  oscillator class that follows (XO, TCXO, OCXO, GPS-disciplined); where the clock error ends up
+  (power sharing, time error, phase drift without droop).
 
 ## Other domains
 
