@@ -1,0 +1,214 @@
+% =============================================================
+%  Accuratezza di frequenza per ruolo in un sistema elettrico in isola
+%  e conseguenze sull'hardware di clock delle schede di controllo.
+%  Versione italiana di frequency_accuracy_by_role.tex (stessa revisione).
+%  pwr-control documentation - compilare con pdflatex (due volte) da questa cartella:
+%      pdflatex frequency_accuracy_by_role_it.tex
+% =============================================================
+\documentclass[11pt,a4paper]{scrartcl}
+\PassOptionsToPackage{main=italian}{babel}   % settings.tex carica babel con [british]: l'italiano diventa la lingua principale
+\input{../../../AAA_template_latex_settings/settings}
+\rhead{\includegraphics[height=0.75cm]{../../../AAA_template_latex_settings/pwr-control_logo_doc.png}}
+\rfoot{\small Rev.~\DocRevision}
+\usepackage[section]{placeins}
+\newcolumntype{R}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\sisetup{per-mode=symbol,range-phrase={\text{--}},range-units=single,output-decimal-marker={,}}
+\setlength{\emergencystretch}{3em}
+\newcommand{\ped}[1]{_{\mathrm{#1}}}
+\newcommand{\tbc}{\textsuperscript{(c)}}
+\DeclareSIUnit{\ppm}{ppm}
+\DeclareSIUnit{\ppb}{ppb}
+
+% ---------------- metadati del documento (letti dal frontespizio) ----------------
+\newcommand{\DocCategory}{Technical Note}
+\newcommand{\DocField}{Power Systems and Control Electronics}
+\newcommand{\DocTitle}{%
+	{\fontsize{20}{24}\selectfont\bfseries Accuratezza di frequenza per ruolo\\[4pt] in un sistema elettrico in isola} \\[16pt]
+	{\fontsize{16}{20}\selectfont\bfseries accuratezza richiesta e hardware di clock}
+}
+\newcommand{\DocSubtitle}{%
+	Accuratezza richiesta al valore di frequenza per ogni ruolo di una rete in isola da \SI{1}{GW} (controllo dell'unità, fornitura di riserva, protezioni, power quality, regolazione secondaria centrale, tempo sincrono, sincrofasori), tolleranza equivalente della base dei tempi in parti per milione e classe di oscillatore che ne segue.
+}
+\newcommand{\DocAuthor}{Davide Bagnara}
+\newcommand{\DocRevision}{00}
+\newcommand{\DocDate}{14 dicembre 2026}
+\newcommand{\DocAbstract}{%
+	La nota risponde a una domanda: l'accuratezza di frequenza richiesta in un sistema elettrico vincola il quarzo delle schede di controllo? L'errore relativo di una misura di frequenza è l'errore relativo della base dei tempi, quindi \SI{1}{mHz} a \SI{50}{Hz} vale \SI{20}{\ppm}. I requisiti differiscono di due ordini di grandezza da un ruolo all'altro. Un'unità che fa regolazione primaria ha bisogno di \SI{10}{mHz} (\SI{200}{\ppm}): basta un quarzo standard da \SIrange{20}{50}{\ppm}, non basta l'oscillatore RC interno. Il valore di frequenza usato dalla regolazione secondaria e consegnato al gestore del sistema richiede \SI{1}{mHz} o meglio (\SI{20}{\ppm} per l'intera catena di misura): serve un oscillatore compensato in temperatura o termostatato, in pratica disciplinato dal GPS. Tempo sincrono e sincrofasori richiedono un riferimento di tempo tracciabile a UTC, che nessun oscillatore libero fornisce. Il requisito oltre lo standard industriale quindi esiste, ma ricade su pochi punti di misura centrali e non sul quarzo di ogni scheda. Il clock della singola unità conta in un solo caso: unità grid-forming in parallelo senza droop di frequenza, dove serve un riferimento di tempo comune qualunque sia l'oscillatore.
+}
+\newcommand{\RevisionHistory}{%
+	00 & 14 dicembre 2026 & Prima emissione. & \DocAuthor \\
+}
+\newcommand{\MetaLabelA}{Project Repository}
+\newcommand{\MetaValueAUrl}{https://github.com/pwr-control/repositories-documentation.git}
+\newcommand{\MetaValueALabel}{repositories-documentation.git}
+\newcommand{\MetaLabelB}{Scope}
+\newcommand{\MetaValueB}{Valori di riferimento del quadro europeo (SO GL, EN 50160, IEC)}
+
+\begin{document}
+\input{../../../AAA_template_latex_settings/titlepage}
+\begin{onehalfspace}
+
+\section{Scopo}
+
+Una rete di distribuzione da \SI{1}{GW} esercita in isola deve regolare da sé frequenza e tensione. La domanda è se la stabilità e l'accuratezza richieste alla frequenza ricadano sulla scelta dei quarzi delle schede di controllo.
+
+La risposta dipende dal ruolo dell'apparato. Questa nota elenca i ruoli, l'accuratezza che serve a ciascuno e l'hardware che ne segue. I limiti sono quelli del quadro europeo: il regolamento sulla gestione del sistema (SO GL) \cite{sogl}, la EN~50160 \cite{en50160} e le norme IEC di misura \cite{iec61000430,iec60255}. Una rete in isola scrive il proprio codice di rete, quindi questi valori sono un riferimento e decide il codice dell'isola.
+
+I valori marcati \tbc{} sono citati a memoria o da fonti secondarie e vanno confermati sull'edizione vigente della norma prima di entrare in una specifica.
+
+\section{Dall'accuratezza di frequenza alla tolleranza del clock}
+
+Una misura digitale di frequenza conta il periodo della tensione di rete rispetto alla base dei tempi della scheda. Se la base dei tempi ha un errore relativo $\delta$, la frequenza misurata ha lo stesso errore relativo:
+\begin{equation}
+	\frac{\Delta f}{f_0} = \delta ,
+	\qquad
+	\Delta f = \delta\, f_0 .
+	\label{eq:ppm}
+\end{equation}
+A $f_0 = \SI{50}{Hz}$, \SI{1}{\ppm} vale \SI{0.05}{mHz} e \SI{1}{mHz} vale \SI{20}{\ppm}. Il clock è uno dei termini del budget d'errore, insieme all'algoritmo, al rumore e alle armoniche sulla tensione misurata; una regola comune è assegnargli tra un decimo e un quarto del totale.
+
+La Tabella~\ref{tab:osc} riporta le classi di oscillatori. La tolleranza è quella totale su temperatura e vita, più larga della tolleranza iniziale scritta nella prima riga di un datasheet.
+
+\begin{table}[H]
+	\centering
+	\footnotesize
+	\caption{Classi di oscillatori: tolleranza totale tipica ed errore che ne risulta a \SI{50}{Hz}. Valori tipici, da sostituire con quelli del componente scelto.}
+	\label{tab:osc}
+	\begin{tabularx}{\linewidth}{@{}R{0.25\linewidth}R{0.16\linewidth}R{0.13\linewidth}R{0.13\linewidth}>{\RaggedRight\arraybackslash}X@{}}
+		\toprule
+		\textbf{Classe} & \textbf{Tolleranza totale} & \textbf{Errore a \SI{50}{Hz}} & \textbf{Errore di tempo al giorno} & \textbf{Nota} \\
+		\midrule
+		Oscillatore RC interno del microcontrollore & \SIrange{0.1}{1}{\percent} & \SIrange{50}{500}{mHz} & \SIrange{1.4}{14}{\minute} & Non utilizzabile per nessuna funzione di frequenza. \\
+		\addlinespace
+		Oscillatore a quarzo (XO) & $\pm$\SIrange{20}{100}{\ppm} & \SIrange{1}{5}{mHz} & \SIrange{1.7}{8.6}{s} & Standard industriale. Invecchiamento di qualche ppm all'anno. \\
+		\addlinespace
+		Compensato in temperatura (TCXO) & $\pm$\SIrange{0.5}{2.5}{\ppm} & \SIrange{0.03}{0.13}{mHz} & \SIrange{0.04}{0.2}{s} & Invecchiamento circa \SI{1}{\ppm} all'anno: richiede taratura periodica o disciplina. \\
+		\addlinespace
+		Termostatato (OCXO) & $\pm$\SIrange{10}{50}{\ppb} & $<\SI{0.003}{mHz}$ & \SIrange{1}{4}{ms} & Usato come holdover di un riferimento disciplinato. \\
+		\addlinespace
+		Rubidio & $\pm$\SIrange{0.05}{1}{\ppb} & trascurabile & $<\SI{0.1}{ms}$ & Holdover lungo. \\
+		\addlinespace
+		Oscillatore disciplinato GPS (GPSDO), agganciato & $<\SI{e-3}{\ppb}$ (media giornaliera) & trascurabile & limitato, $<\SI{1}{\micro s}$ & Tracciabile a UTC: l'errore di tempo non si accumula. \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\section{Requisiti per ruolo}
+
+La Tabella~\ref{tab:roles} è il riepilogo. La colonna \emph{Equiv.} converte il requisito nella tolleranza dell'intera catena di misura con la \eqref{eq:ppm}; al clock ne spetta una parte.
+
+\begin{table}[!htbp]
+	\centering
+	\footnotesize
+	\caption{Accuratezza di frequenza per ruolo, tolleranza equivalente a \SI{50}{Hz} e hardware di clock. \tbc{}: da confermare sull'edizione vigente.}
+	\label{tab:roles}
+	\begin{tabularx}{\linewidth}{@{}c R{0.19\linewidth} R{0.19\linewidth} R{0.12\linewidth} R{0.16\linewidth} >{\RaggedRight\arraybackslash}X@{}}
+		\toprule
+		& \textbf{Ruolo} & \textbf{Accuratezza richiesta} & \textbf{Equiv.} & \textbf{Fonte} & \textbf{Hardware di clock} \\
+		\midrule
+		A & Scheda di controllo dell'unità, regolazione primaria (droop, grid-forming o governor) & \SI{10}{mHz} & \SI{200}{\ppm} & Stessa classe del ruolo B & XO $\pm$\SI{50}{\ppm}. Mai l'oscillatore RC interno. \\
+		\addlinespace
+		B & Unità o gruppo che fornisce riserva per il contenimento della frequenza (FCR) & \SI{10}{mHz}, o lo standard industriale se migliore; insensibilità più banda morta $\le\SI{10}{mHz}$ & \SI{200}{\ppm} & SO GL, Allegato~V \cite{sogl} & XO $\pm$\SI{50}{\ppm}. \\
+		\addlinespace
+		C & Protezioni dell'unità (minima e massima frequenza, ROCOF) & \SIrange{10}{20}{mHz} tipico\tbc & \SIrange{200}{400}{\ppm} & Datasheet dei relè, codice di rete dell'isola & XO $\pm$\SI{50}{\ppm}. \\
+		\addlinespace
+		D & Monitoraggio della power quality, classe A & $\pm\SI{10}{mHz}$\tbc; marca temporale entro $\pm\SI{20}{ms}$ & \SI{200}{\ppm} & IEC 61000-4-30 \cite{iec61000430} & XO per la frequenza; NTP, PTP o GPS per la marca temporale. \\
+		\addlinespace
+		E & Misura centrale di frequenza: ingresso della regolazione secondaria, dati di qualità della frequenza consegnati al gestore del sistema & \SI{1}{mHz} o meglio & \SI{20}{\ppm} per la catena; \SIrange{2}{5}{\ppm} per il clock & SO GL, art.~130 \cite{sogl}; manuale UCTE: \SIrange{1.0}{1.5}{mHz}\tbc{} \cite{ucte} & TCXO come minimo; consigliato GPSDO con holdover TCXO o OCXO. Ridondato. \\
+		\addlinespace
+		F & Tempo sincrono (time control) & Errore di tempo entro qualche decina di secondi\tbc, senza deriva & errore medio $\to 0$ & SO GL; manuale UCTE, Policy~1~D \cite{ucte} & Riferimento tracciabile a UTC (GPS). Un solo punto, nel regolatore secondario. \\
+		\addlinespace
+		G & Sincrofasori (PMU), monitoraggio wide-area & Errore di frequenza \SI{5}{mHz}; total vector error \SI{1}{\percent}; sincronizzazione temporale circa \SI{1}{\micro s} & \SI{100}{\ppm} per la frequenza & IEC/IEEE 60255-118-1 \cite{iec60255} & Sincronizzazione GPS o PTP con holdover OCXO. \\
+		\addlinespace
+		H & Unità grid-forming in parallelo senza droop di frequenza; regolazione secondaria distribuita con integratori locali & Differenza media di frequenza nulla tra le unità & nessun oscillatore libero è sufficiente & Sezione~\ref{sec:nodroop} & Riferimento di tempo comune (GPS o PTP) su ogni unità, oppure un solo integratore centrale. \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Per confronto, i limiti sulla frequenza stessa sono molto più larghi di tutte queste accuratezze di misura. La EN~50160 ammette $\pm\SI{2}{\percent}$ per il \SI{95}{\percent} della settimana e $\pm\SI{15}{\percent}$ in ogni momento in una rete senza collegamento sincrono a un sistema interconnesso\tbc{} \cite{en50160}; lo standard frequency range dell'Europa continentale è $\pm\SI{50}{mHz}$ \cite{sogl}. La Figura~\ref{fig:scale} mette requisiti e oscillatori sulla stessa scala.
+
+\begin{figure}[!htbp]
+	\centering
+	\begin{tikzpicture}[x=1.36cm,y=1cm,font=\footnotesize,>={Stealth[length=2mm]}]
+		% axis: x = log10(ppm) + 6
+		% requirements: dashed lines, drawn first
+		\foreach \x/\h/\lab in {10.3/1.9/{isola\\$\pm\SI{2}{\percent}$},9.0/2.75/{standard range\\\SI{50}{mHz}},8.3/1.9/{A--D\\\SI{10}{mHz}},7.3/2.75/{E, catena\\\SI{1}{mHz}},6.3/1.9/{E, clock\\\SI{0.1}{mHz}}}
+			{\draw[densely dashed] (\x,0) -- (\x,\h); \node[above,align=center] at (\x,\h) {\lab};}
+		\draw[<-,densely dashed] (0.2,1.9) -- (3.8,1.9);
+		\node[above,align=center] at (2.0,1.9) {F, G, H\\riferimento di tempo comune};
+		% axis
+		\draw[thick] (0,0) -- (10.9,0);
+		\foreach \k/\lab in {0/10^{-6},1/10^{-5},2/10^{-4},3/10^{-3},4/10^{-2},5/10^{-1},6/1,7/10,8/10^{2},9/10^{3},10/10^{4}}
+			{\draw (\k,0.10) -- (\k,-0.10); \node[below] at (\k,-0.10) {$\lab$};}
+		\node[below] at (5.45,-0.55) {tolleranza relativa (ppm)};
+		% oscillators: grey bars with labels
+		\draw[<-,line width=3pt,black!30] (0,0.6) -- (1.0,0.6);
+		\fill[black!35] (1.7,0.45) rectangle (3.0,0.75);
+		\fill[black!50] (4.0,0.45) rectangle (4.7,0.75);
+		\fill[black!65] (5.7,0.45) rectangle (6.4,0.75);
+		\fill[black!80] (7.3,0.45) rectangle (8.0,0.75);
+		\fill[black!20] (9.0,0.45) rectangle (10.0,0.75);
+		\foreach \x/\lab in {0.5/GPSDO,2.35/Rubidium,4.35/OCXO,6.05/TCXO,7.65/XO,9.5/{RC int.}}
+			{\node[fill=white,inner sep=1.5pt] at (\x,1.08) {\lab};}
+	\end{tikzpicture}
+	\caption{Requisiti della Tabella~\ref{tab:roles} e classi di oscillatori della Tabella~\ref{tab:osc} su un'unica scala logaritmica. Barre grigie: classi di oscillatori; linee tratteggiate: requisiti. Un requisito è soddisfatto dalle classi alla sua sinistra.}
+	\label{fig:scale}
+\end{figure}
+
+\section{Dove finisce l'errore del clock}
+
+\subsection{Regolazione primaria: un errore di ripartizione della potenza}
+
+Un'unità con droop di frequenza $d$ (per unità di frequenza per la potenza nominale) genera la propria frequenza a vuoto dal proprio clock. Un errore di clock $\delta$ sposta la caratteristica di droop e l'unità prende una quota diversa del carico:
+\begin{equation}
+	\frac{\Delta P}{P\ped{n}} = \frac{\delta}{d} .
+	\label{eq:sharing}
+\end{equation}
+Con $\delta = \SI{50}{\ppm}$ l'errore è lo \SI{0.5}{\percent} della potenza nominale per un droop dell'\SI{1}{\percent}, lo \SI{0.25}{\percent} per il \SI{2}{\percent} e lo \SI{0.125}{\percent} per il \SI{4}{\percent}; due unità con errori opposti differiscono del doppio. È meno dell'accuratezza della misura di potenza. Il droop esiste per rendere il parallelo tollerante a questi offset, e qui un quarzo migliore non porta nulla.
+
+\subsection{Regolazione secondaria: un offset di frequenza e un errore di tempo}
+
+In un'isola con una sola area, il regolatore secondario integra fino a zero la deviazione di frequenza misurata. Un bias $\Delta f$ della sua misura diventa un offset a regime della frequenza di rete dello stesso valore. Un offset di \SI{2.5}{mHz} (\SI{50}{\ppm}) è irrilevante per la qualità della fornitura, ma il tempo sincrono deriva di
+\begin{equation}
+	\Delta t = \delta \, t ,
+	\label{eq:time}
+\end{equation}
+cioè \SI{0.086}{s} al giorno per ogni ppm: \SI{4.3}{s} al giorno a \SI{50}{\ppm} e \SI{1.7}{s} al giorno a \SI{20}{\ppm}. Tenere il tempo sincrono entro qualche decina di secondi richiede quindi un riferimento senza errore di lungo periodo, cioè il GPS, nell'unico regolatore che ripristina la frequenza.
+
+Se l'isola è divisa in aree di regolazione, o viene in seguito collegata a un altro sistema, la frequenza misurata entra nell'errore di controllo d'area insieme alla potenza scambiata, $\mathrm{ACE} = \Delta P + K\,\Delta f$. Un bias di misura diventa allora un errore di potenza $K\,\Delta f$. Con un droop aggregato del \SI{4}{\percent} su \SI{1}{GW}, $K = \SI{500}{MW\per Hz}$ e un bias di \SI{2.5}{mHz} vale \SI{1.25}{MW}; in una grande area interconnessa, dove $K$ è di alcune migliaia di MW/Hz, lo stesso bias vale decine di megawatt. Da qui nascono la classe \SI{1}{mHz} del SO GL e gli oscillatori di precisione usati dai gestori delle reti di trasmissione.
+
+\subsection{Unità in parallelo senza droop di frequenza}
+\label{sec:nodroop}
+
+Due unità grid-forming che tengono una frequenza fissa dai propri clock, o che usano l'angle droop, o una regolazione secondaria con un integratore su ogni unità, non condividono un riferimento di frequenza. Le loro fasi si allontanano con velocità
+\begin{equation}
+	\frac{\mathrm{d}\,\Delta\varphi}{\mathrm{d}t} = \SI{360}{\degree}\, f_0\, \delta ,
+	\label{eq:drift}
+\end{equation}
+che vale \SI{0.9}{\degree\per s} per \SI{50}{\ppm}, circa \SI{1}{\degree} al minuto per \SI{1}{\ppm} e \SI{0.65}{\degree} all'ora per \SI{10}{\ppb}. La deriva si traduce in potenza circolante o in integratori che divergono. Un oscillatore migliore rallenta soltanto la deriva: la soluzione è un riferimento di tempo comune distribuito a ogni unità (GPS, o PTP da un grandmaster comune), oppure un solo integratore in un regolatore centrale.
+
+\section{Conseguenze hardware per l'isola da \texorpdfstring{\SI{1}{GW}}{1 GW}}
+
+\begin{enumerate}[leftmargin=*]
+	\item \textbf{Schede di controllo di convertitori e generatori (ruoli A, B, C).} Un quarzo da $\pm\SI{50}{\ppm}$ su temperatura e vita soddisfa i \SI{10}{mHz} con margine. Il requisito da scrivere in specifica è: frequenza derivata da un quarzo, mai dall'oscillatore RC interno. A questo livello i termini d'errore maggiori sono l'algoritmo di misura e la sua risposta ad armoniche, squilibrio e salti di fase, non la base dei tempi.
+	\item \textbf{Misura centrale di frequenza (ruoli E, F).} Due o tre punti di misura ridondati con riferimento disciplinato GPS e holdover TCXO o OCXO. È l'unico posto in cui l'accuratezza va oltre lo standard industriale. La classe dell'holdover dipende da quanto a lungo può mancare il segnale GPS: un TCXO da \SI{1}{\ppm} tiene \SI{0.05}{mHz}, sufficiente per il ruolo E per mesi, ma accumula \SI{0.086}{s} al giorno di tempo sincrono.
+	\item \textbf{Sincrofasori e registrazione degli eventi (ruoli D, G).} Sincronizzazione temporale via GPS o PTP. Il requisito è sulla marca temporale (\SI{1}{\micro s} per una PMU, \SI{20}{ms} per uno strumento di power quality in classe A), non sulla frequenza del quarzo.
+	\item \textbf{Convertitori grid-forming (ruolo H).} Se l'isola è formata da convertitori, va deciso per prima cosa se le unità si ripartiscono il carico con il droop di frequenza. Con il droop vale il punto 1. Senza droop, ogni unità ha bisogno del riferimento di tempo comune del punto 3, e la perdita di quel riferimento deve essere un modo di funzionamento definito (ritorno al droop).
+	\item \textbf{Codice di rete dell'isola.} Il codice può imporre la classe \SI{1}{mHz} alla misura di ogni unità, ma nulla nei ruoli sopra lo giustifica. È una scelta di progetto con un costo, da prendere una volta per l'intera rete.
+\end{enumerate}
+
+\section{Conclusione}
+
+L'affermazione «chi contribuisce alla stabilità della rete deve fornire dati di frequenza con un'accuratezza superiore allo standard industriale» è corretta per i punti che misurano la frequenza per la regolazione secondaria, per il gestore del sistema e per il tempo sincrono, e per i sincrofasori. Non si estende alle unità che fanno regolazione primaria, dove bastano \SI{10}{mHz} e un quarzo standard. Il comportamento dinamico della frequenza (nadir, velocità di variazione) dipende da inerzia, riserva e banda dei regolatori, e non dal clock.
+
+\end{onehalfspace}
+
+\begin{thebibliography}{9}
+	\bibitem{sogl} Regolamento (UE) 2017/1485 della Commissione, del 2 agosto 2017, che stabilisce orientamenti in materia di gestione del sistema di trasmissione dell'energia elettrica (SO GL). Art.~130 (accuratezza di misura dei dati di frequenza istantanea: \SI{1}{mHz} o migliore); Allegato~III (parametri di qualità della frequenza); Allegato~V (requisiti tecnici minimi per la FCR).
+	\bibitem{en50160} EN 50160, \emph{Caratteristiche della tensione fornita dalle reti pubbliche di distribuzione dell'energia elettrica}.
+	\bibitem{iec61000430} IEC 61000-4-30, \emph{Electromagnetic compatibility (EMC) -- Part 4-30: Testing and measurement techniques -- Power quality measurement methods}.
+	\bibitem{iec60255} IEC/IEEE 60255-118-1:2018, \emph{Measuring relays and protection equipment -- Part 118-1: Synchrophasor for power systems -- Measurements}.
+	\bibitem{ucte} UCTE Operation Handbook, \emph{Policy 1: Load-Frequency Control and Performance}, 2009, e Appendix~1.
+\end{thebibliography}
+
+\end{document}

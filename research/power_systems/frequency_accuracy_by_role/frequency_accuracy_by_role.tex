@@ -1,0 +1,211 @@
+% =============================================================
+%  Frequency accuracy requirements by role in an islanded power system
+%  and their consequences on the clock hardware of the control boards.
+%  pwr-control documentation - compile with pdflatex (twice) from inside this folder:
+%      pdflatex frequency_accuracy_by_role.tex
+% =============================================================
+\documentclass[11pt,a4paper]{scrartcl}
+\input{../../../AAA_template_latex_settings/settings}
+\rhead{\includegraphics[height=0.75cm]{../../../AAA_template_latex_settings/pwr-control_logo_doc.png}}
+\rfoot{\small Rev.~\DocRevision}
+\newcolumntype{R}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\sisetup{per-mode=symbol,range-phrase={\text{--}},range-units=single}
+\setlength{\emergencystretch}{3em}
+\newcommand{\ped}[1]{_{\mathrm{#1}}}
+\newcommand{\tbc}{\textsuperscript{(c)}}
+\DeclareSIUnit{\ppm}{ppm}
+\DeclareSIUnit{\ppb}{ppb}
+
+% ---------------- document metadata (read by the title page) ----------------
+\newcommand{\DocCategory}{Technical Note}
+\newcommand{\DocField}{Power Systems and Control Electronics}
+\newcommand{\DocTitle}{%
+	{\fontsize{20}{24}\selectfont\bfseries Frequency accuracy by role\\[4pt] in an islanded power system} \\[16pt]
+	{\fontsize{16}{20}\selectfont\bfseries required accuracy and clock hardware}
+}
+\newcommand{\DocSubtitle}{%
+	Required accuracy of the frequency value for each role of a \SI{1}{GW} islanded network (unit control, reserve provision, protection, power quality, central secondary control, synchronous time, synchrophasors), the equivalent tolerance of the time base in parts per million, and the oscillator class that follows.
+}
+\newcommand{\DocAuthor}{Davide Bagnara}
+\newcommand{\DocRevision}{00}
+\newcommand{\DocDate}{14 December 2026}
+\newcommand{\DocAbstract}{%
+	The note answers one question: does the frequency accuracy required in a power system constrain the crystal of the control boards? The relative error of a frequency measurement is the relative error of the time base, so \SI{1}{mHz} at \SI{50}{Hz} is \SI{20}{\ppm}. The requirements differ by two orders of magnitude between roles. A unit that provides primary control needs \SI{10}{mHz} (\SI{200}{\ppm}): a standard crystal of \SIrange{20}{50}{\ppm} is enough, an internal RC oscillator is not. The frequency value used for secondary control and delivered to the system operator needs \SI{1}{mHz} or better (\SI{20}{\ppm} for the whole measuring chain): this takes a temperature-compensated or oven oscillator, in practice disciplined by GPS. Synchronous time and synchrophasors need a time reference traceable to UTC, which no free-running oscillator gives. The requirement above the industrial standard therefore exists, but it falls on a few central measuring points and not on the crystal of every board. The clock of the single unit matters in one case: grid-forming units in parallel without frequency droop, where a common time reference is needed whatever the oscillator.
+}
+\newcommand{\RevisionHistory}{%
+	00 & 14 December 2026 & First issue. & \DocAuthor \\
+}
+\newcommand{\MetaLabelA}{Project Repository}
+\newcommand{\MetaValueAUrl}{https://github.com/pwr-control/repositories-documentation.git}
+\newcommand{\MetaValueALabel}{repositories-documentation.git}
+\newcommand{\MetaLabelB}{Scope}
+\newcommand{\MetaValueB}{Reference values of the European framework (SO GL, EN 50160, IEC)}
+
+\begin{document}
+\input{../../../AAA_template_latex_settings/titlepage}
+\begin{onehalfspace}
+
+\section{Purpose}
+
+A \SI{1}{GW} distribution network operated in island must regulate its own frequency and voltage. The question is whether the stability and accuracy required for the frequency fall on the choice of the crystals of the control boards.
+
+The answer depends on the role of the equipment. This note lists the roles, the accuracy each one needs, and the hardware that follows. The limits are those of the European framework: the system operation guideline (SO GL) \cite{sogl}, EN~50160 \cite{en50160} and the IEC measurement standards \cite{iec61000430,iec60255}. An islanded network writes its own grid code, so these values are a reference and the code of the island decides.
+
+Values marked \tbc{} are quoted from memory or from secondary sources and must be confirmed on the current edition of the standard before they enter a specification.
+
+\section{From frequency accuracy to clock tolerance}
+
+A digital frequency measurement counts the period of the grid voltage against the time base of the board. If the time base has a relative error $\delta$, the measured frequency has the same relative error:
+\begin{equation}
+	\frac{\Delta f}{f_0} = \delta ,
+	\qquad
+	\Delta f = \delta\, f_0 .
+	\label{eq:ppm}
+\end{equation}
+At $f_0 = \SI{50}{Hz}$, \SI{1}{\ppm} is \SI{0.05}{mHz} and \SI{1}{mHz} is \SI{20}{\ppm}. The clock is one term of the error budget, next to the algorithm, the noise and the harmonics on the measured voltage; a common rule is to give it between one tenth and one quarter of the total.
+
+Table~\ref{tab:osc} gives the oscillator classes. The tolerance is the total over temperature and life, which is larger than the initial tolerance printed on the first line of a datasheet.
+
+\begin{table}[!htbp]
+	\centering
+	\footnotesize
+	\caption{Oscillator classes: typical total tolerance and the error it gives at \SI{50}{Hz}. Typical values, to be replaced by those of the chosen part.}
+	\label{tab:osc}
+	\begin{tabularx}{\linewidth}{@{}R{0.25\linewidth}R{0.16\linewidth}R{0.13\linewidth}R{0.13\linewidth}>{\RaggedRight\arraybackslash}X@{}}
+		\toprule
+		\textbf{Class} & \textbf{Total tolerance} & \textbf{Error at \SI{50}{Hz}} & \textbf{Time error per day} & \textbf{Note} \\
+		\midrule
+		Internal RC oscillator of the microcontroller & \SIrange{0.1}{1}{\percent} & \SIrange{50}{500}{mHz} & \SIrange{1.4}{14}{\minute} & Not usable for any frequency function. \\
+		\addlinespace
+		Crystal oscillator (XO) & $\pm$\SIrange{20}{100}{\ppm} & \SIrange{1}{5}{mHz} & \SIrange{1.7}{8.6}{s} & Industrial standard. Ageing a few ppm per year. \\
+		\addlinespace
+		Temperature-compensated (TCXO) & $\pm$\SIrange{0.5}{2.5}{\ppm} & \SIrange{0.03}{0.13}{mHz} & \SIrange{0.04}{0.2}{s} & Ageing about \SI{1}{\ppm} per year: needs periodic calibration or discipline. \\
+		\addlinespace
+		Oven-controlled (OCXO) & $\pm$\SIrange{10}{50}{\ppb} & $<\SI{0.003}{mHz}$ & \SIrange{1}{4}{ms} & Used as holdover of a disciplined reference. \\
+		\addlinespace
+		Rubidium & $\pm$\SIrange{0.05}{1}{\ppb} & negligible & $<\SI{0.1}{ms}$ & Long holdover. \\
+		\addlinespace
+		GPS-disciplined oscillator (GPSDO), locked & $<\SI{e-3}{\ppb}$ (daily mean) & negligible & bounded, $<\SI{1}{\micro s}$ & Traceable to UTC: the time error does not accumulate. \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\section{Requirements by role}
+
+Table~\ref{tab:roles} is the summary. The column \emph{Equiv.} converts the requirement into the tolerance of the whole measuring chain with \eqref{eq:ppm}; the clock takes a part of it.
+
+\begin{table}[!htbp]
+	\centering
+	\footnotesize
+	\caption{Frequency accuracy by role, equivalent tolerance at \SI{50}{Hz} and clock hardware. \tbc{}: to be confirmed on the current edition.}
+	\label{tab:roles}
+	\begin{tabularx}{\linewidth}{@{}c R{0.19\linewidth} R{0.19\linewidth} R{0.12\linewidth} R{0.16\linewidth} >{\RaggedRight\arraybackslash}X@{}}
+		\toprule
+		& \textbf{Role} & \textbf{Required accuracy} & \textbf{Equiv.} & \textbf{Source} & \textbf{Clock hardware} \\
+		\midrule
+		A & Unit control board, primary control (droop, grid-forming or governor) & \SI{10}{mHz} & \SI{200}{\ppm} & Same class as role B & XO $\pm$\SI{50}{\ppm}. No internal RC oscillator. \\
+		\addlinespace
+		B & Unit or group that provides frequency containment reserve (FCR) & \SI{10}{mHz}, or the industrial standard if better; insensitivity plus dead band $\le\SI{10}{mHz}$ & \SI{200}{\ppm} & SO GL, Annex~V \cite{sogl} & XO $\pm$\SI{50}{\ppm}. \\
+		\addlinespace
+		C & Unit protection (under- and over-frequency, ROCOF) & \SIrange{10}{20}{mHz} typical\tbc & \SIrange{200}{400}{\ppm} & Relay data sheets, grid code of the island & XO $\pm$\SI{50}{\ppm}. \\
+		\addlinespace
+		D & Power quality monitoring, class A & $\pm\SI{10}{mHz}$\tbc; time stamp within $\pm\SI{20}{ms}$ & \SI{200}{\ppm} & IEC 61000-4-30 \cite{iec61000430} & XO for the frequency; NTP, PTP or GPS for the time stamp. \\
+		\addlinespace
+		E & Central frequency measurement: input of secondary control, frequency quality data delivered to the system operator & \SI{1}{mHz} or better & \SI{20}{\ppm} for the chain; \SIrange{2}{5}{\ppm} for the clock & SO GL, Art.~130 \cite{sogl}; UCTE handbook: \SIrange{1.0}{1.5}{mHz}\tbc{} \cite{ucte} & TCXO as a minimum; GPSDO with TCXO or OCXO holdover recommended. Redundant. \\
+		\addlinespace
+		F & Synchronous time (time control) & Time error within some tens of seconds\tbc, without drift & mean error $\to 0$ & SO GL; UCTE handbook, Policy~1~D \cite{ucte} & Reference traceable to UTC (GPS). One point, in the secondary controller. \\
+		\addlinespace
+		G & Synchrophasors (PMU), wide-area monitoring & Frequency error \SI{5}{mHz}; total vector error \SI{1}{\percent}; time synchronisation about \SI{1}{\micro s} & \SI{100}{\ppm} for the frequency & IEC/IEEE 60255-118-1 \cite{iec60255} & GPS or PTP time synchronisation with OCXO holdover. \\
+		\addlinespace
+		H & Grid-forming units in parallel without frequency droop; distributed secondary control with local integrators & Zero mean frequency difference between units & no free-running oscillator is enough & Section~\ref{sec:nodroop} & Common time reference (GPS or PTP) on every unit, or one central integrator. \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+For comparison, the limits on the frequency itself are much wider than any of these measuring accuracies. EN~50160 allows $\pm\SI{2}{\percent}$ for \SI{95}{\percent} of the week and $\pm\SI{15}{\percent}$ at all times in a network without synchronous connection to an interconnected system\tbc{} \cite{en50160}; the standard frequency range of Continental Europe is $\pm\SI{50}{mHz}$ \cite{sogl}. Figure~\ref{fig:scale} puts requirements and oscillators on one scale.
+
+\begin{figure}[!htbp]
+	\centering
+	\begin{tikzpicture}[x=1.36cm,y=1cm,font=\footnotesize,>={Stealth[length=2mm]}]
+		% axis: x = log10(ppm) + 6
+		% requirements: dashed lines, drawn first
+		\foreach \x/\h/\lab in {10.3/1.9/{island\\$\pm\SI{2}{\percent}$},9.0/2.75/{standard range\\\SI{50}{mHz}},8.3/1.9/{A--D\\\SI{10}{mHz}},7.3/2.75/{E, chain\\\SI{1}{mHz}},6.3/1.9/{E, clock\\\SI{0.1}{mHz}}}
+			{\draw[densely dashed] (\x,0) -- (\x,\h); \node[above,align=center] at (\x,\h) {\lab};}
+		\draw[<-,densely dashed] (0.2,1.9) -- (3.8,1.9);
+		\node[above,align=center] at (2.0,1.9) {F, G, H\\common time reference};
+		% axis
+		\draw[thick] (0,0) -- (10.9,0);
+		\foreach \k/\lab in {0/10^{-6},1/10^{-5},2/10^{-4},3/10^{-3},4/10^{-2},5/10^{-1},6/1,7/10,8/10^{2},9/10^{3},10/10^{4}}
+			{\draw (\k,0.10) -- (\k,-0.10); \node[below] at (\k,-0.10) {$\lab$};}
+		\node[below] at (5.45,-0.55) {relative tolerance (ppm)};
+		% oscillators: grey bars with labels
+		\draw[<-,line width=3pt,black!30] (0,0.6) -- (1.0,0.6);
+		\fill[black!35] (1.7,0.45) rectangle (3.0,0.75);
+		\fill[black!50] (4.0,0.45) rectangle (4.7,0.75);
+		\fill[black!65] (5.7,0.45) rectangle (6.4,0.75);
+		\fill[black!80] (7.3,0.45) rectangle (8.0,0.75);
+		\fill[black!20] (9.0,0.45) rectangle (10.0,0.75);
+		\foreach \x/\lab in {0.5/GPSDO,2.35/Rubidium,4.35/OCXO,6.05/TCXO,7.65/XO,9.5/{int.\ RC}}
+			{\node[fill=white,inner sep=1.5pt] at (\x,1.08) {\lab};}
+	\end{tikzpicture}
+	\caption{Requirements of Table~\ref{tab:roles} and oscillator classes of Table~\ref{tab:osc} on one logarithmic scale. Grey bars: oscillator classes; dashed lines: requirements. A requirement is met by the classes on its left.}
+	\label{fig:scale}
+\end{figure}
+
+\section{Where the clock error ends up}
+
+\subsection{Primary control: an error of power sharing}
+
+A unit with frequency droop $d$ (per unit of frequency for rated power) generates its no-load frequency from its own clock. A clock error $\delta$ shifts the droop characteristic and the unit takes a different share of the load:
+\begin{equation}
+	\frac{\Delta P}{P\ped{n}} = \frac{\delta}{d} .
+	\label{eq:sharing}
+\end{equation}
+With $\delta = \SI{50}{\ppm}$ the error is \SI{0.5}{\percent} of rated power for a droop of \SI{1}{\percent}, \SI{0.25}{\percent} for \SI{2}{\percent} and \SI{0.125}{\percent} for \SI{4}{\percent}; two units with opposite errors differ by twice as much. This is below the accuracy of the power measurement. The droop exists to make the parallel tolerant to such offsets, and a better crystal buys nothing here.
+
+\subsection{Secondary control: a frequency offset and a time error}
+
+In an island with one area, the secondary controller integrates the measured frequency deviation to zero. A bias $\Delta f$ of its measurement becomes a steady-state offset of the network frequency of the same value. An offset of \SI{2.5}{mHz} (\SI{50}{\ppm}) is irrelevant for the quality of the supply, but the synchronous time drifts by
+\begin{equation}
+	\Delta t = \delta \, t ,
+	\label{eq:time}
+\end{equation}
+that is \SI{0.086}{s} per day for each ppm: \SI{4.3}{s} per day at \SI{50}{\ppm} and \SI{1.7}{s} per day at \SI{20}{\ppm}. Keeping the synchronous time within some tens of seconds therefore needs a reference without long-term error, which means GPS, in the one controller that restores the frequency.
+
+If the island is split into control areas, or is later tied to another system, the measured frequency enters the area control error together with the exchanged power, $\mathrm{ACE} = \Delta P + K\,\Delta f$. A measurement bias then becomes a power error $K\,\Delta f$. With an aggregate droop of \SI{4}{\percent} on \SI{1}{GW}, $K = \SI{500}{MW\per Hz}$ and a bias of \SI{2.5}{mHz} is \SI{1.25}{MW}; in a large interconnected area, where $K$ is several thousand MW/Hz, the same bias is worth tens of megawatts. This is the origin of the \SI{1}{mHz} class of SO GL and of the precise oscillators used by transmission system operators.
+
+\subsection{Units in parallel without frequency droop}
+\label{sec:nodroop}
+
+Two grid-forming units that hold a fixed frequency from their own clocks, or that use angle droop, or a secondary control with an integrator on each unit, do not share a frequency reference. Their phases drift apart at
+\begin{equation}
+	\frac{\mathrm{d}\,\Delta\varphi}{\mathrm{d}t} = \SI{360}{\degree}\, f_0\, \delta ,
+	\label{eq:drift}
+\end{equation}
+which is \SI{0.9}{\degree\per s} for \SI{50}{\ppm}, about \SI{1}{\degree} per minute for \SI{1}{\ppm} and \SI{0.65}{\degree} per hour for \SI{10}{\ppb}. The drift turns into circulating power or into integrators that diverge. A better oscillator only slows the drift down: the solution is a common time reference distributed to every unit (GPS, or PTP from a common grandmaster), or a single integrator in a central controller.
+
+\section{Hardware consequences for the \texorpdfstring{\SI{1}{GW}}{1 GW} island}
+
+\begin{enumerate}[leftmargin=*]
+	\item \textbf{Control boards of converters and generators (roles A, B, C).} A crystal of $\pm\SI{50}{\ppm}$ over temperature and life meets \SI{10}{mHz} with margin. The requirement to write in the specification is: frequency derived from a crystal, never from the internal RC oscillator. The larger error terms at this level are the measuring algorithm and its response to harmonics, unbalance and phase jumps, not the time base.
+	\item \textbf{Central frequency measurement (roles E, F).} Two or three redundant measuring points with a GPS-disciplined reference and a TCXO or OCXO holdover. This is the only place where the accuracy goes beyond the industrial standard. The holdover class follows from how long the GPS signal may be lost: a TCXO of \SI{1}{\ppm} keeps \SI{0.05}{mHz}, enough for role E for months, but accumulates \SI{0.086}{s} per day of synchronous time.
+	\item \textbf{Synchrophasors and event recording (roles D, G).} Time synchronisation by GPS or PTP. The requirement is on the time stamp (\SI{1}{\micro s} for a PMU, \SI{20}{ms} for a class A power quality instrument), not on the frequency of the crystal.
+	\item \textbf{Grid-forming converters (role H).} If the island is formed by converters, decide first whether the units share the load by frequency droop. With droop, item 1 applies. Without droop, every unit needs the common time reference of item 3, and the loss of that reference must be a defined operating mode (fall back to droop).
+	\item \textbf{Grid code of the island.} The code can require the \SI{1}{mHz} class for the measurement of every unit, but nothing in the roles above justifies it. It is a design choice with a cost, to be taken once for the whole network.
+\end{enumerate}
+
+\section{Conclusion}
+
+The statement ``who contributes to the stability of the network must deliver frequency data with an accuracy above the industrial standard'' is correct for the points that measure the frequency for secondary control, for the system operator and for the synchronous time, and for synchrophasors. It does not extend to the units that provide primary control, where \SI{10}{mHz} and a standard crystal are enough. The dynamic behaviour of the frequency (nadir, rate of change) depends on inertia, reserve and regulator bandwidth, and not on the clock.
+
+\end{onehalfspace}
+
+\begin{thebibliography}{9}
+	\bibitem{sogl} Commission Regulation (EU) 2017/1485 of 2 August 2017 establishing a guideline on electricity transmission system operation (SO GL). Art.~130 (measurement accuracy of the instantaneous frequency data: \SI{1}{mHz} or better); Annex~III (frequency quality parameters); Annex~V (minimum technical requirements for FCR).
+	\bibitem{en50160} EN 50160, \emph{Voltage characteristics of electricity supplied by public electricity networks}.
+	\bibitem{iec61000430} IEC 61000-4-30, \emph{Electromagnetic compatibility (EMC) -- Part 4-30: Testing and measurement techniques -- Power quality measurement methods}.
+	\bibitem{iec60255} IEC/IEEE 60255-118-1:2018, \emph{Measuring relays and protection equipment -- Part 118-1: Synchrophasor for power systems -- Measurements}.
+	\bibitem{ucte} UCTE Operation Handbook, \emph{Policy 1: Load-Frequency Control and Performance}, 2009, and Appendix~1.
+\end{thebibliography}
+
+\end{document}
