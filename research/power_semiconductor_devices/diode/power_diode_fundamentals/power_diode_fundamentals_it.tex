@@ -7,18 +7,18 @@
 %   lauritzen_ma_datasheet_conversion/..._it.tex       modello di Lauritzen-Ma e conversione dei dati del datasheet
 % Le tre note restano al loro posto; l'Appendice C elenca la corrispondenza dei simboli e ciò che è stato corretto.
 % Template pwr-control (AAA_template_latex_settings). Numeri e figure:
-%   power_diode_fundamentals_calc.py  ->  power_diode_fundamentals_values.tex (macro \pd...), figures/fig_*_it.pdf
-%   ../lauritzen_ma_datasheet_conversion/lm_conversion_calc.py  ->  lm_conversion_values.tex (macro \lm...),
-%   figures/fig_*_it.pdf di quella cartella: questo documento li legge da lì, senza copiarli
+%   power_diode_fundamentals_calc.py  ->  power_diode_fundamentals_values.tex (macro \pd...), figures/fig_*_it.pdf (tutti i grafici, in bianco e nero)
+%   ../lauritzen_ma_datasheet_conversion/lm_conversion_calc.py  ->  lm_conversion_values.tex (macro \lm...), letto da quella
+%   cartella senza copiarlo; i grafici di quella nota usati qui li ridisegna, in bianco e nero, lo script sopra
 % Compilazione, da questa cartella: pdflatex power_diode_fundamentals_it.tex  (tre volte, per indice e riferimenti)
-% Rev. 00 - novembre 2026 - prima emissione
+% Rev. 00 - novembre 2026 - prima emissione; Rev. 01 - dicembre 2026 - grafici in bianco e nero, compila con LaTeX 2026-06-01
 \documentclass[10pt,a4paper]{scrartcl}
 \PassOptionsToPackage{main=italian}{babel}   % settings.tex carica babel con [british]: l'italiano diventa la lingua principale
 \input{../../../../AAA_template_latex_settings/settings}
 % il documento sta quattro livelli sotto la radice del repository: percorso del logo di settings.tex corretto qui
 \rhead{\includegraphics[height=0.75cm]{../../../../AAA_template_latex_settings/pwr-control_logo_doc.png}}
-\rfoot{\small Rev.~00}
-\geometry{left=2.0cm, right=2.0cm}\setlength{\headwidth}{\textwidth}
+\rfoot{\small Rev.~01}
+\geometry{left=2.0cm, right=2.0cm, headheight=25pt, headsep=15pt}\setlength{\headwidth}{\textwidth}   % headheight: il logo richiede 24,9pt (avviso di fancyhdr); headsep 15pt lascia l'intestazione dov'era, i 24,9pt uscivano dal box di 20pt nei 20pt di headsep
 \usepackage[european resistors, american inductors]{circuitikz}
 \usetikzlibrary{patterns}
 \usepackage[T1]{fontenc}\usepackage{lmodern}\usepackage{icomma}   % T1 e Latin Modern: nel PDF lettere accentate e underscore sono caratteri veri (ricerca e copia del testo) e nessun font è bitmap; icomma: virgola decimale nelle formule, 0,35 senza lo spazio della punteggiatura
@@ -120,9 +120,9 @@
 \newcommand{\EFn}{E_\mathrm{Fn}}
 \newcommand{\EFp}{E_\mathrm{Fp}}
 \newcommand{\Erec}{E_\mathrm{rec}}
-\newcommand{\Pp}{p\textsuperscript{+}}
-\newcommand{\Nm}{n\textsuperscript{--}}
-\newcommand{\Np}{n\textsuperscript{+}}
+\newcommand{\Pp}{p{\textsuperscript{+}}}    % le graffe servono con LaTeX 2026-06-01: lì \textsuperscript lascia un token dopo il gruppo
+\newcommand{\Nm}{n{\textsuperscript{--}}}   % che la contiene (\check@mathfonts fuori dal proprio gruppo, latex2e gh/2199, corretto nel 2026-11-01),
+\newcommand{\Np}{n{\textsuperscript{+}}}    % e in un nodo TikZ quel token finisce nel path ("Giving up on this path")
 \newcommand{\cmc}{\si{\centi\metre^{-3}}}
 \newcommand{\Acm}{\si{\ampere\per\centi\metre\squared}}
 \newcommand{\Ocm}{\si{\ohm\centi\metre\squared}}
@@ -140,13 +140,14 @@
 }
 \newcommand{\DocSubtitle}{Dalla fisica della giunzione al reverse recovery: struttura PIN, conduzione in high injection, modello a controllo di carica, modello di Lauritzen--Ma e conversione dei dati del datasheet nei suoi parametri}
 \newcommand{\DocAuthor}{Davide Bagnara}
-\newcommand{\DocRevision}{00}
-\newcommand{\DocDate}{Novembre 2026}
+\newcommand{\DocRevision}{01}
+\newcommand{\DocDate}{Dicembre 2026}
 \newcommand{\DocAbstract}{%
 Questo documento raccoglie in un'unica trattazione, con una sola notazione, tre note sul diodo di potenza: la fisica della struttura PIN, la derivazione del modello a controllo di carica dall'equazione di continuità, e il modello di Lauritzen--Ma con la conversione dei dati del datasheet nei suoi parametri. La prima parte richiama ciò che serve della fisica dei semiconduttori (bande, livello di Fermi e quasi-Fermi level, trasporto, lifetime) e la giunzione p--n, spiega perché un diodo ad alta tensione ha una base debolmente drogata, e tratta la conduzione in high injection: equazione di diffusione ambipolare, profilo a catenaria, stored charge, caduta sulla base modulata in forma esatta, forward voltage e ricombinazione negli emitter. La seconda parte tratta la dinamica della carica: il reverse recovery e le sue grandezze di datasheet, l'equazione del controllo di carica, il modello a due cariche di Lauritzen--Ma e la sua soluzione esatta su una rampa di corrente, con la peak reverse current in forma chiusa. La terza parte tratta il problema inverso, dal punto del datasheet ai parametri del modello, con i limiti della conversione e due esempi svolti verificati in una commutation cell simulata. La quarta parte collega la teoria alle tecnologie costruttive e al comportamento del diodo nel convertitore. Dove le note di origine si sovrapponevano l'argomento è trattato una volta sola; dove erano imprecise o incomplete sono stati aggiunti i passaggi e i chiarimenti teorici necessari, elencati in appendice. Gli script Python allegati riproducono ogni numero e ogni grafico.
 }
 \newcommand{\RevisionHistory}{%
 	00 & Novembre 2026 & Prima emissione. Raccoglie e armonizza le note \texttt{power\_diode}, \texttt{charge\_control\_model} e \texttt{lauritzen\_ma\_datasheet\_conversion}. & \DocAuthor \\
+	01 & Dicembre 2026 & Grafici in bianco e nero, con le curve distinte dal tipo di linea e dal marker; i cinque grafici tratti da \texttt{lauritzen\_ma\_datasheet\_conversion} sono ora disegnati da \texttt{power\_diode\_fundamentals\_calc.py}. Correzione: i disegni compilano anche con LaTeX 2026-06-01. & \DocAuthor \\
 }
 \newcommand{\MetaLabelA}{Repository}
 \newcommand{\MetaValueAUrl}{https://github.com/pwr-control/repositories-documentation.git}
@@ -714,7 +715,7 @@ La Figura~\ref{fig:profile} mostra il profilo per la base di esempio ($\wB = \SI
 \begin{figure}[htb]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_profile_it.pdf}
-\caption{Plasma nella base di esempio a \SI{\pdExJ}{\ampere\per\centi\metre\squared}. (a) Profilo \eqref{eq:catenary} rapportato alla concentrazione media $\bar p = \tau J/(q\wB)$, per tre lifetime: $d/\La = \pdExSlowBeta$, \pdExMidBeta{} e \pdExFastBeta. Il punto è il minimo, spostato verso l'emitter \Np. (b) Concentrazioni in scala logaritmica per $\tau = \SI{\pdExMidTau}{\micro\second}$: senza iniezione la base ha solo gli elettroni del drogaggio.}
+\caption{Plasma nella base di esempio a \SI{\pdExJ}{\ampere\per\centi\metre\squared}. (a) Profilo \eqref{eq:catenary} rapportato alla concentrazione media $\bar p = \tau J/(q\wB)$, per tre lifetime: $d/\La = \pdExSlowBeta$, \pdExMidBeta{} e \pdExFastBeta. Il punto pieno è il minimo, spostato verso l'emitter \Np. (b) Concentrazioni in scala logaritmica per $\tau = \SI{\pdExMidTau}{\micro\second}$: senza iniezione la base ha solo gli elettroni del drogaggio.}
 \label{fig:profile}
 \end{figure}
 
@@ -778,7 +779,7 @@ Scostamento della forma $(3\pi/8)\,\VT\,e^{d/\La}$ dei testi & & & $\pdVmHandSgn
 \begin{figure}[htb]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_vm_it.pdf}
-\caption{(a) Caduta sulla base modulata in unità di $\VT$ in funzione di $d/\La$: espressione esatta \eqref{eq:vm}, sua sola parte ohmica, limite di base sottile \eqref{eq:vmthin} (tratteggiato) e asintoto di base larga \eqref{eq:vmwide} (punteggiato). I punti sono i tre lifetime dell'esempio. (b) Base di esempio a \SI{\pdExJ}{\ampere\per\centi\metre\squared} in funzione del lifetime, con emitter ideali: somma delle due tensioni di giunzione, caduta $\VM$ e forward voltage $\VF$. La forward voltage ha un minimo piatto attorno a $d = \La$. Tratteggiata, $\VF$ con la ricombinazione negli emitter della Sez.~\ref{sec:emitter}.}
+\caption{(a) Caduta sulla base modulata in unità di $\VT$ in funzione di $d/\La$: espressione esatta \eqref{eq:vm}, sua sola parte ohmica, limite di base sottile \eqref{eq:vmthin} (tratteggiato) e asintoto di base larga \eqref{eq:vmwide} (punteggiato). I punti pieni sono i tre lifetime dell'esempio. (b) Base di esempio a \SI{\pdExJ}{\ampere\per\centi\metre\squared} in funzione del lifetime, con emitter ideali: somma delle due tensioni di giunzione, caduta $\VM$ e forward voltage $\VF$. La forward voltage ha un minimo piatto attorno a $d = \La$. Tratteggiata, $\VF$ con la ricombinazione negli emitter della Sez.~\ref{sec:emitter}.}
 \label{fig:vm}
 \end{figure}
 
@@ -989,7 +990,7 @@ I diodi raddrizzatori per frequenza di rete sono di solito forniti con $\Qrr$ e 
 
 \begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{../lauritzen_ma_datasheet_conversion/figures/fig_waveform_it.pdf}
+\includegraphics[width=\textwidth]{figures/fig_waveform_it.pdf}
 \caption{Spegnimento del modello a due cariche (Sez.~\ref{sec:model}) su una rampa di corrente ($\rho = \taurr/\tau = \lmFigRho$, $\IF/(a\tau) = \lmFigLam$). (a) Corrente e grandezze del datasheet: il triangolo di carica $\Irr\ta/2$, la tail di carica $\Irr\taurr$, la retta per i punti A (\SI{90}{\percent}) e B (\SI{25}{\percent}) che definisce $\tb$, e il punto al \SI{10}{\percent}. (b) Le due cariche del modello e, tratteggiata, $\tau i$: la middle charge $\qM$ segue la corrente con un ritardo, l'edge charge $\qE$ raggiunge lo zero dopo la corrente, e in quell'istante la giunzione entra in interdizione.}
 \label{fig:waveform}
 \end{figure}
@@ -1402,7 +1403,7 @@ dove $W_0$ è il ramo principale della funzione di Lambert, l'inversa di $z \map
 
 \begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{../lauritzen_ma_datasheet_conversion/figures/fig_map_it.pdf}
+\includegraphics[width=\textwidth]{figures/fig_map_it.pdf}
 \caption{Recovery del modello in funzione del di/dt normalizzato $a\tau/\IF = 1/\lambda$, per tre valori di $\rho$. (a) Peak reverse current e (b) recovered charge, con i due asintoti della curva centrale: la rampa lunga \eqref{eq:long}, con pendenza uno, e la commutazione brusca \eqref{eq:abrupt}, una costante. (c) Esponente locale della carica rispetto al di/dt, \eqref{eq:exponents}. I punti A e B sono i due esempi svolti della Sez.~\ref{sec:examples} nelle loro condizioni di datasheet.}
 \label{fig:map}
 \end{figure}
@@ -1669,7 +1670,7 @@ $\Irr$ restituita entro il \SI{5}{\percent} per $\Irr/\IF$ sotto & \lmRatioFiveH
 
 \begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{../lauritzen_ma_datasheet_conversion/figures/fig_inversion_it.pdf}
+\includegraphics[width=\textwidth]{figures/fig_inversion_it.pdf}
 \caption{Errore della forma chiusa per rampa lunga \eqref{eq:longinv}: il set che essa fornisce è riportato sulla rampa di prova e (a) la sua corrente di picco e (b) la sua carica sono confrontate con i dati, in funzione del rapporto $\Irr/\IF$ del punto del datasheet e per quattro valori della softness. A e B sono i due esempi svolti.}
 \label{fig:inversion}
 \end{figure}
@@ -2007,7 +2008,7 @@ La tabella mostra quattro cose.
 
 \begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{../lauritzen_ma_datasheet_conversion/figures/fig_cell_it.pdf}
+\includegraphics[width=\textwidth]{figures/fig_cell_it.pdf}
 \caption{Commutation cell simulata con lo snubber: corrente e tensione del diodo. La corrente ai terminali, la diffusion current e la forma chiusa della Sez.~\ref{sec:ramp} (tratteggiata) si sovrappongono; per il diodo B, al picco, la corrente ai terminali supera di poco la diffusion current (nella figura ``parte di diffusione''): la differenza è la corrente della junction capacitance.}
 \label{fig:cell}
 \end{figure}
@@ -2042,8 +2043,8 @@ Il diodo B si comporta in modo opposto. A di/dt doppio la carica cresce da \SI{\
 
 \begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{../lauritzen_ma_datasheet_conversion/figures/fig_curves_it.pdf}
-\caption{I due set della Tabella~\ref{tab:conv} ad altri di/dt, per metà, una e due volte la forward current della prova del datasheet. Il punto è il punto del datasheet. Per il diodo A la linea tratteggiata è la curva ipotetica del datasheet.}
+\includegraphics[width=\textwidth]{figures/fig_curves_it.pdf}
+\caption{I due set della Tabella~\ref{tab:conv} ad altri di/dt, per metà, una e due volte la forward current della prova del datasheet. Il punto pieno è il punto del datasheet. Per il diodo A la linea tratteggiata è la curva ipotetica del datasheet.}
 \label{fig:curves}
 \end{figure}
 
@@ -2290,9 +2291,9 @@ Per $\beta \ll 1$ l'arcotangente vale il suo argomento e il logaritmo $2B\beta^2
 I numeri e i grafici del documento sono prodotti da script Python, che richiedono solo NumPy, SciPy e Matplotlib; gli schemi (Figg.~\ref{fig:bands}--\ref{fig:doubleinj}, \ref{fig:commcell}, \ref{fig:recovery} e~\ref{fig:model}) sono disegnati nel sorgente.
 \begin{itemize}
 \emergencystretch=3em\raggedright
-\item \texttt{power\_diode\_fundamentals\_calc.py}, in questa cartella, calcola i numeri della Parte~I e delle sezioni che legano la fisica al modello: il progetto della base per il blocking state, il profilo a catenaria, la caduta sulla base in forma esatta e nelle sue approssimazioni, le tensioni di giunzione, la ricombinazione negli emitter, le soluzioni del modello a controllo di carica, la base distribuita su una rampa di corrente e, per i due esempi, la verifica della larghezza di base e la peak reverse voltage con la sola junction capacitance. Produce il log \texttt{power\_diode\_fundamentals\_results.txt}, il file \texttt{power\_diode\_fundamentals\_values.tex} con ogni numero citato come macro, e i grafici delle Figg.~\ref{fig:profile}, \ref{fig:vm} e~\ref{fig:forward} in due versioni: \texttt{figures/fig\_profile\_it.pdf}, \texttt{fig\_vm\_it.pdf} e \texttt{fig\_forward\_it.pdf}, con le etichette in italiano, e gli stessi file senza \texttt{\_it}, con le etichette in inglese, per la versione inglese di questo documento (\texttt{power\_diode\_fundamentals.tex}).
+\item \texttt{power\_diode\_fundamentals\_calc.py}, in questa cartella, calcola i numeri della Parte~I e delle sezioni che legano la fisica al modello: il progetto della base per il blocking state, il profilo a catenaria, la caduta sulla base in forma esatta e nelle sue approssimazioni, le tensioni di giunzione, la ricombinazione negli emitter, le soluzioni del modello a controllo di carica, la base distribuita su una rampa di corrente e, per i due esempi, la verifica della larghezza di base e la peak reverse voltage con la sola junction capacitance. Produce il log \texttt{power\_diode\_fundamentals\_results.txt}, il file \texttt{power\_diode\_fundamentals\_values.tex} con ogni numero citato come macro, e tutti i grafici del documento, in bianco e nero: le curve sono distinte dal tipo di linea e dal marker, e i punti pieni sono dati o esempi svolti. Sono i grafici delle Figg.~\ref{fig:profile}, \ref{fig:vm} e~\ref{fig:forward} e quelli tratti dalla nota di origine (Figg.~\ref{fig:waveform}, \ref{fig:map}, \ref{fig:inversion}, \ref{fig:cell} e~\ref{fig:curves}), disegnati con le funzioni di \texttt{lm\_conversion\_calc.py}; ciascuno in due versioni, \texttt{figures/fig\_*\_it.pdf} con le etichette in italiano e gli stessi file senza \texttt{\_it}, con le etichette in inglese, per la versione inglese di questo documento (\texttt{power\_diode\_fundamentals.tex}).
 \item \texttt{lm\_conversion.py}, nella cartella vicina \texttt{lauritzen\_ma\_datasheet\_conversion}, è un modulo con le relazioni del modello a due cariche in unità SI: la soluzione su rampa (\texttt{ramp\_recovery}, \texttt{ramp\_peak\_norm}, \texttt{ramp\_exponents}, \texttt{ramp\_waveform}), le convenzioni del recovery time (\texttt{trr\_factor}), gli altri circuiti di prova (\texttt{step\_recovery}, \texttt{sine\_peak}), le conversioni (\texttt{lm\_from\_irr\_qrr}, \texttt{lm\_from\_irr\_trr}, \texttt{irr\_from\_qrr\_trr}, \texttt{irr\_from\_qrr\_softness}, \texttt{sensitivities}), i fit della forward characteristic (\texttt{forward\_tangent}, \texttt{forward\_secant}, \texttt{forward\_points}), la junction capacitance, e la simulazione della commutation cell con gli strumenti per leggere una forma d'onda come farebbe un datasheet (\texttt{simulate\_cell}, \texttt{measure}). Eseguito come programma verifica le forme chiuse con un'integrazione passo passo.
-\item \texttt{lm\_conversion\_calc.py}, nella stessa cartella, contiene in testa i dati dei due diodi degli esempi e produce i numeri delle Sezz.~\ref{sec:ramp}--\ref{sec:examples} e i grafici tratti dalla nota di origine (Figg.~\ref{fig:waveform}, \ref{fig:map}, \ref{fig:inversion}, \ref{fig:cell} e~\ref{fig:curves}): il log \texttt{lm\_conversion\_results.txt}, il file \texttt{lm\_conversion\_values.tex} e i file \texttt{figures/*\_it.pdf}. Questo documento legge quei file dalla loro cartella, senza copiarli. Per convertire un altro diodo, sostituire i dati di uno dei due dizionari.
+\item \texttt{lm\_conversion\_calc.py}, nella stessa cartella, contiene in testa i dati dei due diodi degli esempi e produce i numeri delle Sezz.~\ref{sec:ramp}--\ref{sec:examples}: il log \texttt{lm\_conversion\_results.txt}, il file \texttt{lm\_conversion\_values.tex} e, a colori, i grafici della nota di origine nella sua cartella. Questo documento legge il file dei valori da quella cartella, senza copiarlo; i grafici tratti da quella nota li ridisegna il primo script, in bianco e nero (funzione \texttt{bw}). Per convertire un altro diodo, sostituire i dati di uno dei due dizionari.
 \end{itemize}
 I due script di calcolo vengono eseguiti in meno di un minuto. Il primo importa i due moduli della cartella vicina, e segnala se il file dei valori che vi si trova non è aggiornato.
 

@@ -30,8 +30,9 @@ Physics:
   reverse recovery and charge-control model, Lauritzen-Ma model with the conversion of datasheet
   data, technologies and the diode in the converter; an appendix maps the symbols to the three
   source notes and lists what was corrected or made precise. `power_diode_fundamentals_calc.py`
-  reproduces the numbers and figures it adds, in both languages; the numbers and figures of the
-  two-charge model are read from the `lauritzen_ma_datasheet_conversion` folder.
+  reproduces the numbers it adds and draws every plot, in black and white with markers and in both
+  languages (those of the two-charge model with the functions of `lm_conversion_calc.py`); the
+  numbers of the two-charge model are read from the `lauritzen_ma_datasheet_conversion` folder.
 - `power_mosfet/body_diode_lauritzen_ma` — *The body diode of a power MOSFET as a Lauritzen-Ma
   diode* (`body_diode_lauritzen_ma.tex`): parameter extraction from the datasheet of a low-voltage
   MOSFET, written to stand alone. The reverse recovery test charges $C_{oss}$, so the datasheet
