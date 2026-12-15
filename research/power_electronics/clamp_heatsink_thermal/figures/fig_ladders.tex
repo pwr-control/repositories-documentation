@@ -1,0 +1,45 @@
+% Networks of the heatsink-to-inlet-air impedance (Fig. 6): (a) four-cell Foster network (tab:foster), (b) Cauer ladder
+% with the same impedance (tab:cauer), (c) chain with the device. The lower rail is the thermal reference; the inlet
+% air is a temperature source, so that it may vary in (b). Shared by the EN and IT editions (\EnIt).
+\begin{circuitikz}[european resistors, line width=0.6pt, font=\small]
+% ===================== (a) Foster network: cells R_i || C_i in a string from the contact face to the inlet air
+\begin{scope}[shift={(0,7.9)}]
+  \node[chs panel, anchor=west] at (-0.6,3.95) {\EnIt{(a) Foster network, Table~\ref{tab:foster}}{(a) rete di Foster, Tab.~\ref{tab:foster}}};
+  \draw (0,0) to[american current source, l=$P_h$] (0,1.8) -- (1.2,1.8);
+  \foreach \i/\x in {1/1.2, 2/4.0, 3/6.8, 4/9.6} {
+    \draw (\x,1.8) to[R, l_=$R_\i$, *-*] ++(2.8,0);
+    \draw (\x,1.8) -- ++(0,1.0) to[C, l=$C_\i$] ++(2.8,0) -- ++(0,-1.0);
+  }
+  \draw (12.4,1.8) -- (13.2,1.8) to[american voltage source, l=$T_{air,in}$] (13.2,0) -- (0,0);
+  \node[anchor=south east, inner sep=1.5pt] at (1.15,1.85) {$T_h$};
+  \node[anchor=north, font=\footnotesize, text=black!70, inner sep=1pt] at (6.6,-0.12) {\EnIt{thermal reference}{riferimento termico}};
+\end{scope}
+% ===================== (b) Cauer ladder: capacitances to the reference, last resistance on the inlet air
+\begin{scope}[shift={(0,3.8)}]
+  \node[chs panel, anchor=west] at (-0.6,3.0) {\EnIt{(b) Cauer ladder, Table~\ref{tab:cauer}}{(b) rete di Cauer, Tab.~\ref{tab:cauer}}};
+  \draw (0,0) to[american current source, l=$P_h$] (0,1.8) -- (1.2,1.8);
+  \foreach \i/\x in {1/1.2, 2/4.0, 3/6.8, 4/9.6} {
+    \draw (\x,1.8) to[R, l=$R^c_\i$, *-] ++(2.8,0);
+    \draw (\x,1.8) to[C, l=$C^c_\i$] (\x,0);
+  }
+  \draw (12.4,1.8) -- (13.2,1.8) to[american voltage source, l=$T_{air,in}$] (13.2,0) -- (0,0);
+  \node[anchor=south, inner sep=2.5pt] at (1.2,1.8) {$T_1 = T_h$};
+  \foreach \i/\x in {2/4.0, 3/6.8, 4/9.6} \node[anchor=south, inner sep=2.5pt] at (\x,1.8) {$T_\i$};
+  \node[anchor=south, inner sep=2.5pt] at (12.6,1.8) {$T_5$};
+\end{scope}
+% ===================== (c) chain: device ladder, contact resistance, heatsink network
+\begin{scope}
+  \node[chs panel, anchor=west] at (-0.6,2.95) {\EnIt{(c) chain with the device}{(c) catena con il dispositivo}};
+  \draw (0,0) to[american current source, l=$P$] (0,1.8) -- (1.5,1.8);
+  \draw (1.5,0) rectangle (5.0,2.4);
+  \node[align=center, font=\footnotesize] at (3.25,1.2) {\EnIt{device:}{dispositivo:}\\\EnIt{Cauer ladder}{rete di Cauer}\\\EnIt{of}{di} $\Zth(\mathrm{j\text{-}c})$};
+  \draw (5.0,1.8) to[short, -*] (5.6,1.8) to[R, l=$\Rth(\mathrm{c\text{-}h})$, -*] (8.4,1.8) -- (9.6,1.8);
+  \draw (9.6,0) rectangle (12.4,2.4);
+  \node[align=center, font=\footnotesize] at (11.0,1.2) {\EnIt{heatsink:}{dissipatore:}\\\EnIt{network}{rete}\\\EnIt{(a) or (b)}{(a) o (b)}};
+  \draw (12.4,1.8) -- (13.2,1.8) to[american voltage source, l=$T_{air,in}$] (13.2,0) -- (0,0);
+  \node[anchor=south, inner sep=2.5pt] at (0.9,1.8) {$T_j$};
+  \node[anchor=south, inner sep=2.5pt] at (5.6,1.8) {$T_c$};
+  \node[anchor=south, inner sep=2.5pt] at (8.4,1.8) {$T_h$};
+  \draw[chs arrow] (8.65,1.45) -- node[below=0.8mm, inner sep=1pt] {$P_h$} (9.35,1.45);
+\end{scope}
+\end{circuitikz}

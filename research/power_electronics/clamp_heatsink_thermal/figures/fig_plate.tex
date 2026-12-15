@@ -1,0 +1,59 @@
+% Copper plate between the heatsink and the device (Fig. 7): section across the fins through the device axis, upper
+% half of the heatsink (the fins are cut by the break line). Same coordinates as panel (a) of fig_section.tex:
+% y across the fins, height from the outer face of the second plate; the copper plate, t_cu = 5, lies on the loaded
+% face (height 91 to 96) and the device on the copper. Dimensions in mm. Shared by the EN and IT editions (\EnIt).
+\begin{tikzpicture}[font=\footnotesize, x=0.55mm, y=0.55mm]
+  % heatsink: loaded plate and upper half of the fins
+  \begin{scope}
+    \clip (-112.5,52) rectangle (112.5,91);
+    \fill[chsmetal] (-112.5,40) rectangle (112.5,91);
+    \foreach \j in {0,...,36}{%
+      \pgfmathsetmacro{\yl}{-105.575+\j*5.75}
+      \fill[chsair, rounded corners=1.141mm] (\yl,14) rectangle ++(4.15,63);
+    }
+  \end{scope}
+  \draw[line width=0.6pt] (-112.5,52) -- (-112.5,91) -- (112.5,91) -- (112.5,52);
+  \draw[line width=0.4pt, decorate, decoration={zigzag, segment length=2.2mm, amplitude=0.5mm}] (-114.5,52) -- (114.5,52);
+  % copper plate on the whole face
+  \fill[chsplate, draw=black!75, line width=0.5pt] (-112.5,91) rectangle (112.5,96);
+  % part of the copper-aluminium contact pressed by the clamp: radius a + t_cu
+  \draw[line width=1.4pt, chsblue!75!black] (-55,91) -- (55,91);
+  \draw[line width=0.3pt, densely dashed, black!80] (-50,96) -- (-55,91) (50,96) -- (55,91);
+  % centre line of the device
+  \draw[chs centre] (0,49) -- (0,124);
+  % press-pack thyristor on the copper plate
+  \fill[chsceramic, draw=black!60, line width=0.4pt, rounded corners=0.6mm] (-62,100) rectangle (62,113);
+  \fill[chscopper, draw=black!70, line width=0.4pt] (-50,96) rectangle (50,100);
+  \fill[chscopper, draw=black!70, line width=0.4pt] (-50,113) rectangle (50,117);
+  \node[font=\scriptsize] at (16,106.5) {\EnIt{press-pack thyristor}{tiristore press-pack}};
+  % heat input over the contact area and clamp force
+  \foreach \yy in {-36,-12,12,36} \draw[chs heat] (\yy,98.5) -- (\yy,85.5);
+  \node[font=\small, text=chsorange!85!black, anchor=west] at (37.5,86.5) {$P$};
+  \draw[chs arrow, line width=0.9pt] (-20,128) -- (-20,118.5);
+  \draw[chs arrow, line width=0.9pt] (20,128) -- (20,118.5);
+  \node[anchor=south, inner sep=1pt] at (0,128.5) {\EnIt{clamp force}{forza del clamp}};
+  % case temperature point: top face of the copper, centre
+  \fill[black] (0,96) circle[radius=0.55mm];
+  \draw[chs leader] (-66,123) -- (-0.7,96.3);
+  \node[anchor=east, inner sep=1.5pt, align=right] at (-66,123) {\EnIt{$T_h$: copper face under}{$T_h$: faccia del rame sotto}\\\EnIt{the device (centre, average)}{il dispositivo (centro, media)}};
+  % interfaces
+  \draw[chs leader] (66,123) -- (45,96);
+  \node[anchor=west, inner sep=1.5pt, align=left] at (66,123) {\EnIt{device to copper:}{dispositivo--rame:}\\$\Rth(\mathrm{c\text{-}h})$\EnIt{, datasheet}{, da datasheet}};
+  \draw[chs leader] (74,107) -- (70,91);
+  \node[anchor=west, inner sep=1.5pt, align=left] at (74,107.5) {\EnIt{copper to aluminium:}{rame--alluminio:}\\\EnIt{contact conductance $h_c$}{conduttanza di contatto $h_c$}};
+  % plates
+  \node[anchor=west] at (-108,84) {\EnIt{loaded plate}{piastra riscaldata}};
+  \draw[chs leader] (-74,107) -- (-70,93.5);
+  \node[anchor=east, inner sep=1.5pt, align=right] at (-74,107.5) {\EnIt{copper plate}{piastra di rame}\\$250\times225\times5$};
+  % dimensions: copper and aluminium thickness (right), pressed zone (below the interface)
+  \draw[chs ext] (114,91) -- (122,91) (114,96) -- (122,96) (114,77) -- (122,77);
+  \draw[chs dim] (119,77) -- (119,91);  \node[anchor=west] at (121,84) {$t_b = 14$};
+  \draw[line width=0.4pt, {Latex[length=1.5mm,width=1.1mm]}-] (119,96) -- (119,100.5);
+  \draw[line width=0.4pt, {Latex[length=1.5mm,width=1.1mm]}-] (119,91) -- (119,86.5);
+  \node[anchor=west] at (121,93.5) {$t_{cu} = 5$};
+  \draw[chs ext] (-55,90) -- (-55,60) (55,90) -- (55,60);
+  \draw[chs dim] (-55,63.5) -- node[fill=white, fill opacity=0.85, text opacity=1, inner sep=1.2pt] {\EnIt{pressed by the clamp: $2\,(a+t_{cu}) = 110$}{premuto dal clamp: $2\,(a+t_{cu}) = 110$}} (55,63.5);
+  % width
+  \draw[chs ext] (-112.5,50.5) -- (-112.5,42) (112.5,50.5) -- (112.5,42);
+  \draw[chs dim] (-112.5,45) -- node[below=0.4mm] {$W = 225$} (112.5,45);
+\end{tikzpicture}

@@ -1,0 +1,37 @@
+% Transient thermal impedance with the copper plate (Fig. 9). Top: step response at the centre of the contact area at
+% 70, 139 and 279 m3/h, with the plate 250 x 225 x 5 mm, h_c = 20 kW/m2K (solid, filled markers) and without it
+% (dashed, open markers; from 0.1 s, as in Fig. 5); Foster network and Cauer ladder with the plate at 139 m3/h, centre,
+% on alternate instants (+ and x). Bottom: change of the impedance due to the plate at 139 m3/h, centre and average;
+% dotted: limit for short times, 1 - e_Al/e_Cu (ratio of the effusivities).
+% Data: zth_plate.dat, zth_plate_networks.dat (../py/clamp_heatsink_plate.py), zth_fd.dat (../py/clamp_heatsink_fd.py).
+% Grey scale. Shared by the EN and IT editions (\EnIt).
+\begin{tikzpicture}
+\begin{groupplot}[chs, group style={group size=1 by 2, vertical sep=5mm, x descriptions at=edge bottom},
+  width=0.95\textwidth, xmode=log, log basis x=10, xmin=0.05, xmax=30000, grid=both, xlabel={$t$ [s]}]
+\nextgroupplot[height=8.2cm, ymode=log, ymin=0.0008, ymax=0.2, ylabel={$\Zth(\mathrm{h\text{-}a})$ [K/W]},
+  legend style={at={(0.98,0.03)}, anchor=south east}]
+  \addplot[chsl, densely dashed, mark=triangle*, mark size=2pt, mark repeat=10, mark phase=9, chs open, forget plot, restrict x to domain=-1:5] table[x=t, y=Zmax8] {figures/zth_fd.dat};
+  \addplot[chsg, densely dashed, mark=square*, mark repeat=10, mark phase=6, chs open, forget plot, restrict x to domain=-1:5] table[x=t, y=Zmax4] {figures/zth_fd.dat};
+  \addplot[chsk, densely dashed, mark=*, mark repeat=10, mark phase=3, chs open, forget plot, restrict x to domain=-1:5] table[x=t, y=Zmax2] {figures/zth_fd.dat};
+  \addplot[chsl, mark=triangle*, mark size=2pt, mark repeat=10, mark phase=9, chs fill, forget plot] table[x=t, y=Zmax8] {figures/zth_plate.dat};
+  \addplot[chsg, mark=square*, mark repeat=10, mark phase=6, chs fill, forget plot] table[x=t, y=Zmax4] {figures/zth_plate.dat};
+  \addplot[chsk, mark=*, mark repeat=10, mark phase=3, chs fill, forget plot] table[x=t, y=Zmax2] {figures/zth_plate.dat};
+  \addplot[chsk, chs cross, mark=+, forget plot] table[x=t, y=Foster] {figures/zth_plate_networks.dat};
+  \addplot[chsk, chs cross, mark=x, forget plot] table[x=t, y=Cauer] {figures/zth_plate_networks.dat};
+  \addlegendimage{chsk, mark=*, chs fill}\addlegendentry{70 m$^3$/h}
+  \addlegendimage{chsg, mark=square*, chs fill}\addlegendentry{139 m$^3$/h}
+  \addlegendimage{chsl, mark=triangle*, mark size=2pt, chs fill}\addlegendentry{279 m$^3$/h}
+  \addlegendimage{chsk, mark=*, chs fill}\addlegendentry{\EnIt{with the copper plate}{con la piastra di rame}}
+  \addlegendimage{chsk, densely dashed, mark=*, chs open}\addlegendentry{\EnIt{without the plate (Fig.~\ref{fig:zth})}{senza piastra (Fig.~\ref{fig:zth})}}
+  \addlegendimage{chsk, chs cross, mark=+}\addlegendentry{\EnIt{Foster network, Table~\ref{tab:platefoster}}{rete di Foster, Tab.~\ref{tab:platefoster}}}
+  \addlegendimage{chsk, chs cross, mark=x}\addlegendentry{\EnIt{Cauer ladder, Table~\ref{tab:platecauer}}{rete di Cauer, Tab.~\ref{tab:platecauer}}}
+\nextgroupplot[height=4.9cm, ymin=-45, ymax=0, ytick={-40,-30,...,0},
+  ylabel={\EnIt{change [\%]}{variazione [\%]}}, legend style={at={(0.98,0.06)}, anchor=south east}]
+  \addplot[chsk, mark=square*, mark repeat=10, mark phase=6, chs fill, restrict x to domain=-1:5] table[x=t, y expr=100*(\thisrow{Zmax4}/\thisrow{Nmax4}-1)] {figures/zth_plate.dat};
+  \addplot[chsg, densely dashed, mark=square*, mark repeat=10, mark phase=3, chs open, restrict x to domain=-1:5] table[x=t, y expr=100*(\thisrow{Zavg4}/\thisrow{Navg4}-1)] {figures/zth_plate.dat};
+  \addplot[chsk, densely dotted, line width=1.3pt] coordinates {(0.05,-39.8) (0.1,-39.8)};
+  \legend{\EnIt{139 m$^3$/h, contact-area centre}{139 m$^3$/h, centro dell'area di contatto},
+          \EnIt{139 m$^3$/h, contact-area average}{139 m$^3$/h, media sull'area di contatto},
+          \EnIt{limit for short times}{limite per tempi brevi}}
+\end{groupplot}
+\end{tikzpicture}
