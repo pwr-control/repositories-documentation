@@ -1,17 +1,19 @@
 % clamp_heatsink_thermal_it.tex
 % Stima dell'impedenza termica di un dissipatore per clamp (profilo PADA "G", sezione 225 x 91 mm, L = 250 mm, aria forzata) per un
 % tiristore press-pack con faccia di contatto da 100 mm: modello analitico, modello 3-D alle differenze finite, risposta al gradino,
-% rete di Foster e rete di Cauer.
+% rete di Foster e rete di Cauer; lo stesso con una piastra di rame da 5 mm tra il dissipatore e il dispositivo.
 % Edizione inglese: clamp_heatsink_thermal.tex (stessa struttura, label, equazioni e numeri; la riga n qui corrisponde alla riga n là).
 % Script: py/clamp_heatsink_analytic.py (modello analitico), py/clamp_heatsink_fd.py (modello alle differenze finite; scrive anche
 % i dati dei grafici, figures/*.dat), py/clamp_heatsink_networks.py (reti di Foster e di Cauer), py/clamp_heatsink_xcheck.py
-% (controlli incrociati della Rev. 2). Figure: figures/fig_*.tex, condivise con l'edizione inglese tramite \EnIt.
+% (controlli incrociati della Rev. 2), py/clamp_heatsink_plate.py (piastra di rame). Figure: figures/fig_*.tex, condivise tramite \EnIt.
 % Compilazione: pdflatex clamp_heatsink_thermal_it.tex  (due volte, per i riferimenti)
 % Rev. 0 - settembre 2026 - prima emissione (solo in inglese)
 % Rev. 1 - dicembre 2026  - revisione: campo laminare e perdita di carico ad alta portata, confronto tra i modelli, giunti, tolleranze
 %                           di alette e canali, margine di progetto, convoluzione con l'impedenza del dispositivo; disegni e grafici rifatti
 % Rev. 2 - dicembre 2026  - ricontrollo: rete di Cauer e uso delle due reti con il dispositivo, controllo incrociato del modello di
 %                           convezione, tiranti, due dispositivi, correzioni; grafici in scala di grigi con marker
+% Rev. 3 - dicembre 2026  - piastra di rame da 5 mm tra il dissipatore e il dispositivo (nuova Sez. 7): regime stazionario,
+%                           dimensioni, contatto, spessore, giunti tra moduli, impedenza transitoria, reti di Foster e di Cauer
 \documentclass[11pt,a4paper]{article}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
@@ -47,13 +49,13 @@
 \title{Stima dell'impedenza termica di un dissipatore per clamp\\
 \large profilo PADA ``G'', sezione $225\times91$~mm, $L=\SI{250}{\milli\metre}$, raffreddamento ad aria forzata}
 \author{D.~Bagnara}
-\date{dicembre 2026 -- Rev.~2}
+\date{dicembre 2026 -- Rev.~3}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Questa nota stima la resistenza termica tra dissipatore e aria in ingresso e l'impedenza termica transitoria di un dissipatore per clamp, con sezione $225\times91$~mm e lunghezza \SI{250}{\milli\metre}, usato con un tiristore press-pack con faccia di contatto da \SI{100}{\milli\metre}. Il dissipatore è un estruso modulare di alluminio (profilo PADA ``G'': 18 moduli centrali più due moduli di estremità) con due piastre da \SI{14}{\milli\metre} unite da 36 alette interne; le alette formano 37 canali chiusi di circa $\num{4.15}\times63$~mm, lunghi \SI{250}{\milli\metre}, nei quali l'aria di raffreddamento deve essere forzata. Si usano due modelli: una catena analitica (correlazione per la convezione nei canali, analisi delle alette, resistenza di spreading) e un modello tridimensionale alle differenze finite della conduzione, che usa lo stesso coefficiente di convezione e fornisce anche la risposta al gradino. Per un solo dispositivo su una faccia la resistenza stimata è $\Rth\approx\SI{0.080}{\kelvin\per\watt}$ (centro della faccia di contatto) a \SI{140}{\cubic\metre\per\hour} e scende a \SI{0.068}{\kelvin\per\watt} a \SI{280}{\cubic\metre\per\hour}; un valore di progetto con margine è proposto nella Sez.~\ref{sec:summary}. Un controllo incrociato con un coefficiente di convezione locale e l'aria che si scalda lungo i canali dà il \SIrange{3}{9}{\percent} in più in regime laminare, entro quel margine. Per i calcoli in transitorio si forniscono una rete di Foster a quattro celle e la rete di Cauer con la stessa impedenza, con il loro uso a valle della rete termica del dispositivo.
+Questa nota stima la resistenza termica tra dissipatore e aria in ingresso e l'impedenza termica transitoria di un dissipatore per clamp, con sezione $225\times91$~mm e lunghezza \SI{250}{\milli\metre}, usato con un tiristore press-pack con faccia di contatto da \SI{100}{\milli\metre}. Il dissipatore è un estruso modulare di alluminio (profilo PADA ``G'': 18 moduli centrali più due moduli di estremità) con due piastre da \SI{14}{\milli\metre} unite da 36 alette interne; le alette formano 37 canali chiusi di circa $\num{4.15}\times63$~mm, lunghi \SI{250}{\milli\metre}, nei quali l'aria di raffreddamento deve essere forzata. Si usano due modelli: una catena analitica (correlazione per la convezione nei canali, analisi delle alette, resistenza di spreading) e un modello tridimensionale alle differenze finite della conduzione, che usa lo stesso coefficiente di convezione e fornisce anche la risposta al gradino. Per un solo dispositivo su una faccia la resistenza stimata è $\Rth\approx\SI{0.079}{\kelvin\per\watt}$ (centro della faccia di contatto) a \SI{140}{\cubic\metre\per\hour} e scende a \SI{0.068}{\kelvin\per\watt} a \SI{280}{\cubic\metre\per\hour}; un valore di progetto con margine è proposto nella Sez.~\ref{sec:summary}. Un controllo incrociato con un coefficiente di convezione locale e l'aria che si scalda lungo i canali dà il \SIrange{3}{9}{\percent} in più in regime laminare, entro quel margine. Per i calcoli in transitorio si forniscono una rete di Foster a quattro celle e la rete di Cauer con la stessa impedenza, con il loro uso a valle della rete termica del dispositivo. Una piastra di rame da \SI{5}{\milli\metre} tra il dissipatore e il dispositivo è esaminata nella Sez.~\ref{sec:plate}: con un contatto con grasso termico abbassa la resistenza al centro del \SIrange{5}{10}{\percent} (\SI{0.073}{\kelvin\per\watt} a \SI{140}{\cubic\metre\per\hour}), di più se i giunti tra i moduli sono scadenti, e l'impedenza transitoria fino al \SI{20}{\percent} tra 10 e \SI{100}{\second}; si forniscono anche le reti con la piastra.
 \end{abstract}
 
 \section{Scopo e dati di ingresso}\label{sec:input}
@@ -112,7 +114,7 @@ Le pareti superiori e inferiori dei canali esposte all'aria aggiungono ciascuna 
 \subsection{Ipotesi}\label{sec:assump}
 \begin{enumerate}
 \item L'aria forzata entra da una faccia di $225\times91$~mm ed esce da quella opposta; tutti i canali ricevono la stessa portata (niente bypass, distribuzione uniforme). I risultati sono dati in funzione della portata volumetrica $Q$ che attraversa effettivamente il dissipatore e della corrispondente velocità nei canali $V_{ch}=Q/A_{ff}$.
-\item Un tiristore su una faccia, flusso termico uniforme sull'area di contatto \O\,\SI{100}{\milli\metre}. La resistenza di contatto tra dispositivo e dissipatore $\Rth(\mathrm{c\text{-}h})$ \emph{non} è inclusa; si prende dal datasheet del dispositivo.
+\item Un tiristore su una faccia, flusso termico uniforme sull'area di contatto \O\,\SI{100}{\milli\metre}. La resistenza di contatto tra dispositivo e dissipatore $\Rth(\mathrm{c\text{-}h})$ \emph{non} è inclusa; si prende dal datasheet del dispositivo. Il dispositivo appoggia direttamente sull'alluminio; una piastra di rame interposta è esaminata nella Sez.~\ref{sec:plate}.
 \item Alluminio: $k=\SI{200}{\watt\per\metre\per\kelvin}$, $\rho=\SI{2700}{\kilo\gram\per\cubic\metre}$, $c_p=\SI{900}{\joule\per\kilo\gram\per\kelvin}$. Aria a \SI{40}{\celsius}: $\rho_a=\SI{1.127}{\kilo\gram\per\cubic\metre}$, $c_{p,a}=\SI{1007}{\joule\per\kilo\gram\per\kelvin}$, $k_a=\SI{0.0271}{\watt\per\metre\per\kelvin}$, $\nu_a=\SI{1.70e-5}{\metre\squared\per\second}$, $\mathrm{Pr}=\num{0.71}$.
 \item Caso base: le piastre sono trattate come monolitiche. I giunti tra moduli (uno ogni due alette) sono esaminati come sensibilità nella Sez.~\ref{sec:sens}.
 \item Facce esterne adiabatiche (la seconda piastra non è raffreddata dall'esterno), irraggiamento trascurato, superfici delle alette lisce, tiranti del clamp trascurati: i loro fori tolgono circa l'\SI{1}{\percent} della superficie alettata, ma nei canali attraversati da un tirante passa poca aria o nessuna (Sez.~\ref{sec:sens}).
@@ -486,21 +488,331 @@ La Tab.~\ref{tab:chain} confronta i due calcoli per un gradino di potenza nel ti
 
 Se si montano due dispositivi, uno per faccia, la sovratemperatura di ciascuna faccia di contatto è quella propria più quella che l'altro dispositivo produce sulla faccia opposta alla sua. A parità di potenza il modello alle differenze finite dà, per dispositivo, \num{1.60} volte il valore al centro del singolo dispositivo a \SI{70}{\cubic\metre\per\hour}, \num{1.51} a \SI{139}{\cubic\metre\per\hour} e \num{1.43} a \SI{279}{\cubic\metre\per\hour} (\numrange{1.48}{1.64} per il valore medio), invece del doppio, perché la resistenza di spreading non raddoppia; il termine dovuto all'altro dispositivo vale \num{58}, \num{40} e \SI{29}{\milli\kelvin\per\watt} alle tre portate. Le reti delle Tab.~\ref{tab:foster} e~\ref{tab:cauer} descrivono un solo dispositivo: il termine dovuto a un secondo non vi è compreso.
 
+\section{Piastra di rame tra il dissipatore e il dispositivo}\label{sec:plate}
+
+Circa metà della resistenza di questo dissipatore è spreading nella piastra riscaldata (Sez.~\ref{sec:spread}). Una piastra di rame tra il dispositivo e il dissipatore agisce su quella metà; questa sezione ripete l'analisi con una piastra spessa \SI{5}{\milli\metre}. I risultati delle sezioni precedenti sono tutti senza piastra.
+
+\subsection{Disposizione e modello}\label{sec:platemodel}
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_plate}
+\caption{Piastra di rame tra il dissipatore e il dispositivo: sezione trasversale alle alette per l'asse del dispositivo, metà superiore del dissipatore (quote in mm). La temperatura del case $T_h$ si prende sulla faccia del rame sotto il dispositivo; $\Rth(\mathrm{h\text{-}a})$ comprende la piastra e il suo contatto con l'alluminio, descritto dalla conduttanza $h_c$; $\Rth(\mathrm{c\text{-}h})$ è il contatto del dispositivo con il rame. Linea spessa: parte del contatto rame--alluminio premuta dal clamp, di raggio $a+t_{cu}$.}
+\label{fig:plate}
+\end{figure}
+
+La piastra della Fig.~\ref{fig:plate} è di rame elettrolitico (Cu-ETP: $k_{cu}=\SI{390}{\watt\per\metre\per\kelvin}$, $\rho_{cu}=\SI{8940}{\kilo\gram\per\cubic\metre}$, $c_{p,cu}=\SI{385}{\joule\per\kilo\gram\per\kelvin}$), spessa $t_{cu}=\SI{5}{\milli\metre}$. La piastra di riferimento copre tutta la faccia riscaldata, $250\times225$~mm: \SI{2.5}{\kilo\gram} e \SI{0.97}{\kilo\joule\per\kelvin}, da confrontare con i \SI{7.3}{\kilo\gram} e i \SI{6.6}{\kilo\joule\per\kelvin} dell'alluminio; piastre più piccole sono esaminate nella Sez.~\ref{sec:platesens}. Il dispositivo appoggia sul rame: la temperatura del case $T_h$ è ora quella della faccia del rame sotto il dispositivo, al centro o mediata sull'area di contatto, e $\Rth(\mathrm{h\text{-}a})$ comprende la piastra e il suo contatto con l'alluminio. La resistenza di contatto del dispositivo, $\Rth(\mathrm{c\text{-}h})$, resta esclusa: è il valore del datasheet, ora verso il rame.
+
+L'interfaccia rame--alluminio è descritta da una conduttanza di contatto $h_c$. Il valore di riferimento è $h_c=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$, uniforme su tutta la piastra, come assunto in~\cite{chs600} per una piastra avvitata al dissipatore con grasso termico: è la conduttanza di uno strato di grasso spesso \SIrange{40}{50}{\micro\metre} (\SIrange{0.8}{1}{\watt\per\metre\per\kelvin}), mentre uno strato d'aria dello stesso spessore ha solo \SI{0.6}{\kilo\watt\per\metre\squared\per\kelvin}. Sotto il dispositivo il contatto è migliore del riferimento, perché il clamp preme la piastra sull'alluminio con la forza che dà al dispositivo la sua $\Rth(\mathrm{c\text{-}h})$: \SIrange{2}{4}{\milli\kelvin\per\watt} sulla faccia del polo corrispondono a \SIrange{32}{64}{\kilo\watt\per\metre\squared\per\kelvin}. Lontano dal dispositivo dipende da come è fissata la piastra. Entrambi gli scostamenti dal valore uniforme sono esaminati nella Sez.~\ref{sec:platesens}.
+
+Il modello alle differenze finite della Sez.~\ref{sec:fd} con la piastra è il modello di~\cite{chs600}, che ha la piastra di rame e il suo contatto, fatto girare su questa geometria come per il controllo incrociato della Sez.~\ref{sec:sens}: metà del dissipatore, da un lato del piano di simmetria $y=0$, con il rame in cinque strati da \SI{1}{\milli\metre} (\num{23750} incognite) e l'$h$ uniforme dell'eq.~\eqref{eq:nu}. Lo script è \path{py/clamp_heatsink_plate.py}. Senza piastra restituisce la Tab.~\ref{tab:sweep} e le risposte al gradino della Sez.~\ref{sec:transient}; una piastra di spessore nullo con contatto perfetto dà i valori senza piastra; un rame di conducibilità molto alta dà la resistenza di una piastra isoterma, calcolata a parte sul modello senza piastra, entro $10^{-6}$. Raffinando la mesh come nella Sez.~\ref{sec:fd}, strati di rame compresi, i valori in regime stazionario cambiano meno dello \SI{0.1}{\percent}.
+
+Nella catena analitica la forma chiusa dell'eq.~\eqref{eq:lee} vale per un solo strato. Con più strati la resistenza di spreading dell'eq.~\eqref{eq:rth} è data dalla soluzione in serie dello stesso problema~\cite{yovanovich1998}, una sorgente circolare di raggio $a$ su un disco di raggio $r_p$ con il coefficiente $h_{eff}$ sulla faccia opposta, scritta qui strato per strato per includere il contatto:
+\begin{gather}
+R_{sp}^{max} = R_{1D} + \sum_{n\ge1}\theta_n,\qquad
+R_{sp}^{avg} = R_{1D} + \sum_{n\ge1}\theta_n\,\frac{2J_1(\lambda_n a)}{\lambda_n a},\qquad
+\theta_n = \frac{2J_1(\lambda_n a)}{\pi a\,\lambda_n r_p^2\,J_0^2(\lambda_n r_p)}\cdot\frac{1}{Y_n},\nonumber\\
+Y \leftarrow k_l\lambda_n\,\frac{Y + k_l\lambda_n\tanh(\lambda_n t_l)}{k_l\lambda_n + Y\tanh(\lambda_n t_l)},\qquad
+Y \leftarrow \frac{Y\,h_c}{Y+h_c},\qquad
+R_{1D}=\frac{1}{A_p}\left(\frac{t_{cu}}{k_{cu}}+\frac{1}{h_c}+\frac{t_b}{k}\right),
+\label{eq:layers}
+\end{gather}
+dove $J_0$ e $J_1$ sono funzioni di Bessel, $\lambda_n r_p$ sono gli zeri positivi di $J_1$ e $Y_n$ è l'ammettenza per unità di superficie che il modo $n$ vede dalla faccia della sorgente. $Y_n$ si ottiene partendo da $Y=h_{eff}$ sul lato alettato e applicando la prima regola della seconda riga a ogni strato di spessore $t_l$ e conducibilità $k_l$ e la seconda regola al contatto: qui la piastra d'alluminio, il contatto e il rame, in quest'ordine. Per la sola piastra d'alluminio la serie dà $R_{sp}^{max}=\SI{0.0422}{\kelvin\per\watt}$ e $R_{sp}^{avg}=\SI{0.0312}{\kelvin\per\watt}$ a \SI{139}{\cubic\metre\per\hour}: la forma chiusa dell'eq.~\eqref{eq:lee}, \num{0.0415} e \SI{0.0295}{\kelvin\per\watt}, è più bassa del \SI{2}{\percent} e del \SI{5}{\percent}. Con la piastra la serie dà \num{0.0301} e \SI{0.0227}{\kelvin\per\watt}, di cui $R_{1D}=\SI{2.4}{\milli\kelvin\per\watt}$.
+
+\subsection{Regime stazionario}\label{sec:platesteady}
+
+La Tab.~\ref{tab:plate} e la Fig.~\ref{fig:platerth} (a sinistra) danno la resistenza con la piastra di riferimento in funzione della portata. La piastra abbassa il valore al centro di \SIrange{6.3}{7.0}{\milli\kelvin\per\watt} e la media di \SIrange{4.4}{4.9}{\milli\kelvin\per\watt}, quasi lo stesso a ogni portata perché agisce sul termine di spreading: in termini relativi il valore al centro scende del \SI{5}{\percent} a \SI{35}{\cubic\metre\per\hour}, dell'\SI{8}{\percent} a \SI{139}{\cubic\metre\per\hour} e del \SI{10}{\percent} a \SI{348}{\cubic\metre\per\hour}. Per un uso rapido, l'eq.~\eqref{eq:fit} vale con \SI{6.7}{\milli\kelvin\per\watt} in meno al centro e \SI{4.7}{\milli\kelvin\per\watt} in meno sulla media (entro l'\SI{1.6}{\percent} del modello con la piastra su \SIrange{35}{350}{\cubic\metre\per\hour}). La perdita di carico non cambia.
+
+\begin{table}[htbp]
+\centering\small
+\setlength{\tabcolsep}{4.5pt}
+\caption{Resistenza tra dissipatore e aria in ingresso con la piastra di rame $250\times225\times5$~mm (modello FD) a confronto con i valori senza piastra della Tab.~\ref{tab:sweep}. Contatto di riferimento $h_c=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$, con la variazione dovuta alla piastra; ultime colonne: valore al centro con $h_c=\SI{10}{\kilo\watt\per\metre\squared\per\kelvin}$, con la piastra saldata ($h_c\to\infty$) e dalla catena analitica con l'eq.~\eqref{eq:layers} (``an.''). Resistenze in \si{\kelvin\per\watt}.}
+\label{tab:plate}
+\begin{tabular}{@{}S[table-format=3.0]S[table-format=2.1]S[table-format=1.4]S[table-format=1.4]S[table-format=1.4]S[table-format=1.4]rrS[table-format=1.4]S[table-format=1.4]S[table-format=1.4]@{}}
+\toprule
+ & & \multicolumn{2}{c}{senza piastra} & \multicolumn{4}{c}{piastra, $h_c=20$} & {$h_c=10$} & {saldata} & {an.} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-8}\cmidrule(lr){9-9}\cmidrule(lr){10-10}\cmidrule(lr){11-11}
+{$Q$ [\si{\cubic\metre\per\hour}]} & {$V_{ch}$ [\si{\metre\per\second}]} & {$\Rth^{avg}$} & {$\Rth^{max}$} & {$\Rth^{avg}$} & {$\Rth^{max}$} & media & centro & {$\Rth^{max}$} & {$\Rth^{max}$} & {$\Rth^{max}$} \\
+\midrule
+35 & 1.0 & 0.1270 & 0.1358 & 0.1221 & 0.1288 & $-$4\,\% & $-$5\,\% & 0.1318 & 0.1255 & 0.1328 \\
+52 & 1.5 & 0.1015 & 0.1102 & 0.0966 & 0.1033 & $-$5\,\% & $-$6\,\% & 0.1063 & 0.1000 & 0.1071 \\
+70 & 2.0 & 0.0892 & 0.0979 & 0.0844 & 0.0911 & $-$5\,\% & $-$7\,\% & 0.0941 & 0.0878 & 0.0948 \\
+87 & 2.5 & 0.0820 & 0.0906 & 0.0772 & 0.0839 & $-$6\,\% & $-$7\,\% & 0.0869 & 0.0806 & 0.0875 \\
+104 & 3.0 & 0.0771 & 0.0858 & 0.0724 & 0.0791 & $-$6\,\% & $-$8\,\% & 0.0821 & 0.0758 & 0.0825 \\
+139 & 4.0 & 0.0708 & 0.0795 & 0.0662 & 0.0728 & $-$7\,\% & $-$8\,\% & 0.0759 & 0.0696 & 0.0762 \\
+174 & 5.0 & 0.0668 & 0.0754 & 0.0623 & 0.0689 & $-$7\,\% & $-$9\,\% & 0.0719 & 0.0656 & 0.0721 \\
+209 & 6.0 & 0.0639 & 0.0725 & 0.0594 & 0.0660 & $-$7\,\% & $-$9\,\% & 0.0690 & 0.0627 & 0.0692 \\
+244 & 7.0 & 0.0617 & 0.0702 & 0.0572 & 0.0638 & $-$7\,\% & $-$9\,\% & 0.0668 & 0.0605 & 0.0669 \\
+279 & 8.0 & 0.0599 & 0.0684 & 0.0554 & 0.0620 & $-$7\,\% & $-$9\,\% & 0.0651 & 0.0587 & 0.0651 \\
+348 & 10.0 & 0.0571 & 0.0656 & 0.0527 & 0.0593 & $-$8\,\% & $-$10\,\% & 0.0623 & 0.0560 & 0.0622 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Il pannello di destra della Fig.~\ref{fig:platerth} mostra perché il guadagno è modesto. Sotto il centro del dispositivo il piano di radice delle alette passa da \num{73.4} a \SI{62.6}{\milli\kelvin\per\watt} (\SI{-15}{\percent}) e ai bordi sale da \num{39.9} a \SI{42.5}{\milli\kelvin\per\watt}: la piastra distribuisce davvero il calore, e solo il \SI{58}{\percent} attraversa ancora il contatto dentro l'impronta del dispositivo, che è il \SI{14}{\percent} della faccia. Ma tra la faccia sotto il dispositivo e il piano di radice delle alette ci sono ora \SI{10.2}{\milli\kelvin\per\watt} (rame \num{1.4}, contatto \num{4.5}, alluminio \num{4.3}) invece dei \SI{6.1}{\milli\kelvin\per\watt} del solo alluminio: due quinti di quello che si guadagna alla radice delle alette si perdono per strada.
+
+La catena analitica con l'eq.~\eqref{eq:layers} sta il \SIrange{3}{5}{\percent} sopra il modello alle differenze finite con la piastra (la stessa serie senza piastra: \SIrange{8}{12}{\percent}), ma sovrastima il guadagno, \SIrange{10}{15}{\percent} invece di \SIrange{5}{10}{\percent}. Ha solo la piastra riscaldata per distribuire il calore, alla quale il rame aggiunge il \SI{70}{\percent} di conduttanza nel piano $k\,t$ (\SI{1.95}{\watt\per\kelvin} su \SI{2.8}{\watt\per\kelvin}), mentre nel modello alle differenze finite conducono lungo i canali anche le alette e la seconda piastra.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_plate_rth}
+\caption{A sinistra: resistenza al centro della faccia di contatto in funzione della portata (modello alle differenze finite), senza piastra e con la piastra di rame $250\times225\times5$~mm per tre condizioni di contatto; valore di progetto con la piastra (contatto di riferimento più il \SI{15}{\percent}, Tab.~\ref{tab:summary}). A destra: sovratemperatura rispetto all'aria in ingresso per watt trasversalmente alle alette per il centro del dispositivo ($x=0$) a \SI{139}{\cubic\metre\per\hour}, senza piastra e con la piastra di riferimento; la faccia dell'alluminio è quella sotto il rame. Zona in grigio: estensione dell'area di contatto.}
+\label{fig:platerth}
+\end{figure}
+
+\subsection{Da che cosa dipende il guadagno}\label{sec:platesens}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Piastra di rame a $Q=\SI{139}{\cubic\metre\per\hour}$ (modello FD): dimensioni (lunghezza lungo i canali $\times$ larghezza trasversale alle alette, centrata sul dispositivo), spessore e materiale. Dove non indicato: $250\times225\times5$~mm, Cu-ETP, $h_c=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$. $\Delta$: valore al centro rispetto a quello senza piastra. Resistenze in \si{\kelvin\per\watt}, $h_c$ in \si{\kilo\watt\per\metre\squared\per\kelvin}.}
+\label{tab:platesens}
+\begin{tabular}{@{}lS[table-format=1.4]S[table-format=1.4]r@{}}
+\toprule
+ & {$\Rth^{avg}$} & {$\Rth^{max}$} & $\Delta$ \\
+\midrule
+senza piastra & 0.0708 & 0.0795 & \\
+piastra di riferimento & 0.0662 & 0.0728 & $-$8\,\% \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Dimensioni}}\\
+$110\times115$~mm, \SI{0.6}{\kilo\gram} & 0.0712 & 0.0771 & $-$3\,\% \\
+$150\times\num{149.5}$~mm, \SI{1.0}{\kilo\gram} & 0.0677 & 0.0742 & $-$7\,\% \\
+$200\times\num{195.5}$~mm, \SI{1.7}{\kilo\gram} & 0.0665 & 0.0731 & $-$8\,\% \\
+$250\times\num{149.5}$~mm, \SI{1.7}{\kilo\gram} & 0.0669 & 0.0735 & $-$8\,\% \\
+$150\times225$~mm, \SI{1.5}{\kilo\gram} & 0.0670 & 0.0736 & $-$7\,\% \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Spessore e materiale}}\\
+\SI{2}{\milli\metre} & 0.0711 & 0.0792 & 0\,\% \\
+\SI{3}{\milli\metre} & 0.0691 & 0.0767 & $-$4\,\% \\
+\SI{8}{\milli\metre} & 0.0634 & 0.0689 & $-$13\,\% \\
+\SI{10}{\milli\metre}, \SI{5.0}{\kilo\gram} & 0.0621 & 0.0671 & $-$16\,\% \\
+\SI{10}{\milli\metre}, $h_c=50$ & 0.0611 & 0.0659 & $-$17\,\% \\
+\SI{5}{\milli\metre}, Cu-DHP, $k=\SI{340}{\watt\per\metre\per\kelvin}$ & 0.0673 & 0.0743 & $-$7\,\% \\
+\SI{5}{\milli\metre}, alluminio, $k=\SI{200}{\watt\per\metre\per\kelvin}$ & 0.0716 & 0.0797 & 0\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Dimensioni.} La piastra deve sporgere di qualche decina di millimetri oltre il dispositivo, non arrivare ai bordi del dissipatore (Tab.~\ref{tab:platesens}): $200\times\num{195.5}$~mm (\SI{1.7}{\kilo\gram}) dà il guadagno della piastra intera e $150\times\num{149.5}$~mm (\SI{1.0}{\kilo\gram}) i quattro quinti; lunghezza e larghezza contano allo stesso modo. Una piastra grande come il dispositivo ($110\times115$~mm) abbassa il valore al centro del \SI{3}{\percent} e lascia la media dov'era: aggiunge un'interfaccia e non ha spazio per distribuire il calore. Una sbarra di rame di questo spessore (busbar) serrata tra il dispositivo e il dissipatore è una piastra di questo tipo, tra le prime righe della tabella: non penalizza il dissipatore, purché il suo contatto sia buono.
+
+\paragraph{Spessore e materiale.} Con \SI{2}{\milli\metre} il rame compensa appena la sua interfaccia; oltre, il guadagno cresce di circa due punti per millimetro fino a \SI{8}{\milli\metre}: \SI{4}{\percent} con \SI{3}{\milli\metre}, \SI{8}{\percent} con \SI{5}{\milli\metre}, \SI{13}{\percent} con \SI{8}{\milli\metre} e \SI{16}{\percent} con \SI{10}{\milli\metre} (\SI{5}{\kilo\gram}). Il rame disossidato al fosforo (Cu-DHP, \SI{340}{\watt\per\metre\per\kelvin}) perde due punti. Una piastra d'alluminio dello stesso spessore non cambia nulla: quello che aiuta è la conducibilità del rame, non lo spessore aggiunto.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Contatto tra la piastra di rame $250\times225\times5$~mm e l'alluminio a $Q=\SI{139}{\cubic\metre\per\hour}$ (modello FD): conduttanza $h_c$ uniforme, oppure un valore sotto il dispositivo e un altro altrove. $\Delta$: valore al centro rispetto a quello senza piastra. Resistenze in \si{\kelvin\per\watt}, $h_c$ in \si{\kilo\watt\per\metre\squared\per\kelvin}.}
+\label{tab:platecontact}
+\begin{tabular}{@{}lS[table-format=1.4]S[table-format=1.4]r@{}}
+\toprule
+ & {$\Rth^{avg}$} & {$\Rth^{max}$} & $\Delta$ \\
+\midrule
+senza piastra & 0.0708 & 0.0795 & \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Conduttanza uniforme}}\\
+$h_c=2$ & 0.0835 & 0.0940 & +18\,\% \\
+$h_c=5$ & 0.0729 & 0.0813 & +2\,\% \\
+$h_c=10$ & 0.0686 & 0.0759 & $-$5\,\% \\
+$h_c=20$ (riferimento) & 0.0662 & 0.0728 & $-$8\,\% \\
+$h_c=50$ & 0.0647 & 0.0709 & $-$11\,\% \\
+saldata ($h_c\to\infty$) & 0.0636 & 0.0696 & $-$12\,\% \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Sotto il dispositivo ($r<\SI{55}{\milli\metre}$) e altrove}}\\
+40 e 20 & 0.0650 & 0.0713 & $-$10\,\% \\
+40 e 1 & 0.0665 & 0.0725 & $-$9\,\% \\
+40 e \num{0.3} & 0.0681 & 0.0739 & $-$7\,\% \\
+40 e nessun contatto & 0.0713 & 0.0766 & $-$4\,\% \\
+20 e 1 & 0.0680 & 0.0742 & $-$7\,\% \\
+piastra $110\times115$~mm, $h_c=40$ & 0.0691 & 0.0749 & $-$6\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Contatto.} La piastra conviene solo se il suo contatto è buono (Tab.~\ref{tab:platecontact}). Con una conduttanza uniforme il pareggio è a circa \SI{6}{\kilo\watt\per\metre\squared\per\kelvin}: a \SI{5}{\kilo\watt\per\metre\squared\per\kelvin} la piastra è inutile e a \SI{2}{\kilo\watt\per\metre\squared\per\kelvin} costa il \SI{18}{\percent}. Sopra il valore di riferimento c'è meno da guadagnare, l'\SI{11}{\percent} a \SI{50}{\kilo\watt\per\metre\squared\per\kelvin} e il \SI{12}{\percent} con la piastra saldata. In un clamp, però, il contatto non è uniforme. Il secondo gruppo della Tab.~\ref{tab:platecontact} assume \SI{40}{\kilo\watt\per\metre\squared\per\kelvin} dentro il raggio $a+t_{cu}=\SI{55}{\milli\metre}$ premuto dal clamp (Fig.~\ref{fig:plate}), che è circa la conduttanza di $\Rth(\mathrm{c\text{-}h})=\SI{3}{\milli\kelvin\per\watt}$ sulla faccia del polo, e un valore più basso altrove. Con solo \SI{1}{\kilo\watt\per\metre\squared\per\kelvin} all'esterno, la conduttanza di uno strato d'aria di circa \SI{30}{\micro\metre}, il risultato è quello della piastra di riferimento; con \SI{0.3}{\kilo\watt\per\metre\squared\per\kelvin} (\SI{90}{\micro\metre} d'aria) il guadagno è del \SI{7}{\percent}, e senza alcun contatto fuori dall'area premuta del \SI{4}{\percent}. Fuori dal dispositivo basta una conduttanza bassa perché l'area è grande, \SI{0.047}{\metre\squared}: va confrontata con il coefficiente efficace del lato alettato, $h_{eff}=G/A_p\approx\SI{0.4}{\kilo\watt\per\metre\squared\per\kelvin}$. In pratica il grasso conta sotto il dispositivo, dove la forza lo riduce anche a uno strato sottile; attorno al dispositivo la piastra deve solo restare piana sul dissipatore.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Giunti tra moduli e modello di convezione senza e con la piastra di riferimento, centro della faccia di contatto (modello FD). Giunti: $Q=\SI{139}{\cubic\metre\per\hour}$, $h$ uniforme, come nella Tab.~\ref{tab:joint}; $h$ locale: piastre monolitiche, come nella Tab.~\ref{tab:local}. $\Delta$: piastra rispetto a senza piastra. Resistenze in \si{\kelvin\per\watt}.}
+\label{tab:platejoint}
+\begin{tabular}{@{}lS[table-format=1.4]S[table-format=1.4]r@{}}
+\toprule
+ & {senza piastra} & {piastra} & $\Delta$ \\
+\midrule
+monolitico ($h_j=\infty$) & 0.0795 & 0.0728 & $-$8\,\% \\
+$h_j=\SI{50}{\kilo\watt\per\metre\squared\per\kelvin}$ & 0.0830 & 0.0740 & $-$11\,\% \\
+$h_j=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$ & 0.0873 & 0.0752 & $-$14\,\% \\
+$h_j=\SI{10}{\kilo\watt\per\metre\squared\per\kelvin}$ & 0.0929 & 0.0764 & $-$18\,\% \\
+$h_j=\SI{5}{\kilo\watt\per\metre\squared\per\kelvin}$ & 0.1010 & 0.0778 & $-$23\,\% \\
+\midrule
+$h$ locale, laminare, \SI{70}{\cubic\metre\per\hour} & 0.1007 & 0.0938 & $-$7\,\% \\
+$h$ locale, laminare, \SI{139}{\cubic\metre\per\hour} & 0.0842 & 0.0773 & $-$8\,\% \\
+$h$ locale, laminare, \SI{279}{\cubic\metre\per\hour} & 0.0745 & 0.0676 & $-$9\,\% \\
+$h$ locale, transizione, \SI{279}{\cubic\metre\per\hour} & 0.0638 & 0.0575 & $-$10\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Giunti tra moduli.} La piastra scavalca i giunti tra i moduli (Tab.~\ref{tab:platejoint}). Con la piastra i giunti alzano il valore al centro del \SIrange{2}{7}{\percent} invece che del \SIrange{4}{27}{\percent}, e il guadagno dovuto alla piastra cresce dall'\SI{8}{\percent} di un dissipatore monolitico al \SI{14}{\percent} con giunti da \SI{20}{\kilo\watt\per\metre\squared\per\kelvin} e al \SI{23}{\percent} con \SI{5}{\kilo\watt\per\metre\squared\per\kelvin}. I giunti sono la principale incognita di questo dissipatore (Sez.~\ref{sec:sens}), e questa è una buona ragione per la piastra.
+
+\paragraph{Modello di convezione e margine.} Con il coefficiente locale della Sez.~\ref{sec:sens} i valori con la piastra si spostano come quelli senza, \SI{+3}{\percent}, \SI{+6}{\percent} e \SI{+9}{\percent} in regime laminare a 70, 139 e \SI{279}{\cubic\metre\per\hour} e \SI{-7}{\percent} con la correlazione di transizione, e il guadagno dovuto alla piastra è lo stesso (Tab.~\ref{tab:platejoint}). Il margine di progetto del \SI{15}{\percent} resta. Con la piastra, a \SI{139}{\cubic\metre\per\hour}, copre il modello di convezione locale insieme a giunti da \SI{10}{\kilo\watt\per\metre\squared\per\kelvin} e a un contatto da \SI{10}{\kilo\watt\per\metre\squared\per\kelvin} (\SI{+15}{\percent} in tutto), mentre senza piastra si ferma a giunti da \SI{25}{\kilo\watt\per\metre\squared\per\kelvin}; non copre un contatto da \SI{5}{\kilo\watt\per\metre\squared\per\kelvin} (\SI{+20}{\percent} con giunti da \SI{20}{\kilo\watt\per\metre\squared\per\kelvin}).
+
+\paragraph{Note pratiche.} Le facce del rame richiedono la planarità e la rugosità di una sede per dispositivo ($R_a\,\num{1.2}$ nella Tab.~\ref{tab:drawing}), almeno sotto il dispositivo. Una piastra che copre tutta la faccia deve avere i due fori \O\,\SI{18}{\milli\metre} dei tiranti e deve tenere centrato il dispositivo; lo stack diventa più alto di \SI{5}{\milli\metre} e più pesante di \SI{2.5}{\kilo\gram}. Se il dissipatore porta la corrente del dispositivo, l'interfaccia rame--alluminio è anche una giunzione elettrica e va trattata come tale (rame stagnato o nichelato, pasta per contatti). Saldare o brasare la piastra farebbe guadagnare altri quattro punti, ma rame e alluminio si dilatano in modo diverso (\num{17} e \SI{23}{\micro\metre\per\metre\per\kelvin}) e una piastra saldata lunga \SI{250}{\milli\metre} si incurverebbe con la temperatura.
+
+\subsection{Impedenza transitoria e reti con la piastra}\label{sec:platezth}
+
+La Fig.~\ref{fig:platezth} confronta le risposte al gradino con e senza la piastra di riferimento e la Tab.~\ref{tab:platezth} riporta i valori con la piastra. Il rame è modellato con cinque strati da \SI{1}{\milli\metre}: rispetto a strati da \SI{0.5}{\milli\metre} in entrambi i metalli la risposta è più alta dello \SI{0.9}{\percent} a \SI{50}{\milli\second} e dello \SI{0.6}{\percent} a \SI{0.1}{\second}, per cui con la piastra il modello vale da \SI{50}{\milli\second} in su. Come senza piastra, l'impedenza non dipende dalla portata fino a circa \SI{30}{\second} (entro l'\SI{1}{\percent}). L'effetto della piastra cambia nel tempo:
+\begin{itemize}
+\item Fino a circa \SI{0.2}{\second}, il tempo $t_{cu}^2/\alpha_{cu}$ che il calore impiega ad attraversare il rame ($\alpha_{cu}=\SI{1.13e-4}{\metre\squared\per\second}$), il dispositivo vede solo rame. L'eq.~\eqref{eq:semi} vale con le proprietà del rame, e l'impedenza è più bassa nel rapporto tra le effusività termiche $\sqrt{k\rho c_p}$ di alluminio e rame, $\num{22.0}/\num{36.6}=\num{0.60}$: \SI{0.39e-3}{\kelvin\per\watt} a \SI{10}{\milli\second} invece di \SI{0.65e-3}{\kelvin\per\watt}. Con strati da \SI{0.5}{\milli\metre} in entrambi i modelli la variazione è del \SI{-40}{\percent} fino a \SI{50}{\milli\second}, del \SI{-38}{\percent} a \SI{0.1}{\second} e del \SI{-32}{\percent} a \SI{0.2}{\second} (la Tab.~\ref{tab:platezth} dà \SI{-40}{\percent} a \SI{0.1}{\second} perché lì i valori della Tab.~\ref{tab:zth} sono più alti del \SI{3}{\percent}).
+\item Tra \num{0.5} e \SI{5}{\second} il calore ha raggiunto il contatto rame--alluminio, che senza piastra non c'è, e il guadagno quasi si annulla: a \SI{2}{\second} è del \SI{4}{\percent} al centro e dell'\SI{8}{\percent} sulla media.
+\item Tra 10 e \SI{100}{\second} lo spreading nel rame e la sua capacità termica (\SI{0.97}{\kilo\joule\per\kelvin}, il \SI{15}{\percent} di quella dell'alluminio) danno il guadagno maggiore, \SIrange{16}{20}{\percent}, con il massimo tra 30 e \SI{50}{\second}.
+\item Poi il guadagno scende al valore di regime, l'\SI{8}{\percent} al centro e il \SI{6.5}{\percent} sulla media a \SI{139}{\cubic\metre\per\hour}.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_plate_zth}
+\caption{In alto: impedenza termica transitoria al centro dell'area di contatto a tre portate, con la piastra di rame $250\times225\times5$~mm, $h_c=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$ (linee continue, marker pieni) e senza (linee tratteggiate, marker vuoti, da \SI{0.1}{\second}); croci: rete di Foster ($+$) e rete di Cauer ($\times$) con la piastra a \SI{139}{\cubic\metre\per\hour}, a istanti alterni. In basso: variazione dell'impedenza dovuta alla piastra a \SI{139}{\cubic\metre\per\hour}; linea punteggiata: limite per tempi brevi, fissato dalle effusività dei due metalli.}
+\label{fig:platezth}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\caption{$\Zth(\mathrm{h\text{-}a})$ in \si{\milli\kelvin\per\watt} a tempi scelti con la piastra di rame $250\times225\times5$~mm, $h_c=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$ (modello FD). Ultime colonne: variazione rispetto alla Tab.~\ref{tab:zth} a \SI{139}{\cubic\metre\per\hour}.}
+\label{tab:platezth}
+\begin{tabular}{S[table-format=4.1]*{6}{S[table-format=2.1]}rr}
+\toprule
+ & \multicolumn{2}{c}{\SI{70}{\cubic\metre\per\hour}} & \multicolumn{2}{c}{\SI{139}{\cubic\metre\per\hour}} & \multicolumn{2}{c}{\SI{279}{\cubic\metre\per\hour}} & \multicolumn{2}{c}{variazione} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+{$t$ [s]} & {media} & {centro} & {media} & {centro} & {media} & {centro} & media & centro \\
+\midrule
+0.1 & 1.2 & 1.3 & 1.2 & 1.3 & 1.2 & 1.3 & $-$40\,\% & $-$40\,\% \\
+0.3 & 2.4 & 2.6 & 2.4 & 2.6 & 2.4 & 2.6 & $-$29\,\% & $-$27\,\% \\
+1 & 5.3 & 6.1 & 5.3 & 6.1 & 5.3 & 6.1 & $-$11\,\% & $-$8\,\% \\
+3 & 9.5 & 12.0 & 9.5 & 12.0 & 9.5 & 12.0 & $-$9\,\% & $-$6\,\% \\
+10 & 16.5 & 21.3 & 16.5 & 21.3 & 16.5 & 21.3 & $-$16\,\% & $-$16\,\% \\
+30 & 25.0 & 31.3 & 24.9 & 31.2 & 24.8 & 31.1 & $-$19\,\% & $-$20\,\% \\
+100 & 36.2 & 42.8 & 35.6 & 42.2 & 34.9 & 41.5 & $-$18\,\% & $-$19\,\% \\
+300 & 53.7 & 60.3 & 50.2 & 56.8 & 46.8 & 53.4 & $-$13\,\% & $-$14\,\% \\
+1000 & 78.0 & 84.7 & 64.5 & 71.2 & 55.0 & 61.6 & $-$8\,\% & $-$9\,\% \\
+3000 & 84.3 & 91.0 & 66.2 & 72.8 & 55.4 & 62.0 & $-$7\,\% & $-$8\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Sulle risposte al gradino da \SI{50}{\milli\second} in su è stato fatto il fit con quattro celle di Foster come nella Sez.~\ref{sec:foster} (Tab.~\ref{tab:platefoster}; scarto massimo \SI{2.5}{\percent} del valore locale e \SI{0.8}{\percent} del valore finale), e le reti di Foster sono state convertite in reti di Cauer come nella Sez.~\ref{sec:cauer} (Tab.~\ref{tab:platecauer}); il nodo~1 è ora la faccia del rame sotto il dispositivo. La conversione supera le stesse verifiche: elementi positivi, le tre identità entro $10^{-15}$, parametri di Foster ricalcolati e risposta al gradino entro $5\times10^{-14}$; i valori arrotondati della Tab.~\ref{tab:platecauer} riproducono la risposta al gradino della rete esatta entro lo \SI{0.3}{\percent}. Tutte le cifre sono in \path{py/networks_plate.json}. Sotto \SI{50}{\milli\second} le reti stanno basse, come senza piastra: \SI{0.26e-3}{\kelvin\per\watt} a \SI{10}{\milli\second} contro \SI{0.39e-3}{\kelvin\per\watt} del rame semi-infinito.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Parametri della rete di Foster a quattro celle di $\Zth(\mathrm{h\text{-}a})$ con la piastra di rame $250\times225\times5$~mm, $h_c=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$; eq.~\eqref{eq:foster}. $R_i$ in \si{\milli\kelvin\per\watt}, $\tau_i$ in \si{\second}, $C_i$ in \si{\joule\per\kelvin}.}
+\label{tab:platefoster}
+\begin{tabular}{c S[table-format=2.2]S[table-format=3.4]S[table-format=4.0] S[table-format=2.2]S[table-format=3.4]S[table-format=4.0]}
+\toprule
+ & \multicolumn{3}{c}{media sull'area di contatto} & \multicolumn{3}{c}{centro dell'area di contatto} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+$i$ & {$R_i$} & {$\tau_i$} & {$C_i$} & {$R_i$} & {$\tau_i$} & {$C_i$} \\
+\midrule
+\multicolumn{7}{l}{\emph{$Q=\SI{70}{\cubic\metre\per\hour}$ ($V_{ch}=\SI{2}{\metre\per\second}$)}}\\
+1 & 0.63 & 0.0300 & 48 & 0.63 & 0.0282 & 45 \\
+2 & 5.47 & 1.08 & 197 & 7.39 & 1.41 & 190 \\
+3 & 17.12 & 13.5 & 786 & 21.80 & 12.9 & 590 \\
+4 & 61.15 & 435 & 7110 & 61.19 & 434 & 7095 \\
+\midrule
+$\sum R_i$ & 84.4 & & & 91.0 & & \\
+\midrule
+\multicolumn{7}{l}{\emph{$Q=\SI{139}{\cubic\metre\per\hour}$ ($V_{ch}=\SI{4}{\metre\per\second}$)}}\\
+1 & 0.62 & 0.0294 & 47 & 0.62 & 0.0277 & 45 \\
+2 & 5.37 & 1.06 & 197 & 7.21 & 1.38 & 191 \\
+3 & 16.87 & 13.0 & 772 & 21.58 & 12.4 & 575 \\
+4 & 43.30 & 298 & 6887 & 43.36 & 297 & 6858 \\
+\midrule
+$\sum R_i$ & 66.2 & & & 72.8 & & \\
+\midrule
+\multicolumn{7}{l}{\emph{$Q=\SI{279}{\cubic\metre\per\hour}$ ($V_{ch}=\SI{8}{\metre\per\second}$)}}\\
+1 & 0.62 & 0.0287 & 47 & 0.62 & 0.0270 & 44 \\
+2 & 5.26 & 1.04 & 197 & 6.99 & 1.34 & 192 \\
+3 & 16.54 & 12.5 & 755 & 21.29 & 11.9 & 557 \\
+4 & 32.96 & 217 & 6569 & 33.07 & 215 & 6511 \\
+\midrule
+$\sum R_i$ & 55.4 & & & 62.0 & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Rete di Cauer di $\Zth(\mathrm{h\text{-}a})$ con la piastra di rame, con la stessa impedenza della rete di Foster della Tab.~\ref{tab:platefoster}; eq.~\eqref{eq:ladder}, Fig.~\ref{fig:ladders}b. $R^c_k$ in \si{\milli\kelvin\per\watt}, $C^c_k$ in \si{\joule\per\kelvin}.}
+\label{tab:platecauer}
+\begin{tabular}{c S[table-format=2.2]S[table-format=4.1] S[table-format=2.2]S[table-format=4.1]}
+\toprule
+ & \multicolumn{2}{c}{media sull'area di contatto} & \multicolumn{2}{c}{centro dell'area di contatto} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+$k$ & {$R^c_k$} & {$C^c_k$} & {$R^c_k$} & {$C^c_k$} \\
+\midrule
+\multicolumn{5}{l}{\emph{$Q=\SI{70}{\cubic\metre\per\hour}$ ($V_{ch}=\SI{2}{\metre\per\second}$)}}\\
+1 & 1.07 & 36.5 & 1.09 & 34.2 \\
+2 & 8.41 & 124.8 & 12.64 & 111.2 \\
+3 & 17.98 & 665.4 & 20.21 & 533.0 \\
+4 & 56.90 & 6785 & 57.07 & 6907 \\
+\midrule
+$\sum$ & 84.4 & 7611 & 91.0 & 7585 \\
+\midrule
+\multicolumn{5}{l}{\emph{$Q=\SI{139}{\cubic\metre\per\hour}$ ($V_{ch}=\SI{4}{\metre\per\second}$)}}\\
+1 & 1.06 & 36.1 & 1.07 & 33.8 \\
+2 & 8.33 & 124.4 & 12.52 & 110.9 \\
+3 & 17.69 & 652.0 & 19.92 & 518.5 \\
+4 & 39.08 & 6775 & 39.27 & 6877 \\
+\midrule
+$\sum$ & 66.2 & 7588 & 72.8 & 7540 \\
+\midrule
+\multicolumn{5}{l}{\emph{$Q=\SI{279}{\cubic\metre\per\hour}$ ($V_{ch}=\SI{8}{\metre\per\second}$)}}\\
+1 & 1.04 & 35.7 & 1.06 & 33.4 \\
+2 & 8.24 & 123.9 & 12.36 & 110.7 \\
+3 & 17.34 & 635.5 & 19.56 & 500.8 \\
+4 & 28.76 & 6679 & 28.98 & 6744 \\
+\midrule
+$\sum$ & 55.4 & 7474 & 62.0 & 7389 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Come senza piastra, solo l'ultimo elemento cambia in modo apprezzabile con la portata. Per un'altra portata si tiene la rete a \SI{139}{\cubic\metre\per\hour} e si prende $R^c_4=\Rth(Q)-R^c_1-R^c_2-R^c_3$, con $\Rth(Q)$ dalla Tab.~\ref{tab:plate}: rispetto alle risposte al gradino alle differenze finite a 70 e \SI{279}{\cubic\metre\per\hour} questa rete resta entro l'\SI{1.0}{\percent} del valore finale (le reti della Tab.~\ref{tab:platecauer}: \SI{0.8}{\percent}). In forma di Foster si tengono le celle 1--3 e si prende $R_4$ allo stesso modo con $\tau_4=C_4R_4$, $C_4\approx\SI{6.9}{\kilo\joule\per\kelvin}$ (entro lo \SI{0.9}{\percent}). A \SI{139}{\cubic\metre\per\hour}, $R^c_1+R^c_2+R^c_3$ vale \SI{27}{\milli\kelvin\per\watt} per la media e \SI{34}{\milli\kelvin\per\watt} per il centro (\num{33} e \num{41} senza piastra) e le prime tre capacità sommano \num{0.81} e \SI{0.66}{\kilo\joule\per\kelvin} (\num{0.53} e \num{0.36}): la piastra toglie resistenza alla prima parte della rete e le aggiunge capacità termica. Tutte le capacità insieme valgono \SIrange{7.4}{7.6}{\kilo\joule\per\kelvin}, contro i \SI{7.5}{\kilo\joule\per\kelvin} del metallo, e in regime stazionario le due reti e il modello accumulano \SI{0.31}{\kilo\joule} per watt.
+
+La Tab.~\ref{tab:platechain} ripete con la piastra l'esempio della Tab.~\ref{tab:chain}, la catena della Fig.~\ref{fig:ladders}c con il tiristore da \SI{1.8}{\kilo\volt}. Per la giunzione la piastra non cambia nulla nei primi decimi di secondo, quando il calore è ancora nel dispositivo, e il \SI{2}{\percent} tra 1 e \SI{3}{\second}; dà l'\SI{8}{\percent} a \SI{10}{\second}, il \SIrange{14}{15}{\percent} tra 30 e \SI{100}{\second}, ancora l'\SI{8}{\percent} a \SI{1000}{\second} e il \SI{7}{\percent} in regime stazionario. A valle della rete di Cauer del dispositivo il dissipatore con la piastra può essere di nuovo l'una o l'altra rete (uguali entro $10^{-13}$), e la somma delle risposte al gradino è più alta all'incirca delle stesse quantità che senza piastra, del \SI{53}{\percent} a \SI{1}{\second}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Esempio della Tab.~\ref{tab:chain} con la piastra di rame: sovratemperatura di giunzione rispetto all'aria in ingresso per unità di potenza dopo un gradino di potenza, in \si{\milli\kelvin\per\watt}. Catena della Fig.~\ref{fig:ladders}c senza e con la piastra e variazione dovuta alla piastra; somma delle risposte al gradino con la piastra. Dissipatore a \SI{139}{\cubic\metre\per\hour}, centro dell'area di contatto, $\Rth(\mathrm{c\text{-}h})=\SI{2}{\milli\kelvin\per\watt}$.}
+\label{tab:platechain}
+\begin{tabular}{S[table-format=4.1]S[table-format=2.1]S[table-format=2.1]rS[table-format=2.1]S[table-format=1.2]}
+\toprule
+{$t$ [s]} & {catena, senza piastra} & {catena, piastra} & variazione & {somma, piastra} & {somma/catena} \\
+\midrule
+0.1 & 4.0 & 4.0 & 0\,\% & 7.3 & 1.82 \\
+0.3 & 6.5 & 6.5 & 0\,\% & 10.9 & 1.68 \\
+1 & 11.6 & 11.4 & $-$2\,\% & 17.4 & 1.53 \\
+3 & 18.8 & 18.6 & $-$2\,\% & 24.1 & 1.30 \\
+10 & 32.1 & 29.5 & $-$8\,\% & 33.2 & 1.12 \\
+30 & 48.7 & 41.7 & $-$14\,\% & 43.7 & 1.05 \\
+100 & 62.2 & 53.0 & $-$15\,\% & 53.8 & 1.01 \\
+1000 & 90.6 & 83.2 & $-$8\,\% & 83.3 & 1.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \section{Sintesi}\label{sec:summary}
 
 \begin{table}[htbp]
 \centering\small
-\caption{Valori di progetto proposti per il dissipatore per clamp, singolo dispositivo, centro della faccia di contatto, con il \SI{15}{\percent} di margine sul risultato alle differenze finite.}
+\caption{Valori di progetto proposti per il dissipatore per clamp, singolo dispositivo, centro della faccia di contatto, con il \SI{15}{\percent} di margine sul risultato alle differenze finite, senza e con la piastra di rame ${250\times225\times5}$~mm della Sez.~\ref{sec:plate} ($h_c=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$). Resistenze in \si{\kelvin\per\watt}.}
 \label{tab:summary}
-\begin{tabular}{S[table-format=3.0]S[table-format=1.0]S[table-format=2.0]S[table-format=1.3]S[table-format=1.3]}
+\begin{tabular}{S[table-format=3.0]S[table-format=1.0]S[table-format=2.0]S[table-format=1.3]S[table-format=1.3]S[table-format=1.3]S[table-format=1.3]}
 \toprule
-{$Q$ [\si{\cubic\metre\per\hour}]} & {$V_{ch}$ [\si{\metre\per\second}]} & {$\Delta p$ [\si{\pascal}]} & {$\Rth^{max}$ FD [\si{\kelvin\per\watt}]} & {$\Rth(\mathrm{h\text{-}a})$ di progetto [\si{\kelvin\per\watt}]} \\
+ & & & \multicolumn{2}{c}{senza piastra} & \multicolumn{2}{c}{piastra di rame} \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+{$Q$ [\si{\cubic\metre\per\hour}]} & {$V_{ch}$ [\si{\metre\per\second}]} & {$\Delta p$ [\si{\pascal}]} & {$\Rth^{max}$ FD} & {$\Rth(\mathrm{h\text{-}a})$ di progetto} & {$\Rth^{max}$ FD} & {$\Rth(\mathrm{h\text{-}a})$ di progetto} \\
 \midrule
-70 & 2 & 11 & 0.098 & 0.113 \\
-104 & 3 & 18 & 0.086 & 0.099 \\
-139 & 4 & 28 & 0.080 & 0.091 \\
-209 & 6 & 53 & 0.073 & 0.083 \\
-279 & 8 & 84 & 0.068 & 0.079 \\
+70 & 2 & 11 & 0.098 & 0.113 & 0.091 & 0.105 \\
+104 & 3 & 18 & 0.086 & 0.099 & 0.079 & 0.091 \\
+139 & 4 & 28 & 0.079 & 0.091 & 0.073 & 0.084 \\
+209 & 6 & 53 & 0.073 & 0.083 & 0.066 & 0.076 \\
+279 & 8 & 84 & 0.068 & 0.079 & 0.062 & 0.071 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -510,8 +822,9 @@ Se si montano due dispositivi, uno per faccia, la sovratemperatura di ciascuna f
 \item La resistenza si divide all'incirca a metà tra lo spreading nella piastra (indipendente dalla portata, circa \SI{0.04}{\kelvin\per\watt} al centro) e la convezione. Oltre \SI{200}{\cubic\metre\per\hour} il beneficio di un'ulteriore portata è piccolo.
 \item Con \SI{60}{\kelvin} ammessi tra la faccia di contatto e l'aria in ingresso, la potenza dissipabile è di circa \SIrange{650}{760}{\watt} per il singolo dispositivo nel campo \SIrange{140}{280}{\cubic\metre\per\hour} (valori di progetto della Tab.~\ref{tab:summary}).
 \item Per sovraccarichi più brevi di circa \SI{30}{\second} l'impedenza transitoria non dipende dalla portata. La rete di Foster della Tab.~\ref{tab:foster} e la rete di Cauer della Tab.~\ref{tab:cauer} hanno la stessa impedenza; a valle della rete di Cauer del dispositivo si può usare l'una o l'altra, quella di Cauer anche con portata variabile (tramite $R^c_4$) e con temperatura dell'aria in ingresso variabile. Per un gradino di potenza, sommare semplicemente le risposte al gradino di dispositivo e dissipatore è a favore di sicurezza, del \SI{55}{\percent} a \SI{1}{\second} nell'esempio della Tab.~\ref{tab:chain}.
+\item Una piastra di rame da \SI{5}{\milli\metre} tra il dispositivo e il dissipatore (Sez.~\ref{sec:plate}), su tutta la faccia e con grasso termico, abbassa la resistenza al centro del \SIrange{5}{10}{\percent}: \SI{0.073}{\kelvin\per\watt} invece di \SI{0.079}{\kelvin\per\watt} a \SI{139}{\cubic\metre\per\hour}, cioè circa \SIrange{720}{840}{\watt} per \SI{60}{\kelvin} nel campo \SIrange{140}{280}{\cubic\metre\per\hour} (Tab.~\ref{tab:summary}). Una piastra di $200\times\num{195.5}$~mm fa lo stesso, e \SI{10}{\milli\metre} di rame danno il \SI{16}{\percent}. La piastra richiede un buon contatto, soprattutto sotto il dispositivo (con una conduttanza uniforme, nessun guadagno sotto circa \SI{6}{\kilo\watt\per\metre\squared\per\kelvin}), e scavalca i giunti tra i moduli (\SI{18}{\percent} con giunti da \SI{10}{\kilo\watt\per\metre\squared\per\kelvin}). Nei transitori dà il \SIrange{16}{20}{\percent} tra 10 e \SI{100}{\second} ma solo il \SIrange{4}{8}{\percent} attorno a \SI{2}{\second}; le reti con la piastra sono nelle Tab.~\ref{tab:platefoster} e~\ref{tab:platecauer}.
 \item I valori di progetto usano un coefficiente di convezione uniforme; un coefficiente locale con l'aria che si scalda lungo i canali dà il \SIrange{3}{9}{\percent} in più in regime laminare. Il margine del \SI{15}{\percent} copre questa differenza insieme a giunti tra moduli buoni, non a giunti scadenti (Sez.~\ref{sec:sens}).
-\item La stima andrebbe confermata da una misura su un campione o da dati del costruttore per l'assieme in profilo ``G'', in particolare per il comportamento dei giunti tra moduli; la posizione dei fori dei tiranti rispetto ai canali va verificata sul disegno.
+\item La stima andrebbe confermata da una misura su un campione o da dati del costruttore per l'assieme in profilo ``G'', in particolare per il comportamento dei giunti tra moduli e, con la piastra, del suo contatto; la posizione dei fori dei tiranti rispetto ai canali va verificata sul disegno.
 \end{itemize}
 
 \section*{Storia delle revisioni}
@@ -519,6 +832,7 @@ Se si montano due dispositivi, uno per faccia, la sovratemperatura di ciascuna f
 Rev.~0 & settembre 2026 & Prima emissione (solo in inglese). \\
 Rev.~1 & dicembre 2026 & Revisione (Sez.~\ref{sec:conv}, \ref{sec:dp}, \ref{sec:results}, \ref{sec:sens} e \ref{sec:transient}); disegni e grafici rifatti; edizione italiana. \\
 Rev.~2 & dicembre 2026 & Ricontrollo di testo, numeri e script. Nuovo: rete di Cauer, uso delle reti con il dispositivo ed esempio (Sez.~\ref{sec:cauer} e~\ref{sec:use}); controllo incrociato del modello di convezione e tiranti (Sez.~\ref{sec:sens}); due dispositivi per sovrapposizione. Corretto: guadagno delle alette corrugate, resistenza di contatto, osservazioni sui tempi brevi. Grafici in scala di grigi con marker. \\
+Rev.~3 & dicembre 2026 & Nuovo: piastra di rame da \SI{5}{\milli\metre} tra il dissipatore e il dispositivo (Sez.~\ref{sec:plate}), con la sua rete di Foster e la sua rete di Cauer; valori di progetto con la piastra nella Tab.~\ref{tab:summary}. Corretto: valore alle differenze finite a \SI{139}{\cubic\metre\per\hour} nella Tab.~\ref{tab:summary} e nel sommario (\num{0.079}; era stato arrotondato due volte, a \num{0.080}). \\
 \end{tabular}
 
 \begin{thebibliography}{99}
@@ -532,6 +846,7 @@ Rev.~2 & dicembre 2026 & Ricontrollo di testo, numeri e script. Nuovo: rete di C
 \bibitem{gnielinski1976} V.~Gnielinski, ``New equations for heat and mass transfer in turbulent pipe and channel flow,'' \emph{International Chemical Engineering}, vol.~16, no.~2, 1976, pp.~359--368.
 \bibitem{chs600} D.~Bagnara, \emph{Portata d'aria di un dissipatore per clamp lungo 600~mm con tre dischi press-pack}, Rev.~00, dicembre 2026, \path{research/power_electronics/clamp_heatsink_600mm} in questo repository.
 \bibitem{f2c} D.~Bagnara, \emph{Dalla rete termica di Foster alla rete di Cauer di un dispositivo di potenza}, Rev.~00, novembre 2026, \path{research/power_semiconductor_devices/thermal/foster_to_cauer} in questo repository.
+\bibitem{yovanovich1998} M.~M. Yovanovich, J.~R. Culham, P.~Teertstra, ``Analytical modeling of spreading resistance in flux tubes, half spaces, and compound disks,'' \emph{IEEE Trans.\ Components, Packaging, and Manufacturing Technology, Part~A}, vol.~21, no.~1, 1998, pp.~168--176.
 \end{thebibliography}
 
 %\appendix
@@ -544,7 +859,7 @@ Rev.~2 & dicembre 2026 & Ricontrollo di testo, numeri e script. Nuovo: rete di C
 %\lstinputlisting{py/clamp_heatsink_fd.py}
 %
 %\section{Script delle reti e dei controlli incrociati}\label{app:networks}
-%Lo script \path{py/clamp_heatsink_networks.py} (Python~3 con NumPy) legge i set di Foster scritti dallo script alle differenze finite (\path{py/foster.json}), li converte in reti di Cauer, verifica la conversione e calcola l'esempio della Tab.~\ref{tab:chain}; scrive \path{py/networks.json} e le croci della Fig.~\ref{fig:zth}. I controlli incrociati delle Sez.~\ref{sec:fd}, \ref{sec:sens} e~\ref{sec:transient} (coefficiente di convezione locale, giunti tra moduli, tiranti, due dispositivi, alette corrugate, gradino della temperatura dell'aria in ingresso, mesh e passo temporale) sono in \path{py/clamp_heatsink_xcheck.py}; richiede SciPy e il modello di~\cite{chs600}, e scrive le croci della Fig.~\ref{fig:rth}.
+%Lo script \path{py/clamp_heatsink_networks.py} (Python~3 con NumPy) legge i set di Foster scritti dallo script alle differenze finite (\path{py/foster.json}), li converte in reti di Cauer, verifica la conversione e calcola l'esempio della Tab.~\ref{tab:chain}; scrive \path{py/networks.json} e le croci della Fig.~\ref{fig:zth}. I controlli incrociati delle Sez.~\ref{sec:fd}, \ref{sec:sens} e~\ref{sec:transient} (coefficiente di convezione locale, giunti tra moduli, tiranti, due dispositivi, alette corrugate, gradino della temperatura dell'aria in ingresso, mesh e passo temporale) sono in \path{py/clamp_heatsink_xcheck.py}; richiede SciPy e il modello di~\cite{chs600}, e scrive le croci della Fig.~\ref{fig:rth}. La piastra di rame della Sez.~\ref{sec:plate} è in \path{py/clamp_heatsink_plate.py}: usa lo stesso modello e i tre script precedenti, gira in circa due minuti e scrive \path{py/networks_plate.json} e i dati delle Figg.~\ref{fig:platerth} e~\ref{fig:platezth}.
 %\lstinputlisting{py/clamp_heatsink_networks.py}
 
 \end{document}

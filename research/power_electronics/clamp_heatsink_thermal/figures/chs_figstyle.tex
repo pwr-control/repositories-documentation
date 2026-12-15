@@ -1,9 +1,9 @@
 % Common figure style of clamp_heatsink_thermal.tex and clamp_heatsink_thermal_it.tex.
 % Loaded in the preamble after tikz, pgfplots and circuitikz; the main document defines \EnIt{english}{italiano}.
-% Figure files: fig_section.tex, fig_network.tex, fig_ladders.tex (drawings), fig_profiles.tex, fig_rth.tex, fig_zth.tex
-% (plots of the data files *.dat, written by the scripts in ../py).
+% Figure files: fig_section.tex, fig_network.tex, fig_ladders.tex, fig_plate.tex (drawings), fig_profiles.tex, fig_rth.tex,
+% fig_zth.tex, fig_plate_rth.tex, fig_plate_zth.tex (plots of the data files *.dat, written by the scripts in ../py).
 % The plots are in grey scale: the curves are told apart by marker, line style and grey level, so that they stay
-% readable in a black-and-white print. The colours are used by the drawing of the section only.
+% readable in a black-and-white print. The colours are used by the drawings of the section only.
 \usetikzlibrary{arrows.meta,calc,positioning,decorations.pathmorphing}
 \usepgfplotslibrary{groupplots}
 \definecolor{chsblue}{RGB}{38,92,178}      % air flow
@@ -11,6 +11,7 @@
 \colorlet{chsmetal}{gray!30}               % aluminium in the drawings
 \colorlet{chsair}{chsblue!7}               % air in the channels
 \colorlet{chscopper}{chsorange!70!brown}   % pole face of the thyristor
+\colorlet{chsplate}{chscopper!55}          % copper plate between the heatsink and the device
 \colorlet{chsceramic}{yellow!8!gray!12}    % ceramic housing of the thyristor
 \colorlet{chsk}{black}                     % plots: first curve of a family
 \colorlet{chsg}{black!60}                  % plots: second curve

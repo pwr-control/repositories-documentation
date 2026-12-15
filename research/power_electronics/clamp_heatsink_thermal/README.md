@@ -5,9 +5,11 @@
 Heatsink-to-inlet-air resistance versus flow (analytical model and 3-D finite-difference model), pressure
 drop, sensitivity (module joints, alloy, fin and channel tolerances, tie rods, convection model), transient
 thermal impedance, four-cell Foster network and Cauer ladder with the same impedance, their use behind the
-thermal network of the device, design values.
+thermal network of the device, design values. Since Rev. 3 also a 5 mm copper plate between the heatsink and
+the device (Section 7): steady state against the flow, size of the plate, contact conductance, thickness,
+module joints, transient impedance and the two networks with the plate.
 
-English and Italian editions (Rev. 2, December 2026): the two `.tex` files correspond line by line and share
+English and Italian editions (Rev. 3, December 2026): the two `.tex` files correspond line by line and share
 the figure files. The Italian edition has no script listings (its appendices are commented out).
 
 ## Files
@@ -19,7 +21,8 @@ the figure files. The Italian edition has no script listings (its appendices are
   is written as `\EnIt{english}{italiano}` and each document defines `\EnIt` for its own language
 - `figures/*.dat` — plotted data: `fd_profile_x.dat`, `fd_profile_y.dat`, `rth_sweep.dat` and `zth_fd.dat` are
   written by `py/clamp_heatsink_fd.py`, `zth_networks.dat` by `py/clamp_heatsink_networks.py`, `rth_local.dat`
-  by `py/clamp_heatsink_xcheck.py`
+  by `py/clamp_heatsink_xcheck.py`, `rth_plate.dat`, `plate_profile_y.dat`, `zth_plate.dat` and
+  `zth_plate_networks.dat` by `py/clamp_heatsink_plate.py`
 - `py/clamp_heatsink_analytic.py` — analytical steady-state model (NumPy)
 - `py/clamp_heatsink_fd.py` — finite-difference model (NumPy, SciPy; about 3 min); writes `results_fd.json`
   (not kept in the repository) and `foster.json` next to itself and its data files in `figures/`
@@ -32,6 +35,15 @@ the figure files. The Italian edition has no script listings (its appendices are
   `--slow` for the mesh and time-step study): local convection coefficient with the air heating up along the
   channels, module joints, tie rods, two devices, corrugated fins, step of the inlet-air temperature. It
   imports the model of the 600 mm note, `../clamp_heatsink_600mm/py/chs600_model.py`
+- `py/clamp_heatsink_plate.py` — copper plate between the heatsink and the device, Section 7 (NumPy, SciPy;
+  about 2 min, about 5 min more with `--slow` for the mesh study): the same model of the 600 mm note, which
+  has the plate and its contact conductance, with the heat capacities for the step response; steady state
+  against the flow, size, contact, thickness, module joints and convection model, spreading resistance of the
+  layered plate by series, step response, Foster fit, Cauer ladder and the example with the device. It imports
+  the three scripts above, reads `networks.json` and the data of `py/clamp_heatsink_fd.py`, and writes
+  `networks_plate.json` and its data files in `figures/`
+- `py/networks_plate.json` — as `networks.json`, with the copper plate 250 x 225 x 5 mm and a contact
+  conductance of 20 kW/(m2 K) between copper and aluminium
 
 ## Networks
 
@@ -42,11 +54,15 @@ resistance case-heatsink is not included. Behind the Cauer ladder of the device 
 temperatures; the Cauer ladder also takes a variable flow (only the last resistance changes) and a varying
 inlet-air temperature.
 
+`py/networks_plate.json` has the same layout for the heatsink with the copper plate; there the first node is
+the copper face under the device, and the plate with its contact towards the aluminium is inside the networks.
+
 ## Scripts
 
 Run order, from `py/`: `clamp_heatsink_fd.py`, then `clamp_heatsink_networks.py`, then
-`clamp_heatsink_xcheck.py`. The first one is needed only if the model changes: `foster.json` is kept in the
-repository, so the networks script runs on its own.
+`clamp_heatsink_xcheck.py` and `clamp_heatsink_plate.py`. The first one is needed only if the model changes:
+`foster.json` is kept in the repository, so the networks script runs on its own. The plate script prints the
+rows of the tables of Section 7.
 
 ## Build
 

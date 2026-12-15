@@ -250,8 +250,9 @@ Magnetics and thermal:
   press-pack thyristor with a 100 mm contact face; EN and IT versions, `clamp_heatsink_thermal.tex` and
   `clamp_heatsink_thermal_it.tex`): channel convection, fins, spreading resistance and pressure drop, a 3-D
   finite-difference model, step response, four-cell Foster network and Cauer ladder with the same impedance
-  (parameters in `py/networks.json`) and their use behind the thermal network of the device, with the Python
-  scripts in `py/`.
+  (parameters in `py/networks.json`) and their use behind the thermal network of the device; the same with a
+  5 mm copper plate between the heatsink and the device (size, contact, thickness, networks in
+  `py/networks_plate.json`), with the Python scripts in `py/`.
 - `clamp_heatsink_600mm` — *Portata d'aria di un dissipatore per clamp lungo 600 mm con tre dischi press-pack*
   (IT, `clamp_heatsink_600mm_it.tex`): the same profile, 248 x 91 x 600 mm, three 100 mm discs with 1200 W on
   the first; airflow for 50 K under the disc without and with a 5 mm copper plate, local convection along the

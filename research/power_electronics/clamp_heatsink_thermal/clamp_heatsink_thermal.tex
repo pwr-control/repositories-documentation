@@ -1,17 +1,19 @@
 % clamp_heatsink_thermal.tex
 % Thermal impedance estimate of a clamp heatsink (PADA profile "G", 225 x 91 mm section, L = 250 mm, forced air) for a
 % press-pack thyristor with a 100 mm contact face: analytical model, 3-D finite-difference model, step response, Foster
-% network and Cauer ladder.
+% network and Cauer ladder; the same with a 5 mm copper plate between the heatsink and the device.
 % Italian edition: clamp_heatsink_thermal_it.tex (same structure, labels, equations and numbers; line n here = line n there).
 % Scripts: py/clamp_heatsink_analytic.py (analytical model), py/clamp_heatsink_fd.py (finite-difference model; it also writes
 % the plotted data figures/*.dat), py/clamp_heatsink_networks.py (Foster and Cauer networks), py/clamp_heatsink_xcheck.py
-% (cross-checks of Rev. 2). Figures: figures/fig_*.tex, shared with the Italian edition through \EnIt.
+% (cross-checks of Rev. 2), py/clamp_heatsink_plate.py (copper plate). Figures: figures/fig_*.tex, shared through \EnIt.
 % Compile: pdflatex clamp_heatsink_thermal.tex  (twice, for the references)
 % Rev. 0 - September 2026 - first issue
 % Rev. 1 - December 2026  - review: laminar range and pressure drop at high flow, model comparison, joints, fin and channel
 %                           tolerances, design margin, convolution with the device impedance; drawings and plots redrawn
 % Rev. 2 - December 2026  - re-check: Cauer ladder and use of the two networks with the device, cross-check of the convection
 %                           model, tie rods, two devices, corrections; plots in grey scale with markers
+% Rev. 3 - December 2026  - copper plate of 5 mm between the heatsink and the device (new Section 7): steady state, size,
+%                           contact, thickness, module joints, transient impedance, Foster network and Cauer ladder
 \documentclass[11pt,a4paper]{article}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
@@ -47,13 +49,13 @@
 \title{Thermal Impedance Estimate of a Clamp Heatsink\\
 \large PADA profile ``G'', $225\times91$~mm section, $L=\SI{250}{\milli\metre}$, forced air cooling}
 \author{D.~Bagnara}
-\date{December 2026 -- Rev.~2}
+\date{December 2026 -- Rev.~3}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-This note estimates the heatsink-to-inlet-air thermal resistance and the transient thermal impedance of a clamp heatsink, $225\times91$~mm section and \SI{250}{\milli\metre} long, used with a press-pack thyristor having a \SI{100}{\milli\metre} contact face. The heatsink is a modular aluminium extrusion (PADA profile ``G'': 18 central modules plus two end modules) with two \SI{14}{\milli\metre} plates joined by 36 internal fins; the fins form 37 closed channels of about $\num{4.15}\times63$~mm, \SI{250}{\milli\metre} long, through which cooling air must be forced. Two models are used: an analytical chain (channel convection correlation, fin analysis, spreading resistance) and a three-dimensional finite-difference model of the conduction, which uses the same convection coefficient and also provides the step response. For a single device on one face the estimated resistance is $\Rth\approx\SI{0.080}{\kelvin\per\watt}$ (centre of the contact face) at \SI{140}{\cubic\metre\per\hour}, decreasing to \SI{0.068}{\kelvin\per\watt} at \SI{280}{\cubic\metre\per\hour}; a design value with margin is proposed in Section~\ref{sec:summary}. A cross-check with a local convection coefficient and the air heating up along the channels gives \SIrange{3}{9}{\percent} more in laminar flow, within that margin. For transient calculations a four-cell Foster network and the Cauer ladder with the same impedance are given, together with their use behind the thermal network of the device.
+This note estimates the heatsink-to-inlet-air thermal resistance and the transient thermal impedance of a clamp heatsink, $225\times91$~mm section and \SI{250}{\milli\metre} long, used with a press-pack thyristor having a \SI{100}{\milli\metre} contact face. The heatsink is a modular aluminium extrusion (PADA profile ``G'': 18 central modules plus two end modules) with two \SI{14}{\milli\metre} plates joined by 36 internal fins; the fins form 37 closed channels of about $\num{4.15}\times63$~mm, \SI{250}{\milli\metre} long, through which cooling air must be forced. Two models are used: an analytical chain (channel convection correlation, fin analysis, spreading resistance) and a three-dimensional finite-difference model of the conduction, which uses the same convection coefficient and also provides the step response. For a single device on one face the estimated resistance is $\Rth\approx\SI{0.079}{\kelvin\per\watt}$ (centre of the contact face) at \SI{140}{\cubic\metre\per\hour}, decreasing to \SI{0.068}{\kelvin\per\watt} at \SI{280}{\cubic\metre\per\hour}; a design value with margin is proposed in Section~\ref{sec:summary}. A cross-check with a local convection coefficient and the air heating up along the channels gives \SIrange{3}{9}{\percent} more in laminar flow, within that margin. For transient calculations a four-cell Foster network and the Cauer ladder with the same impedance are given, together with their use behind the thermal network of the device. A \SI{5}{\milli\metre} copper plate between the heatsink and the device is examined in Section~\ref{sec:plate}: with a greased contact it lowers the resistance at the centre by \SIrange{5}{10}{\percent} (\SI{0.073}{\kelvin\per\watt} at \SI{140}{\cubic\metre\per\hour}), more if the joints between the modules are poor, and the transient impedance by up to \SI{20}{\percent} between 10 and \SI{100}{\second}; the networks with the plate are given as well.
 \end{abstract}
 
 \section{Scope and input data}\label{sec:input}
@@ -112,7 +114,7 @@ The exposed channel top and bottom walls add $N_{ch} b L = \SI{0.038}{\metre\squ
 \subsection{Assumptions}\label{sec:assump}
 \begin{enumerate}
 \item Forced air enters one $225\times91$~mm face and leaves the opposite one; all channels receive the same flow (no bypass, no maldistribution). Results are given as a function of the volumetric flow $Q$ actually passing through the heatsink and of the corresponding channel velocity $V_{ch}=Q/A_{ff}$.
-\item One thyristor on one face, uniform heat flux over the \O\,\SI{100}{\milli\metre} contact area. The device-to-heatsink contact resistance $\Rth(\mathrm{c\text{-}h})$ is \emph{not} included; it is taken from the device datasheet.
+\item One thyristor on one face, uniform heat flux over the \O\,\SI{100}{\milli\metre} contact area. The device-to-heatsink contact resistance $\Rth(\mathrm{c\text{-}h})$ is \emph{not} included; it is taken from the device datasheet. The device sits directly on the aluminium; a copper plate in between is examined in Section~\ref{sec:plate}.
 \item Aluminium: $k=\SI{200}{\watt\per\metre\per\kelvin}$, $\rho=\SI{2700}{\kilo\gram\per\cubic\metre}$, $c_p=\SI{900}{\joule\per\kilo\gram\per\kelvin}$. Air at \SI{40}{\celsius}: $\rho_a=\SI{1.127}{\kilo\gram\per\cubic\metre}$, $c_{p,a}=\SI{1007}{\joule\per\kilo\gram\per\kelvin}$, $k_a=\SI{0.0271}{\watt\per\metre\per\kelvin}$, $\nu_a=\SI{1.70e-5}{\metre\squared\per\second}$, $\mathrm{Pr}=\num{0.71}$.
 \item Baseline: the plates are treated as monolithic. The module joints (one every two fins) are examined as a sensitivity in Section~\ref{sec:sens}.
 \item Outer faces adiabatic (the second plate is not cooled from outside), radiation neglected, smooth fin surfaces, clamp tie rods neglected: their holes remove about \SI{1}{\percent} of the fin surface, but the channels crossed by a rod carry little or no air (Section~\ref{sec:sens}).
@@ -486,21 +488,331 @@ Table~\ref{tab:chain} compares the two calculations for a power step in the \SI{
 
 If two devices are mounted, one on each face, the temperature rise of each contact face is its own rise plus the rise that the other device produces on the face opposite to it. With equal powers the finite-difference model gives, per device, \num{1.60} times the single-device centre value at \SI{70}{\cubic\metre\per\hour}, \num{1.51} at \SI{139}{\cubic\metre\per\hour} and \num{1.43} at \SI{279}{\cubic\metre\per\hour} (\numrange{1.48}{1.64} for the average), rather than twice, because the spreading resistance does not double; the term due to the other device is \num{58}, \num{40} and \SI{29}{\milli\kelvin\per\watt} at the three flows. The networks of Tables~\ref{tab:foster} and~\ref{tab:cauer} describe one device: the term due to a second one is not included in them.
 
+\section{Copper plate between the heatsink and the device}\label{sec:plate}
+
+About half of the resistance of this heatsink is spreading in the loaded plate (Section~\ref{sec:spread}). A copper plate between the device and the heatsink acts on that half; this section repeats the analysis with a plate \SI{5}{\milli\metre} thick. The results of the previous sections are all without it.
+
+\subsection{Arrangement and model}\label{sec:platemodel}
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_plate}
+\caption{Copper plate between the heatsink and the device: section across the fins through the device axis, upper half of the heatsink (dimensions in mm). The case temperature $T_h$ is taken on the copper face under the device; $\Rth(\mathrm{h\text{-}a})$ includes the plate and its contact with the aluminium, described by the conductance $h_c$; $\Rth(\mathrm{c\text{-}h})$ is the contact of the device with the copper. Thick line: part of the copper--aluminium contact pressed by the clamp, of radius $a+t_{cu}$.}
+\label{fig:plate}
+\end{figure}
+
+The plate of Fig.~\ref{fig:plate} is electrolytic copper (Cu-ETP: $k_{cu}=\SI{390}{\watt\per\metre\per\kelvin}$, $\rho_{cu}=\SI{8940}{\kilo\gram\per\cubic\metre}$, $c_{p,cu}=\SI{385}{\joule\per\kilo\gram\per\kelvin}$), $t_{cu}=\SI{5}{\milli\metre}$ thick. The reference plate covers the whole loaded face, $250\times225$~mm: \SI{2.5}{\kilo\gram} and \SI{0.97}{\kilo\joule\per\kelvin}, to be compared with \SI{7.3}{\kilo\gram} and \SI{6.6}{\kilo\joule\per\kelvin} of aluminium; smaller plates are examined in Section~\ref{sec:platesens}. The device sits on the copper: the case temperature $T_h$ is now that of the copper face under the device, at its centre or averaged over the contact area, and $\Rth(\mathrm{h\text{-}a})$ includes the plate and its contact with the aluminium. The contact resistance of the device, $\Rth(\mathrm{c\text{-}h})$, is still not included: it is the datasheet value, now towards the copper.
+
+The copper--aluminium interface is described by a contact conductance $h_c$. The reference value is $h_c=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$, uniform over the plate, as assumed in~\cite{chs600} for a plate screwed to the heatsink with thermal grease: it is the conductance of a grease layer \SIrange{40}{50}{\micro\metre} thick (\SIrange{0.8}{1}{\watt\per\metre\per\kelvin}), while an air gap of the same thickness has only \SI{0.6}{\kilo\watt\per\metre\squared\per\kelvin}. Under the device the contact is better than the reference, because the clamp presses the plate on the aluminium with the force that gives the device its $\Rth(\mathrm{c\text{-}h})$: \SIrange{2}{4}{\milli\kelvin\per\watt} on the pole face correspond to \SIrange{32}{64}{\kilo\watt\per\metre\squared\per\kelvin}. Away from the device it depends on how the plate is fixed. Both deviations from the uniform value are examined in Section~\ref{sec:platesens}.
+
+The finite-difference model of Section~\ref{sec:fd} with the plate is the model of~\cite{chs600}, which has the copper plate and its contact, run on this geometry as for the cross-check of Section~\ref{sec:sens}: half of the heatsink, on one side of the plane of symmetry $y=0$, with the copper in five layers of \SI{1}{\milli\metre} (\num{23750} unknowns) and the uniform $h$ of Eq.~\eqref{eq:nu}. The script is \path{py/clamp_heatsink_plate.py}. Without the plate it gives back Table~\ref{tab:sweep} and the step responses of Section~\ref{sec:transient}; a plate of no thickness with a perfect contact gives the values without the plate; a copper of very high conductivity gives the resistance of an isothermal plate, computed separately on the model without the plate, within $10^{-6}$. Refining the mesh as in Section~\ref{sec:fd}, copper layers included, changes the steady-state values by less than \SI{0.1}{\percent}.
+
+In the analytical chain the closed form of Eq.~\eqref{eq:lee} holds for a single layer. With more layers the spreading resistance of Eq.~\eqref{eq:rth} is given by the series solution of the same problem~\cite{yovanovich1998}, a circular source of radius $a$ on a disc of radius $r_p$ with the coefficient $h_{eff}$ on the opposite face, written here layer by layer so as to include the contact:
+\begin{gather}
+R_{sp}^{max} = R_{1D} + \sum_{n\ge1}\theta_n,\qquad
+R_{sp}^{avg} = R_{1D} + \sum_{n\ge1}\theta_n\,\frac{2J_1(\lambda_n a)}{\lambda_n a},\qquad
+\theta_n = \frac{2J_1(\lambda_n a)}{\pi a\,\lambda_n r_p^2\,J_0^2(\lambda_n r_p)}\cdot\frac{1}{Y_n},\nonumber\\
+Y \leftarrow k_l\lambda_n\,\frac{Y + k_l\lambda_n\tanh(\lambda_n t_l)}{k_l\lambda_n + Y\tanh(\lambda_n t_l)},\qquad
+Y \leftarrow \frac{Y\,h_c}{Y+h_c},\qquad
+R_{1D}=\frac{1}{A_p}\left(\frac{t_{cu}}{k_{cu}}+\frac{1}{h_c}+\frac{t_b}{k}\right),
+\label{eq:layers}
+\end{gather}
+where $J_0$ and $J_1$ are Bessel functions, $\lambda_n r_p$ are the positive zeros of $J_1$ and $Y_n$ is the admittance per unit area that the mode $n$ sees from the source face. $Y_n$ is obtained starting from $Y=h_{eff}$ on the finned side and applying the first rule of the second line to each layer of thickness $t_l$ and conductivity $k_l$ and the second rule to the contact: here the aluminium plate, the contact and the copper, in this order. For the aluminium plate alone the series gives $R_{sp}^{max}=\SI{0.0422}{\kelvin\per\watt}$ and $R_{sp}^{avg}=\SI{0.0312}{\kelvin\per\watt}$ at \SI{139}{\cubic\metre\per\hour}: the closed form of Eq.~\eqref{eq:lee}, \num{0.0415} and \SI{0.0295}{\kelvin\per\watt}, is \SI{2}{\percent} and \SI{5}{\percent} lower. With the plate the series gives \num{0.0301} and \SI{0.0227}{\kelvin\per\watt}, of which $R_{1D}=\SI{2.4}{\milli\kelvin\per\watt}$.
+
+\subsection{Steady state}\label{sec:platesteady}
+
+Table~\ref{tab:plate} and Fig.~\ref{fig:platerth} (left) give the resistance with the reference plate as a function of the flow. The plate lowers the centre value by \SIrange{6.3}{7.0}{\milli\kelvin\per\watt} and the average by \SIrange{4.4}{4.9}{\milli\kelvin\per\watt}, almost the same at any flow because it acts on the spreading term: in relative terms the centre value drops by \SI{5}{\percent} at \SI{35}{\cubic\metre\per\hour}, by \SI{8}{\percent} at \SI{139}{\cubic\metre\per\hour} and by \SI{10}{\percent} at \SI{348}{\cubic\metre\per\hour}. For quick use, Eq.~\eqref{eq:fit} holds with \SI{6.7}{\milli\kelvin\per\watt} less at the centre and \SI{4.7}{\milli\kelvin\per\watt} less on average (within \SI{1.6}{\percent} of the model with the plate over \SIrange{35}{350}{\cubic\metre\per\hour}). The pressure drop does not change.
+
+\begin{table}[htbp]
+\centering\small
+\setlength{\tabcolsep}{4.5pt}
+\caption{Heatsink-to-inlet-air resistance with the copper plate $250\times225\times5$~mm (FD model) against the values without the plate of Table~\ref{tab:sweep}. Reference contact $h_c=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$, with the change due to the plate; last columns: centre value with $h_c=\SI{10}{\kilo\watt\per\metre\squared\per\kelvin}$, with the plate soldered ($h_c\to\infty$) and from the analytical chain with Eq.~\eqref{eq:layers} (``an.''). Resistances in \si{\kelvin\per\watt}.}
+\label{tab:plate}
+\begin{tabular}{@{}S[table-format=3.0]S[table-format=2.1]S[table-format=1.4]S[table-format=1.4]S[table-format=1.4]S[table-format=1.4]rrS[table-format=1.4]S[table-format=1.4]S[table-format=1.4]@{}}
+\toprule
+ & & \multicolumn{2}{c}{no plate} & \multicolumn{4}{c}{plate, $h_c=20$} & {$h_c=10$} & {soldered} & {an.} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-8}\cmidrule(lr){9-9}\cmidrule(lr){10-10}\cmidrule(lr){11-11}
+{$Q$ [\si{\cubic\metre\per\hour}]} & {$V_{ch}$ [\si{\metre\per\second}]} & {$\Rth^{avg}$} & {$\Rth^{max}$} & {$\Rth^{avg}$} & {$\Rth^{max}$} & avg & centre & {$\Rth^{max}$} & {$\Rth^{max}$} & {$\Rth^{max}$} \\
+\midrule
+35 & 1.0 & 0.1270 & 0.1358 & 0.1221 & 0.1288 & $-$4\,\% & $-$5\,\% & 0.1318 & 0.1255 & 0.1328 \\
+52 & 1.5 & 0.1015 & 0.1102 & 0.0966 & 0.1033 & $-$5\,\% & $-$6\,\% & 0.1063 & 0.1000 & 0.1071 \\
+70 & 2.0 & 0.0892 & 0.0979 & 0.0844 & 0.0911 & $-$5\,\% & $-$7\,\% & 0.0941 & 0.0878 & 0.0948 \\
+87 & 2.5 & 0.0820 & 0.0906 & 0.0772 & 0.0839 & $-$6\,\% & $-$7\,\% & 0.0869 & 0.0806 & 0.0875 \\
+104 & 3.0 & 0.0771 & 0.0858 & 0.0724 & 0.0791 & $-$6\,\% & $-$8\,\% & 0.0821 & 0.0758 & 0.0825 \\
+139 & 4.0 & 0.0708 & 0.0795 & 0.0662 & 0.0728 & $-$7\,\% & $-$8\,\% & 0.0759 & 0.0696 & 0.0762 \\
+174 & 5.0 & 0.0668 & 0.0754 & 0.0623 & 0.0689 & $-$7\,\% & $-$9\,\% & 0.0719 & 0.0656 & 0.0721 \\
+209 & 6.0 & 0.0639 & 0.0725 & 0.0594 & 0.0660 & $-$7\,\% & $-$9\,\% & 0.0690 & 0.0627 & 0.0692 \\
+244 & 7.0 & 0.0617 & 0.0702 & 0.0572 & 0.0638 & $-$7\,\% & $-$9\,\% & 0.0668 & 0.0605 & 0.0669 \\
+279 & 8.0 & 0.0599 & 0.0684 & 0.0554 & 0.0620 & $-$7\,\% & $-$9\,\% & 0.0651 & 0.0587 & 0.0651 \\
+348 & 10.0 & 0.0571 & 0.0656 & 0.0527 & 0.0593 & $-$8\,\% & $-$10\,\% & 0.0623 & 0.0560 & 0.0622 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The right panel of Fig.~\ref{fig:platerth} shows why the gain is modest. Under the centre of the device the fin-root plane goes from \num{73.4} to \SI{62.6}{\milli\kelvin\per\watt} (\SI{-15}{\percent}) and at the edges it rises from \num{39.9} to \SI{42.5}{\milli\kelvin\per\watt}: the plate does spread the heat, and only \SI{58}{\percent} of it still crosses the contact inside the footprint of the device, which is \SI{14}{\percent} of the face. But between the face under the device and the fin-root plane there are now \SI{10.2}{\milli\kelvin\per\watt} (copper \num{1.4}, contact \num{4.5}, aluminium \num{4.3}) instead of the \SI{6.1}{\milli\kelvin\per\watt} of the aluminium alone: two fifths of what is gained at the fin roots are lost on the way.
+
+The analytical chain with Eq.~\eqref{eq:layers} is \SIrange{3}{5}{\percent} above the finite-difference model with the plate (the same series without the plate: \SIrange{8}{12}{\percent}), but it overestimates the gain, \SIrange{10}{15}{\percent} instead of \SIrange{5}{10}{\percent}. It has only the loaded plate to spread the heat, to which the copper adds \SI{70}{\percent} of in-plane conductance $k\,t$ (\SI{1.95}{\watt\per\kelvin} on \SI{2.8}{\watt\per\kelvin}), while in the finite-difference model the fins and the second plate conduct along the channels as well.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_plate_rth}
+\caption{Left: resistance at the centre of the contact face versus flow (finite-difference model), without the plate and with the copper plate $250\times225\times5$~mm for three contact conditions; design value with the plate (reference contact plus \SI{15}{\percent}, Table~\ref{tab:summary}). Right: temperature rise above inlet air per watt across the fins through the centre of the device ($x=0$) at \SI{139}{\cubic\metre\per\hour}, without the plate and with the reference plate; the aluminium face is the one under the copper. Shaded: extent of the contact area.}
+\label{fig:platerth}
+\end{figure}
+
+\subsection{What the gain depends on}\label{sec:platesens}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Copper plate at $Q=\SI{139}{\cubic\metre\per\hour}$ (FD model): size (length along the channels $\times$ width across the fins, centred on the device), thickness and material. Unless stated: $250\times225\times5$~mm, Cu-ETP, $h_c=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$. $\Delta$: centre value against no plate. Resistances in \si{\kelvin\per\watt}, $h_c$ in \si{\kilo\watt\per\metre\squared\per\kelvin}.}
+\label{tab:platesens}
+\begin{tabular}{@{}lS[table-format=1.4]S[table-format=1.4]r@{}}
+\toprule
+ & {$\Rth^{avg}$} & {$\Rth^{max}$} & $\Delta$ \\
+\midrule
+no plate & 0.0708 & 0.0795 & \\
+reference plate & 0.0662 & 0.0728 & $-$8\,\% \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Size}}\\
+$110\times115$~mm, \SI{0.6}{\kilo\gram} & 0.0712 & 0.0771 & $-$3\,\% \\
+$150\times\num{149.5}$~mm, \SI{1.0}{\kilo\gram} & 0.0677 & 0.0742 & $-$7\,\% \\
+$200\times\num{195.5}$~mm, \SI{1.7}{\kilo\gram} & 0.0665 & 0.0731 & $-$8\,\% \\
+$250\times\num{149.5}$~mm, \SI{1.7}{\kilo\gram} & 0.0669 & 0.0735 & $-$8\,\% \\
+$150\times225$~mm, \SI{1.5}{\kilo\gram} & 0.0670 & 0.0736 & $-$7\,\% \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Thickness and material}}\\
+\SI{2}{\milli\metre} & 0.0711 & 0.0792 & 0\,\% \\
+\SI{3}{\milli\metre} & 0.0691 & 0.0767 & $-$4\,\% \\
+\SI{8}{\milli\metre} & 0.0634 & 0.0689 & $-$13\,\% \\
+\SI{10}{\milli\metre}, \SI{5.0}{\kilo\gram} & 0.0621 & 0.0671 & $-$16\,\% \\
+\SI{10}{\milli\metre}, $h_c=50$ & 0.0611 & 0.0659 & $-$17\,\% \\
+\SI{5}{\milli\metre}, Cu-DHP, $k=\SI{340}{\watt\per\metre\per\kelvin}$ & 0.0673 & 0.0743 & $-$7\,\% \\
+\SI{5}{\milli\metre}, aluminium, $k=\SI{200}{\watt\per\metre\per\kelvin}$ & 0.0716 & 0.0797 & 0\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Size.} The plate has to extend some tens of millimetres beyond the device, not to the edges of the heatsink (Table~\ref{tab:platesens}): $200\times\num{195.5}$~mm (\SI{1.7}{\kilo\gram}) gives the gain of the full plate and $150\times\num{149.5}$~mm (\SI{1.0}{\kilo\gram}) four fifths of it; length and width count alike. A plate as large as the device ($110\times115$~mm) lowers the centre value by \SI{3}{\percent} and leaves the average where it was: it adds an interface and has no room to spread the heat. A copper terminal bar of this thickness clamped between the device and the heatsink is a plate of this kind, between the first rows of the table: it does not penalise the heatsink, provided its contact is good.
+
+\paragraph{Thickness and material.} With \SI{2}{\milli\metre} the copper just makes up for its interface; above, the gain grows by about two points per millimetre up to \SI{8}{\milli\metre}: \SI{4}{\percent} with \SI{3}{\milli\metre}, \SI{8}{\percent} with \SI{5}{\milli\metre}, \SI{13}{\percent} with \SI{8}{\milli\metre} and \SI{16}{\percent} with \SI{10}{\milli\metre} (\SI{5}{\kilo\gram}). Phosphorus-deoxidised copper (Cu-DHP, \SI{340}{\watt\per\metre\per\kelvin}) loses two points. An aluminium plate of the same thickness changes nothing: what helps is the conductivity of the copper, not the added thickness.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Contact between the copper plate $250\times225\times5$~mm and the aluminium at $Q=\SI{139}{\cubic\metre\per\hour}$ (FD model): uniform conductance $h_c$, or one value under the device and another elsewhere. $\Delta$: centre value against no plate. Resistances in \si{\kelvin\per\watt}, $h_c$ in \si{\kilo\watt\per\metre\squared\per\kelvin}.}
+\label{tab:platecontact}
+\begin{tabular}{@{}lS[table-format=1.4]S[table-format=1.4]r@{}}
+\toprule
+ & {$\Rth^{avg}$} & {$\Rth^{max}$} & $\Delta$ \\
+\midrule
+no plate & 0.0708 & 0.0795 & \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Uniform conductance}}\\
+$h_c=2$ & 0.0835 & 0.0940 & +18\,\% \\
+$h_c=5$ & 0.0729 & 0.0813 & +2\,\% \\
+$h_c=10$ & 0.0686 & 0.0759 & $-$5\,\% \\
+$h_c=20$ (reference) & 0.0662 & 0.0728 & $-$8\,\% \\
+$h_c=50$ & 0.0647 & 0.0709 & $-$11\,\% \\
+soldered ($h_c\to\infty$) & 0.0636 & 0.0696 & $-$12\,\% \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Under the device ($r<\SI{55}{\milli\metre}$) and elsewhere}}\\
+40 and 20 & 0.0650 & 0.0713 & $-$10\,\% \\
+40 and 1 & 0.0665 & 0.0725 & $-$9\,\% \\
+40 and \num{0.3} & 0.0681 & 0.0739 & $-$7\,\% \\
+40 and no contact & 0.0713 & 0.0766 & $-$4\,\% \\
+20 and 1 & 0.0680 & 0.0742 & $-$7\,\% \\
+plate $110\times115$~mm, $h_c=40$ & 0.0691 & 0.0749 & $-$6\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Contact.} The plate pays only if its contact is good (Table~\ref{tab:platecontact}). With a uniform conductance the break-even is at about \SI{6}{\kilo\watt\per\metre\squared\per\kelvin}: at \SI{5}{\kilo\watt\per\metre\squared\per\kelvin} the plate is useless and at \SI{2}{\kilo\watt\per\metre\squared\per\kelvin} it costs \SI{18}{\percent}. Above the reference value there is less to gain, \SI{11}{\percent} at \SI{50}{\kilo\watt\per\metre\squared\per\kelvin} and \SI{12}{\percent} with the plate soldered. In a clamp, however, the contact is not uniform. The second group of Table~\ref{tab:platecontact} assumes \SI{40}{\kilo\watt\per\metre\squared\per\kelvin} inside the radius $a+t_{cu}=\SI{55}{\milli\metre}$ pressed by the clamp (Fig.~\ref{fig:plate}), which is about the conductance of $\Rth(\mathrm{c\text{-}h})=\SI{3}{\milli\kelvin\per\watt}$ on the pole face, and a lower value elsewhere. With only \SI{1}{\kilo\watt\per\metre\squared\per\kelvin} outside, the conductance of an air gap of about \SI{30}{\micro\metre}, the result is that of the reference plate; with \SI{0.3}{\kilo\watt\per\metre\squared\per\kelvin} (\SI{90}{\micro\metre} of air) the gain is \SI{7}{\percent}, and with no contact at all outside the pressed area \SI{4}{\percent}. Outside the device a low conductance is enough because the area is large, \SI{0.047}{\metre\squared}: it has to be compared with the effective coefficient of the finned side, $h_{eff}=G/A_p\approx\SI{0.4}{\kilo\watt\per\metre\squared\per\kelvin}$. In practice the grease matters under the device, where the force also squeezes it thin; around the device the plate only has to stay flat on the heatsink.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Module joints and convection model without and with the reference plate, contact-face centre (FD model). Joints: $Q=\SI{139}{\cubic\metre\per\hour}$, uniform $h$, as in Table~\ref{tab:joint}; local $h$: monolithic plates, as in Table~\ref{tab:local}. $\Delta$: plate against no plate. Resistances in \si{\kelvin\per\watt}.}
+\label{tab:platejoint}
+\begin{tabular}{@{}lS[table-format=1.4]S[table-format=1.4]r@{}}
+\toprule
+ & {no plate} & {plate} & $\Delta$ \\
+\midrule
+monolithic ($h_j=\infty$) & 0.0795 & 0.0728 & $-$8\,\% \\
+$h_j=\SI{50}{\kilo\watt\per\metre\squared\per\kelvin}$ & 0.0830 & 0.0740 & $-$11\,\% \\
+$h_j=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$ & 0.0873 & 0.0752 & $-$14\,\% \\
+$h_j=\SI{10}{\kilo\watt\per\metre\squared\per\kelvin}$ & 0.0929 & 0.0764 & $-$18\,\% \\
+$h_j=\SI{5}{\kilo\watt\per\metre\squared\per\kelvin}$ & 0.1010 & 0.0778 & $-$23\,\% \\
+\midrule
+local $h$, laminar, \SI{70}{\cubic\metre\per\hour} & 0.1007 & 0.0938 & $-$7\,\% \\
+local $h$, laminar, \SI{139}{\cubic\metre\per\hour} & 0.0842 & 0.0773 & $-$8\,\% \\
+local $h$, laminar, \SI{279}{\cubic\metre\per\hour} & 0.0745 & 0.0676 & $-$9\,\% \\
+local $h$, transition, \SI{279}{\cubic\metre\per\hour} & 0.0638 & 0.0575 & $-$10\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Module joints.} The plate bridges the joints between the modules (Table~\ref{tab:platejoint}). With the plate the joints raise the centre value by \SIrange{2}{7}{\percent} instead of \SIrange{4}{27}{\percent}, and the gain due to the plate grows from \SI{8}{\percent} for a monolithic heatsink to \SI{14}{\percent} with joints of \SI{20}{\kilo\watt\per\metre\squared\per\kelvin} and \SI{23}{\percent} with \SI{5}{\kilo\watt\per\metre\squared\per\kelvin}. The joints are the main unknown of this heatsink (Section~\ref{sec:sens}), and this is a good reason for the plate.
+
+\paragraph{Convection model and margin.} With the local coefficient of Section~\ref{sec:sens} the values with the plate move as those without it, \SI{+3}{\percent}, \SI{+6}{\percent} and \SI{+9}{\percent} in laminar flow at 70, 139 and \SI{279}{\cubic\metre\per\hour} and \SI{-7}{\percent} with the transition correlation, and the gain due to the plate is the same (Table~\ref{tab:platejoint}). The design margin of \SI{15}{\percent} is kept. With the plate, at \SI{139}{\cubic\metre\per\hour}, it covers the local convection model together with joints of \SI{10}{\kilo\watt\per\metre\squared\per\kelvin} and a contact of \SI{10}{\kilo\watt\per\metre\squared\per\kelvin} (\SI{+15}{\percent} in total), where without the plate it stops at joints of \SI{25}{\kilo\watt\per\metre\squared\per\kelvin}; it does not cover a contact of \SI{5}{\kilo\watt\per\metre\squared\per\kelvin} (\SI{+20}{\percent} with joints of \SI{20}{\kilo\watt\per\metre\squared\per\kelvin}).
+
+\paragraph{Practical remarks.} The copper faces need the flatness and roughness of a device seat ($R_a\,\num{1.2}$ in Table~\ref{tab:drawing}), at least under the device. A plate that covers the whole face needs the two \O\,\SI{18}{\milli\metre} holes of the tie rods and has to keep the device centred; the stack becomes \SI{5}{\milli\metre} taller and \SI{2.5}{\kilo\gram} heavier. If the heatsink carries the current of the device, the copper--aluminium interface is an electrical joint too and has to be treated as one (tin- or nickel-plated copper, contact compound). Soldering or brazing the plate would gain four points more, but copper and aluminium expand differently (\num{17} and \SI{23}{\micro\metre\per\metre\per\kelvin}) and a bonded plate \SI{250}{\milli\metre} long would bend with temperature.
+
+\subsection{Transient impedance and networks with the plate}\label{sec:platezth}
+
+Figure~\ref{fig:platezth} compares the step responses with and without the reference plate and Table~\ref{tab:platezth} lists the values with the plate. The copper is modelled with five layers of \SI{1}{\milli\metre}: against layers of \SI{0.5}{\milli\metre} in both metals the response is \SI{0.9}{\percent} high at \SI{50}{\milli\second} and \SI{0.6}{\percent} at \SI{0.1}{\second}, so that with the plate the model holds from \SI{50}{\milli\second}. As without the plate, the impedance does not depend on the flow up to about \SI{30}{\second} (within \SI{1}{\percent}). The effect of the plate changes along the time:
+\begin{itemize}
+\item Up to about \SI{0.2}{\second}, the time $t_{cu}^2/\alpha_{cu}$ that the heat takes to cross the copper ($\alpha_{cu}=\SI{1.13e-4}{\metre\squared\per\second}$), the device sees copper only. Equation~\eqref{eq:semi} holds with the properties of copper, and the impedance is lower in the ratio of the thermal effusivities $\sqrt{k\rho c_p}$ of aluminium and copper, $\num{22.0}/\num{36.6}=\num{0.60}$: \SI{0.39e-3}{\kelvin\per\watt} at \SI{10}{\milli\second} instead of \SI{0.65e-3}{\kelvin\per\watt}. With \SI{0.5}{\milli\metre} layers in both models the change is \SI{-40}{\percent} up to \SI{50}{\milli\second}, \SI{-38}{\percent} at \SI{0.1}{\second} and \SI{-32}{\percent} at \SI{0.2}{\second} (Table~\ref{tab:platezth} gives \SI{-40}{\percent} at \SI{0.1}{\second} because there the values of Table~\ref{tab:zth} are \SI{3}{\percent} high).
+\item Between \num{0.5} and \SI{5}{\second} the heat has reached the copper--aluminium contact, which is not there without the plate, and the gain nearly vanishes: at \SI{2}{\second} it is \SI{4}{\percent} at the centre and \SI{8}{\percent} on average.
+\item Between 10 and \SI{100}{\second} the spreading in the copper and its heat capacity (\SI{0.97}{\kilo\joule\per\kelvin}, \SI{15}{\percent} of that of the aluminium) give the largest gain, \SIrange{16}{20}{\percent}, with the maximum between 30 and \SI{50}{\second}.
+\item Then the gain decreases to its steady-state value, \SI{8}{\percent} at the centre and \SI{6.5}{\percent} on average at \SI{139}{\cubic\metre\per\hour}.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_plate_zth}
+\caption{Top: transient thermal impedance at the centre of the contact area at three flows, with the copper plate $250\times225\times5$~mm, $h_c=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$ (solid lines, filled markers) and without it (dashed lines, open markers, from \SI{0.1}{\second}); crosses: Foster network ($+$) and Cauer ladder ($\times$) with the plate at \SI{139}{\cubic\metre\per\hour}, on alternate instants. Bottom: change of the impedance due to the plate at \SI{139}{\cubic\metre\per\hour}; dotted: limit for short times, set by the effusivities of the two metals.}
+\label{fig:platezth}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\caption{$\Zth(\mathrm{h\text{-}a})$ in \si{\milli\kelvin\per\watt} at selected times with the copper plate $250\times225\times5$~mm, $h_c=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$ (FD model). Last columns: change against Table~\ref{tab:zth} at \SI{139}{\cubic\metre\per\hour}.}
+\label{tab:platezth}
+\begin{tabular}{S[table-format=4.1]*{6}{S[table-format=2.1]}rr}
+\toprule
+ & \multicolumn{2}{c}{\SI{70}{\cubic\metre\per\hour}} & \multicolumn{2}{c}{\SI{139}{\cubic\metre\per\hour}} & \multicolumn{2}{c}{\SI{279}{\cubic\metre\per\hour}} & \multicolumn{2}{c}{change} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+{$t$ [s]} & {avg} & {centre} & {avg} & {centre} & {avg} & {centre} & avg & centre \\
+\midrule
+0.1 & 1.2 & 1.3 & 1.2 & 1.3 & 1.2 & 1.3 & $-$40\,\% & $-$40\,\% \\
+0.3 & 2.4 & 2.6 & 2.4 & 2.6 & 2.4 & 2.6 & $-$29\,\% & $-$27\,\% \\
+1 & 5.3 & 6.1 & 5.3 & 6.1 & 5.3 & 6.1 & $-$11\,\% & $-$8\,\% \\
+3 & 9.5 & 12.0 & 9.5 & 12.0 & 9.5 & 12.0 & $-$9\,\% & $-$6\,\% \\
+10 & 16.5 & 21.3 & 16.5 & 21.3 & 16.5 & 21.3 & $-$16\,\% & $-$16\,\% \\
+30 & 25.0 & 31.3 & 24.9 & 31.2 & 24.8 & 31.1 & $-$19\,\% & $-$20\,\% \\
+100 & 36.2 & 42.8 & 35.6 & 42.2 & 34.9 & 41.5 & $-$18\,\% & $-$19\,\% \\
+300 & 53.7 & 60.3 & 50.2 & 56.8 & 46.8 & 53.4 & $-$13\,\% & $-$14\,\% \\
+1000 & 78.0 & 84.7 & 64.5 & 71.2 & 55.0 & 61.6 & $-$8\,\% & $-$9\,\% \\
+3000 & 84.3 & 91.0 & 66.2 & 72.8 & 55.4 & 62.0 & $-$7\,\% & $-$8\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The step responses were fitted from \SI{50}{\milli\second} with four Foster cells as in Section~\ref{sec:foster} (Table~\ref{tab:platefoster}; maximum deviation \SI{2.5}{\percent} of the local value and \SI{0.8}{\percent} of the final value) and converted into Cauer ladders as in Section~\ref{sec:cauer} (Table~\ref{tab:platecauer}); node~1 is now the copper face under the device. The conversion passes the same checks: positive elements, the three identities within $10^{-15}$, Foster parameters computed back and step response within $5\times10^{-14}$; the rounded values of Table~\ref{tab:platecauer} reproduce the step response of the exact ladder within \SI{0.3}{\percent}. All digits are in \path{py/networks_plate.json}. Below \SI{50}{\milli\second} the networks are low, as without the plate: \SI{0.26e-3}{\kelvin\per\watt} at \SI{10}{\milli\second} against \SI{0.39e-3}{\kelvin\per\watt} of the semi-infinite copper.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Four-cell Foster parameters of $\Zth(\mathrm{h\text{-}a})$ with the copper plate $250\times225\times5$~mm, $h_c=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$; Eq.~\eqref{eq:foster}. $R_i$ in \si{\milli\kelvin\per\watt}, $\tau_i$ in \si{\second}, $C_i$ in \si{\joule\per\kelvin}.}
+\label{tab:platefoster}
+\begin{tabular}{c S[table-format=2.2]S[table-format=3.4]S[table-format=4.0] S[table-format=2.2]S[table-format=3.4]S[table-format=4.0]}
+\toprule
+ & \multicolumn{3}{c}{contact-area average} & \multicolumn{3}{c}{contact-area centre} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+$i$ & {$R_i$} & {$\tau_i$} & {$C_i$} & {$R_i$} & {$\tau_i$} & {$C_i$} \\
+\midrule
+\multicolumn{7}{l}{\emph{$Q=\SI{70}{\cubic\metre\per\hour}$ ($V_{ch}=\SI{2}{\metre\per\second}$)}}\\
+1 & 0.63 & 0.0300 & 48 & 0.63 & 0.0282 & 45 \\
+2 & 5.47 & 1.08 & 197 & 7.39 & 1.41 & 190 \\
+3 & 17.12 & 13.5 & 786 & 21.80 & 12.9 & 590 \\
+4 & 61.15 & 435 & 7110 & 61.19 & 434 & 7095 \\
+\midrule
+$\sum R_i$ & 84.4 & & & 91.0 & & \\
+\midrule
+\multicolumn{7}{l}{\emph{$Q=\SI{139}{\cubic\metre\per\hour}$ ($V_{ch}=\SI{4}{\metre\per\second}$)}}\\
+1 & 0.62 & 0.0294 & 47 & 0.62 & 0.0277 & 45 \\
+2 & 5.37 & 1.06 & 197 & 7.21 & 1.38 & 191 \\
+3 & 16.87 & 13.0 & 772 & 21.58 & 12.4 & 575 \\
+4 & 43.30 & 298 & 6887 & 43.36 & 297 & 6858 \\
+\midrule
+$\sum R_i$ & 66.2 & & & 72.8 & & \\
+\midrule
+\multicolumn{7}{l}{\emph{$Q=\SI{279}{\cubic\metre\per\hour}$ ($V_{ch}=\SI{8}{\metre\per\second}$)}}\\
+1 & 0.62 & 0.0287 & 47 & 0.62 & 0.0270 & 44 \\
+2 & 5.26 & 1.04 & 197 & 6.99 & 1.34 & 192 \\
+3 & 16.54 & 12.5 & 755 & 21.29 & 11.9 & 557 \\
+4 & 32.96 & 217 & 6569 & 33.07 & 215 & 6511 \\
+\midrule
+$\sum R_i$ & 55.4 & & & 62.0 & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Cauer ladder of $\Zth(\mathrm{h\text{-}a})$ with the copper plate, with the same impedance as the Foster network of Table~\ref{tab:platefoster}; Eq.~\eqref{eq:ladder}, Fig.~\ref{fig:ladders}b. $R^c_k$ in \si{\milli\kelvin\per\watt}, $C^c_k$ in \si{\joule\per\kelvin}.}
+\label{tab:platecauer}
+\begin{tabular}{c S[table-format=2.2]S[table-format=4.1] S[table-format=2.2]S[table-format=4.1]}
+\toprule
+ & \multicolumn{2}{c}{contact-area average} & \multicolumn{2}{c}{contact-area centre} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+$k$ & {$R^c_k$} & {$C^c_k$} & {$R^c_k$} & {$C^c_k$} \\
+\midrule
+\multicolumn{5}{l}{\emph{$Q=\SI{70}{\cubic\metre\per\hour}$ ($V_{ch}=\SI{2}{\metre\per\second}$)}}\\
+1 & 1.07 & 36.5 & 1.09 & 34.2 \\
+2 & 8.41 & 124.8 & 12.64 & 111.2 \\
+3 & 17.98 & 665.4 & 20.21 & 533.0 \\
+4 & 56.90 & 6785 & 57.07 & 6907 \\
+\midrule
+$\sum$ & 84.4 & 7611 & 91.0 & 7585 \\
+\midrule
+\multicolumn{5}{l}{\emph{$Q=\SI{139}{\cubic\metre\per\hour}$ ($V_{ch}=\SI{4}{\metre\per\second}$)}}\\
+1 & 1.06 & 36.1 & 1.07 & 33.8 \\
+2 & 8.33 & 124.4 & 12.52 & 110.9 \\
+3 & 17.69 & 652.0 & 19.92 & 518.5 \\
+4 & 39.08 & 6775 & 39.27 & 6877 \\
+\midrule
+$\sum$ & 66.2 & 7588 & 72.8 & 7540 \\
+\midrule
+\multicolumn{5}{l}{\emph{$Q=\SI{279}{\cubic\metre\per\hour}$ ($V_{ch}=\SI{8}{\metre\per\second}$)}}\\
+1 & 1.04 & 35.7 & 1.06 & 33.4 \\
+2 & 8.24 & 123.9 & 12.36 & 110.7 \\
+3 & 17.34 & 635.5 & 19.56 & 500.8 \\
+4 & 28.76 & 6679 & 28.98 & 6744 \\
+\midrule
+$\sum$ & 55.4 & 7474 & 62.0 & 7389 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As without the plate, only the last element changes appreciably with the flow. For another flow, keep the ladder of \SI{139}{\cubic\metre\per\hour} and take $R^c_4=\Rth(Q)-R^c_1-R^c_2-R^c_3$, with $\Rth(Q)$ from Table~\ref{tab:plate}: against the finite-difference step responses at 70 and \SI{279}{\cubic\metre\per\hour} this ladder stays within \SI{1.0}{\percent} of the final value (the ladders of Table~\ref{tab:platecauer}: \SI{0.8}{\percent}). In Foster form, keep cells 1--3 and take $R_4$ in the same way with $\tau_4=C_4R_4$, $C_4\approx\SI{6.9}{\kilo\joule\per\kelvin}$ (within \SI{0.9}{\percent}). At \SI{139}{\cubic\metre\per\hour}, $R^c_1+R^c_2+R^c_3$ is \SI{27}{\milli\kelvin\per\watt} for the average and \SI{34}{\milli\kelvin\per\watt} for the centre (\num{33} and \num{41} without the plate) and the first three capacitances add up to \num{0.81} and \SI{0.66}{\kilo\joule\per\kelvin} (\num{0.53} and \num{0.36}): the plate takes resistance away from the first part of the ladder and adds heat capacity to it. All the capacitances together are \SIrange{7.4}{7.6}{\kilo\joule\per\kelvin}, against \SI{7.5}{\kilo\joule\per\kelvin} of metal, and in steady state the two ladders and the model store \SI{0.31}{\kilo\joule} per watt.
+
+Table~\ref{tab:platechain} repeats with the plate the example of Table~\ref{tab:chain}, the chain of Fig.~\ref{fig:ladders}c with the \SI{1.8}{\kilo\volt} thyristor. For the junction the plate changes nothing in the first tenths of a second, when the heat is still in the device, and \SI{2}{\percent} between 1 and \SI{3}{\second}; it gives \SI{8}{\percent} at \SI{10}{\second}, \SIrange{14}{15}{\percent} between 30 and \SI{100}{\second}, still \SI{8}{\percent} at \SI{1000}{\second} and \SI{7}{\percent} in steady state. Behind the device ladder the heatsink with the plate can again be either network (equal within $10^{-13}$), and the sum of the step responses is high by about the same amounts as without the plate, \SI{53}{\percent} at \SI{1}{\second}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Example of Table~\ref{tab:chain} with the copper plate: junction temperature rise above the inlet air per unit power after a power step, in \si{\milli\kelvin\per\watt}. Chain of Fig.~\ref{fig:ladders}c without and with the plate and change due to the plate; sum of the step responses with the plate. Heatsink at \SI{139}{\cubic\metre\per\hour}, contact-area centre, $\Rth(\mathrm{c\text{-}h})=\SI{2}{\milli\kelvin\per\watt}$.}
+\label{tab:platechain}
+\begin{tabular}{S[table-format=4.1]S[table-format=2.1]S[table-format=2.1]rS[table-format=2.1]S[table-format=1.2]}
+\toprule
+{$t$ [s]} & {chain, no plate} & {chain, plate} & change & {sum, plate} & {sum/chain} \\
+\midrule
+0.1 & 4.0 & 4.0 & 0\,\% & 7.3 & 1.82 \\
+0.3 & 6.5 & 6.5 & 0\,\% & 10.9 & 1.68 \\
+1 & 11.6 & 11.4 & $-$2\,\% & 17.4 & 1.53 \\
+3 & 18.8 & 18.6 & $-$2\,\% & 24.1 & 1.30 \\
+10 & 32.1 & 29.5 & $-$8\,\% & 33.2 & 1.12 \\
+30 & 48.7 & 41.7 & $-$14\,\% & 43.7 & 1.05 \\
+100 & 62.2 & 53.0 & $-$15\,\% & 53.8 & 1.01 \\
+1000 & 90.6 & 83.2 & $-$8\,\% & 83.3 & 1.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \section{Summary}\label{sec:summary}
 
 \begin{table}[htbp]
 \centering\small
-\caption{Proposed design values for the clamp heatsink, single device, contact-face centre, including \SI{15}{\percent} margin on the finite-difference result.}
+\caption{Proposed design values for the clamp heatsink, single device, contact-face centre, including \SI{15}{\percent} margin on the finite-difference result, without and with the copper plate ${250\times225\times5}$~mm of Section~\ref{sec:plate} ($h_c=\SI{20}{\kilo\watt\per\metre\squared\per\kelvin}$). Resistances in \si{\kelvin\per\watt}.}
 \label{tab:summary}
-\begin{tabular}{S[table-format=3.0]S[table-format=1.0]S[table-format=2.0]S[table-format=1.3]S[table-format=1.3]}
+\begin{tabular}{S[table-format=3.0]S[table-format=1.0]S[table-format=2.0]S[table-format=1.3]S[table-format=1.3]S[table-format=1.3]S[table-format=1.3]}
 \toprule
-{$Q$ [\si{\cubic\metre\per\hour}]} & {$V_{ch}$ [\si{\metre\per\second}]} & {$\Delta p$ [\si{\pascal}]} & {$\Rth^{max}$ FD [\si{\kelvin\per\watt}]} & {design $\Rth(\mathrm{h\text{-}a})$ [\si{\kelvin\per\watt}]} \\
+ & & & \multicolumn{2}{c}{no plate} & \multicolumn{2}{c}{copper plate} \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+{$Q$ [\si{\cubic\metre\per\hour}]} & {$V_{ch}$ [\si{\metre\per\second}]} & {$\Delta p$ [\si{\pascal}]} & {$\Rth^{max}$ FD} & {design $\Rth(\mathrm{h\text{-}a})$} & {$\Rth^{max}$ FD} & {design $\Rth(\mathrm{h\text{-}a})$} \\
 \midrule
-70 & 2 & 11 & 0.098 & 0.113 \\
-104 & 3 & 18 & 0.086 & 0.099 \\
-139 & 4 & 28 & 0.080 & 0.091 \\
-209 & 6 & 53 & 0.073 & 0.083 \\
-279 & 8 & 84 & 0.068 & 0.079 \\
+70 & 2 & 11 & 0.098 & 0.113 & 0.091 & 0.105 \\
+104 & 3 & 18 & 0.086 & 0.099 & 0.079 & 0.091 \\
+139 & 4 & 28 & 0.079 & 0.091 & 0.073 & 0.084 \\
+209 & 6 & 53 & 0.073 & 0.083 & 0.066 & 0.076 \\
+279 & 8 & 84 & 0.068 & 0.079 & 0.062 & 0.071 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -510,8 +822,9 @@ If two devices are mounted, one on each face, the temperature rise of each conta
 \item The resistance is split roughly half and half between plate spreading (flow independent, about \SI{0.04}{\kelvin\per\watt} at the centre) and convection. Above \SI{200}{\cubic\metre\per\hour} the return on additional flow is small.
 \item With \SI{60}{\kelvin} allowed between the contact face and the inlet air, the dissipable power is about \SIrange{650}{760}{\watt} for the single device in the \SIrange{140}{280}{\cubic\metre\per\hour} range (design values of Table~\ref{tab:summary}).
 \item For overloads shorter than about \SI{30}{\second} the transient impedance does not depend on the flow. The Foster network of Table~\ref{tab:foster} and the Cauer ladder of Table~\ref{tab:cauer} have the same impedance; behind the Cauer ladder of the device either can be used, the ladder also with a variable flow (through $R^c_4$) and with a varying inlet-air temperature. For a power step, simply adding the step responses of device and heatsink is on the safe side, by \SI{55}{\percent} at \SI{1}{\second} in the example of Table~\ref{tab:chain}.
+\item A \SI{5}{\milli\metre} copper plate between the device and the heatsink (Section~\ref{sec:plate}), on the whole face and with thermal grease, lowers the resistance at the centre by \SIrange{5}{10}{\percent}: \SI{0.073}{\kelvin\per\watt} instead of \SI{0.079}{\kelvin\per\watt} at \SI{139}{\cubic\metre\per\hour}, i.e.\ about \SIrange{720}{840}{\watt} for \SI{60}{\kelvin} in the \SIrange{140}{280}{\cubic\metre\per\hour} range (Table~\ref{tab:summary}). A plate of $200\times\num{195.5}$~mm does the same, and \SI{10}{\milli\metre} of copper give \SI{16}{\percent}. The plate needs a good contact, above all under the device (with a uniform conductance, no gain below about \SI{6}{\kilo\watt\per\metre\squared\per\kelvin}), and it bridges the joints between the modules (\SI{18}{\percent} with joints of \SI{10}{\kilo\watt\per\metre\squared\per\kelvin}). In transients it gives \SIrange{16}{20}{\percent} between 10 and \SI{100}{\second} but only \SIrange{4}{8}{\percent} around \SI{2}{\second}; the networks with the plate are in Tables~\ref{tab:platefoster} and~\ref{tab:platecauer}.
 \item The design values use a uniform convection coefficient; a local coefficient with the air heating up along the channels gives \SIrange{3}{9}{\percent} more in laminar flow. The \SI{15}{\percent} margin covers this difference together with good module joints, not with poor ones (Section~\ref{sec:sens}).
-\item The estimate should be confirmed by a measurement on a sample or by manufacturer data for the profile ``G'' assembly, in particular for the behaviour of the module joints; the position of the tie-rod holes with respect to the channels should be checked on the drawing.
+\item The estimate should be confirmed by a measurement on a sample or by manufacturer data for the profile ``G'' assembly, in particular for the behaviour of the module joints and, with the plate, of its contact; the position of the tie-rod holes with respect to the channels should be checked on the drawing.
 \end{itemize}
 
 \section*{Revision history}
@@ -519,6 +832,7 @@ If two devices are mounted, one on each face, the temperature rise of each conta
 Rev.~0 & September 2026 & First issue. \\
 Rev.~1 & December 2026 & Review (Sections~\ref{sec:conv}, \ref{sec:dp}, \ref{sec:results}, \ref{sec:sens} and \ref{sec:transient}); drawings and plots redrawn; Italian edition. \\
 Rev.~2 & December 2026 & Re-check of text, numbers and scripts. New: Cauer ladder, use of the networks with the device and example (Sections~\ref{sec:cauer} and~\ref{sec:use}); cross-check of the convection model and tie rods (Section~\ref{sec:sens}); two devices by superposition. Corrected: gain of corrugated fins, contact resistance, remarks on short times. Plots in grey scale with markers. \\
+Rev.~3 & December 2026 & New: copper plate of \SI{5}{\milli\metre} between the heatsink and the device (Section~\ref{sec:plate}), with its Foster network and Cauer ladder; design values with the plate in Table~\ref{tab:summary}. Corrected: finite-difference value at \SI{139}{\cubic\metre\per\hour} in Table~\ref{tab:summary} and in the abstract (\num{0.079}; it had been rounded twice, to \num{0.080}). \\
 \end{tabular}
 
 \begin{thebibliography}{99}
@@ -532,6 +846,7 @@ Rev.~2 & December 2026 & Re-check of text, numbers and scripts. New: Cauer ladde
 \bibitem{gnielinski1976} V.~Gnielinski, ``New equations for heat and mass transfer in turbulent pipe and channel flow,'' \emph{International Chemical Engineering}, vol.~16, no.~2, 1976, pp.~359--368.
 \bibitem{chs600} D.~Bagnara, \emph{Portata d'aria di un dissipatore per clamp lungo 600~mm con tre dischi press-pack} (in Italian), Rev.~00, December 2026, \path{research/power_electronics/clamp_heatsink_600mm} in this repository.
 \bibitem{f2c} D.~Bagnara, \emph{From the Foster to the Cauer thermal network of a power device}, Rev.~00, November 2026, \path{research/power_semiconductor_devices/thermal/foster_to_cauer} in this repository.
+\bibitem{yovanovich1998} M.~M. Yovanovich, J.~R. Culham, P.~Teertstra, ``Analytical modeling of spreading resistance in flux tubes, half spaces, and compound disks,'' \emph{IEEE Trans.\ Components, Packaging, and Manufacturing Technology, Part~A}, vol.~21, no.~1, 1998, pp.~168--176.
 \end{thebibliography}
 
 \appendix
@@ -544,7 +859,7 @@ The script requires Python~3 with NumPy and SciPy (file \path{py/clamp_heatsink_
 \lstinputlisting{py/clamp_heatsink_fd.py}
 
 \section{Networks and cross-check scripts}\label{app:networks}
-The script \path{py/clamp_heatsink_networks.py} (Python~3 with NumPy) reads the Foster sets written by the finite-difference script (\path{py/foster.json}), converts them into Cauer ladders, checks the conversion and computes the example of Table~\ref{tab:chain}; it writes \path{py/networks.json} and the crosses of Fig.~\ref{fig:zth}. The cross-checks of Sections~\ref{sec:fd}, \ref{sec:sens} and~\ref{sec:transient} (local convection coefficient, module joints, tie rods, two devices, corrugated fins, step of the inlet-air temperature, mesh and time step) are in \path{py/clamp_heatsink_xcheck.py}, not listed here; it needs SciPy and the model of~\cite{chs600}, and writes the crosses of Fig.~\ref{fig:rth}.
+The script \path{py/clamp_heatsink_networks.py} (Python~3 with NumPy) reads the Foster sets written by the finite-difference script (\path{py/foster.json}), converts them into Cauer ladders, checks the conversion and computes the example of Table~\ref{tab:chain}; it writes \path{py/networks.json} and the crosses of Fig.~\ref{fig:zth}. The cross-checks of Sections~\ref{sec:fd}, \ref{sec:sens} and~\ref{sec:transient} (local convection coefficient, module joints, tie rods, two devices, corrugated fins, step of the inlet-air temperature, mesh and time step) are in \path{py/clamp_heatsink_xcheck.py}, not listed here; it needs SciPy and the model of~\cite{chs600}, and writes the crosses of Fig.~\ref{fig:rth}. The copper plate of Section~\ref{sec:plate} is in \path{py/clamp_heatsink_plate.py}, not listed either: it uses the same model and the three scripts listed here, runs in about two minutes and writes \path{py/networks_plate.json} and the data of Figs.~\ref{fig:platerth} and~\ref{fig:platezth}.
 \lstinputlisting{py/clamp_heatsink_networks.py}
 
 \end{document}
