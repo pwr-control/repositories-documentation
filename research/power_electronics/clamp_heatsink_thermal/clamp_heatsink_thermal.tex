@@ -1,13 +1,17 @@
 % clamp_heatsink_thermal.tex
 % Thermal impedance estimate of a clamp heatsink (PADA profile "G", 225 x 91 mm section, L = 250 mm, forced air) for a
-% press-pack thyristor with a 100 mm contact face: analytical model, 3-D finite-difference model, step response, Foster network.
+% press-pack thyristor with a 100 mm contact face: analytical model, 3-D finite-difference model, step response, Foster
+% network and Cauer ladder.
 % Italian edition: clamp_heatsink_thermal_it.tex (same structure, labels, equations and numbers; line n here = line n there).
 % Scripts: py/clamp_heatsink_analytic.py (analytical model), py/clamp_heatsink_fd.py (finite-difference model; it also writes
-% the plotted data figures/*.dat). Figures: figures/fig_*.tex, shared with the Italian edition through \EnIt.
+% the plotted data figures/*.dat), py/clamp_heatsink_networks.py (Foster and Cauer networks), py/clamp_heatsink_xcheck.py
+% (cross-checks of Rev. 2). Figures: figures/fig_*.tex, shared with the Italian edition through \EnIt.
 % Compile: pdflatex clamp_heatsink_thermal.tex  (twice, for the references)
 % Rev. 0 - September 2026 - first issue
 % Rev. 1 - December 2026  - review: laminar range and pressure drop at high flow, model comparison, joints, fin and channel
 %                           tolerances, design margin, convolution with the device impedance; drawings and plots redrawn
+% Rev. 2 - December 2026  - re-check: Cauer ladder and use of the two networks with the device, cross-check of the convection
+%                           model, tie rods, two devices, corrections; plots in grey scale with markers
 \documentclass[11pt,a4paper]{article}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
@@ -43,13 +47,13 @@
 \title{Thermal Impedance Estimate of a Clamp Heatsink\\
 \large PADA profile ``G'', $225\times91$~mm section, $L=\SI{250}{\milli\metre}$, forced air cooling}
 \author{D.~Bagnara}
-\date{December 2026 -- Rev.~1}
+\date{December 2026 -- Rev.~2}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-This note estimates the heatsink-to-inlet-air thermal resistance and the transient thermal impedance of a clamp heatsink, $225\times91$~mm section and \SI{250}{\milli\metre} long, used with a press-pack thyristor having a \SI{100}{\milli\metre} contact face. The heatsink is a modular aluminium extrusion (PADA profile ``G'': 18 central modules plus two end modules) with two \SI{14}{\milli\metre} plates joined by 36 internal fins; the fins form 37 closed channels of about $\num{4.15}\times63$~mm, \SI{250}{\milli\metre} long, through which cooling air must be forced. Two models are used: an analytical chain (channel convection correlation, fin analysis, spreading resistance) and a three-dimensional finite-difference model of the conduction, which uses the same convection coefficient and also provides the step response. For a single device on one face the estimated resistance is $\Rth\approx\SI{0.080}{\kelvin\per\watt}$ (centre of the contact face) at \SI{140}{\cubic\metre\per\hour}, decreasing to \SI{0.068}{\kelvin\per\watt} at \SI{280}{\cubic\metre\per\hour}; a design value with margin is proposed in Section~\ref{sec:summary}. A four-cell Foster network is given for transient calculations.
+This note estimates the heatsink-to-inlet-air thermal resistance and the transient thermal impedance of a clamp heatsink, $225\times91$~mm section and \SI{250}{\milli\metre} long, used with a press-pack thyristor having a \SI{100}{\milli\metre} contact face. The heatsink is a modular aluminium extrusion (PADA profile ``G'': 18 central modules plus two end modules) with two \SI{14}{\milli\metre} plates joined by 36 internal fins; the fins form 37 closed channels of about $\num{4.15}\times63$~mm, \SI{250}{\milli\metre} long, through which cooling air must be forced. Two models are used: an analytical chain (channel convection correlation, fin analysis, spreading resistance) and a three-dimensional finite-difference model of the conduction, which uses the same convection coefficient and also provides the step response. For a single device on one face the estimated resistance is $\Rth\approx\SI{0.080}{\kelvin\per\watt}$ (centre of the contact face) at \SI{140}{\cubic\metre\per\hour}, decreasing to \SI{0.068}{\kelvin\per\watt} at \SI{280}{\cubic\metre\per\hour}; a design value with margin is proposed in Section~\ref{sec:summary}. A cross-check with a local convection coefficient and the air heating up along the channels gives \SIrange{3}{9}{\percent} more in laminar flow, within that margin. For transient calculations a four-cell Foster network and the Cauer ladder with the same impedance are given, together with their use behind the thermal network of the device.
 \end{abstract}
 
 \section{Scope and input data}\label{sec:input}
@@ -111,7 +115,7 @@ The exposed channel top and bottom walls add $N_{ch} b L = \SI{0.038}{\metre\squ
 \item One thyristor on one face, uniform heat flux over the \O\,\SI{100}{\milli\metre} contact area. The device-to-heatsink contact resistance $\Rth(\mathrm{c\text{-}h})$ is \emph{not} included; it is taken from the device datasheet.
 \item Aluminium: $k=\SI{200}{\watt\per\metre\per\kelvin}$, $\rho=\SI{2700}{\kilo\gram\per\cubic\metre}$, $c_p=\SI{900}{\joule\per\kilo\gram\per\kelvin}$. Air at \SI{40}{\celsius}: $\rho_a=\SI{1.127}{\kilo\gram\per\cubic\metre}$, $c_{p,a}=\SI{1007}{\joule\per\kilo\gram\per\kelvin}$, $k_a=\SI{0.0271}{\watt\per\metre\per\kelvin}$, $\nu_a=\SI{1.70e-5}{\metre\squared\per\second}$, $\mathrm{Pr}=\num{0.71}$.
 \item Baseline: the plates are treated as monolithic. The module joints (one every two fins) are examined as a sensitivity in Section~\ref{sec:sens}.
-\item Outer faces adiabatic (the second plate is not cooled from outside), radiation neglected, smooth fin surfaces, tie-rod holes neglected (they remove about \SI{1}{\percent} of the fin surface).
+\item Outer faces adiabatic (the second plate is not cooled from outside), radiation neglected, smooth fin surfaces, clamp tie rods neglected: their holes remove about \SI{1}{\percent} of the fin surface, but the channels crossed by a rod carry little or no air (Section~\ref{sec:sens}).
 \item The convection coefficient is referred to the \emph{inlet} air temperature, so that all resistances are heatsink-to-inlet-air values; the air temperature rise along the channels is embedded in the correlation of Section~\ref{sec:conv}.
 \end{enumerate}
 
@@ -187,7 +191,7 @@ The analytical chain treats the plate as isotropic and the fin array as a unifor
 \item source: uniform flux on the top layer over the cells inside the \O\,\SI{100}{\milli\metre} circle (area fractions by sub-sampling);
 \item uniform $h$ from Eq.~\eqref{eq:nu}, referred to inlet air; \num{36100} unknowns.
 \end{itemize}
-The steady state is solved directly. The step response is integrated with the implicit Euler scheme, with a time step of $10^{n-1}$~s held for 90 steps in decade $n$ ($n=-3,\dots,4$), i.e.\ 90 steps per decade from \SI{0.1}{\milli\second} to \SI{e5}{\second}. The reported case temperature is the surface value (node value plus half-cell correction), either averaged over the contact area or taken at its centre (the hottest cell).
+The steady state is solved directly. The step response is integrated with the implicit Euler scheme, with a time step of $10^{n-1}$~s held for 90 steps in decade $n$ ($n=-3,\dots,4$), i.e.\ 90 steps per decade from \SI{0.1}{\milli\second} to \SI{e5}{\second}. The reported case temperature is the surface value (node value plus half-cell correction), either averaged over the contact area or taken at its centre (the hottest cell). Halving the cell size in every direction lowers the steady-state resistances by \SI{0.1}{\percent}; ten times shorter time steps change the step response by at most \SI{0.5}{\percent} from \SI{50}{\milli\second} on.
 
 Figure~\ref{fig:profiles} shows the temperature distribution at \SI{139}{\cubic\metre\per\hour}. The fin-root temperature under the centre of the device is about \num{1.8} times the value at the plate ends; the fins directly under the footprint (\SI{16}{\percent} of the fin surface) convect only \SI{17.5}{\percent} of the heat, i.e.\ the plate does spread the heat, but at the cost of a large lateral temperature drop. The second plate sits at roughly half of the contact-face temperature rise: the fins work as a bridge between the two plates and the second plate contributes to the exchange.
 
@@ -230,7 +234,7 @@ Table~\ref{tab:sweep} and Fig.~\ref{fig:rth} give the results of both models as 
 \begin{figure}[htbp]
 \centering
 \input{figures/fig_rth}
-\caption{Left: heatsink-to-inlet-air resistance versus flow, with the design value of Table~\ref{tab:summary} (finite-difference centre value plus \SI{15}{\percent}). Right: estimated pressure drop across the heatsink (channels only). Shaded: $\mathrm{Re}_{D_h}>2300$, where the flow may become transitional and the laminar estimates of $h$ and $\Delta p$ are low.}
+\caption{Left: heatsink-to-inlet-air resistance versus flow, finite-difference and analytical models, at the centre of the contact face (filled markers, solid lines) and averaged over it (open markers, dashed lines); design value of Table~\ref{tab:summary} (finite-difference centre value plus \SI{15}{\percent}); crosses: centre value with a local coefficient and the air heating up along the channels (Section~\ref{sec:sens}), laminar ($\times$) and with the transition correlation ($+$). Right: estimated pressure drop across the heatsink (channels only). Shaded: $\mathrm{Re}_{D_h}>2300$, where the flow may become transitional and the laminar estimates of $h$ and $\Delta p$ are low.}
 \label{fig:rth}
 \end{figure}
 
@@ -269,11 +273,33 @@ $\infty$ (monolithic) & 0.0708 & 0.0795 & +0\,\% & +0\,\% \\
 \item Aluminium conductivity \SI{170}{\watt\per\metre\per\kelvin} instead of 200 (e.g.\ 6082, or 6060 not fully aged): \SI{+8.5}{\percent} on $\Rth^{max}$, \SI{+7.5}{\percent} on $\Rth^{avg}$.
 \item Fin thickness and channel width. A \SI{1.4}{\milli\metre} fin alone lowers $\eta_f$ from \num{0.88} to \num{0.86} (\SI{+1}{\percent} on $\Rth$); a channel width \SI{\pm 0.2}{\milli\metre} alone changes $V_{ch}$ at constant $Q$ by \SI{\mp 5}{\percent} and $\Rth$ by about \SI{\pm 2}{\percent}. Since the pitch is fixed by the overall width, the two errors go together: $t_f=\SI{1.4}{\milli\metre}$, $b=\SI{4.35}{\milli\metre}$ gives \SI{+3}{\percent} on $\Rth$ and \SI{-12}{\percent} on $\Delta p$; $t_f=\SI{1.8}{\milli\metre}$, $b=\SI{3.95}{\milli\metre}$ gives \SI{-3}{\percent} and \SI{+15}{\percent}.
 \item Natural convection (\SI{5}{\watt\per\metre\squared\per\kelvin}) on the free face of the second plate and on the side walls: $\Rth^{avg}=\SI{0.0703}{\kelvin\per\watt}$, $\Rth^{max}=\SI{0.0789}{\kelvin\per\watt}$, i.e.\ less than \SI{1}{\percent} gain; the outer faces do not matter.
-\item Corrugated fin surfaces, as suggested by the drawing, would increase $h$ by typically \SIrange{20}{40}{\percent} in this laminar regime; since about half of the resistance is in the plate, the gain on $\Rth^{max}$ would be limited to \SIrange{8}{15}{\percent}. It is not credited here.
+\item Corrugated fin surfaces, as suggested by the drawing, would typically increase the developing-flow term of Eq.~\eqref{eq:nu} by \SIrange{20}{40}{\percent} in this laminar regime, but not its energy-balance term: $h$ referred to the inlet air would rise by \SIrange{16}{29}{\percent} and, since about half of the resistance is in the plate, the gain on $\Rth^{max}$ would be limited to \SIrange{7}{12}{\percent}. It is not credited here.
 \item Flow maldistribution or bypass around the heatsink reduce the effective $Q$; Eq.~\eqref{eq:fit} should be entered with the flow actually passing through the channels.
+\item Clamp tie rods. A rod in one of the \O\,\SI{18}{\milli\metre} through holes crosses three or four channels and closes them almost completely. Table~\ref{tab:drawing} does not say whether the two holes lie on the centre line across the fins ($x=0$, $y=\SI{\pm 90}{\milli\metre}$) or on the one along the channels ($y=0$, $x=\SI{\pm 90}{\milli\metre}$, both rods in the same three central channels). With the crossed channels closed and the same total flow in the others, $\Rth^{max}$ rises by \SIrange{3}{5}{\percent} in both cases (\SIrange{4}{7}{\percent} with the local convection coefficient discussed below), almost independently of the flow, and the pressure drop by \SIrange{14}{19}{\percent} with the three central channels closed and by \SIrange{31}{63}{\percent} with three or four channels closed on each side. The position of the holes should be read on the drawing.
 \end{itemize}
 
-\paragraph{Overall.} Correlation-based estimates of this kind are usually within \SI{\pm 15}{\percent} of measurements. A design margin of \SI{15}{\percent} on the monolithic finite-difference value is suggested: it covers the expected joint effect, or most of the correlation uncertainty, but not both at their worst (about \SI{+35}{\percent}), which is why a measurement is recommended in Section~\ref{sec:summary}.
+\paragraph{Convection model.} Equation~\eqref{eq:nu} is the mean coefficient of an isothermal parallel-plate channel, referred to the inlet air. Here the walls are not isothermal, because the heat enters at mid length (Fig.~\ref{fig:profiles}), and the channel is a flat rectangular duct. As a cross-check, the conduction model was solved with a local coefficient referred to the local temperature of the air, which heats up along each channel: laminar developing flow between parallel plates (correlation of Stephan, in~\cite{shah1978}) scaled by \num{0.90} to the fully developed value of the $\num{4.15}\times63$~mm duct, and the Gnielinski correlation~\cite{gnielinski1976} for the transition above $\mathrm{Re}_{D_h}=2300$. The model is that of the note on the \SI{600}{\milli\metre} heatsink~\cite{chs600}, run on this geometry by the script \path{py/clamp_heatsink_xcheck.py}; with the uniform $h$ of Eq.~\eqref{eq:nu} this second implementation gives back the finite-difference values of Table~\ref{tab:sweep}. With the local coefficient and laminar flow the centre value is \SI{3}{\percent} higher at \SI{70}{\cubic\metre\per\hour}, \SI{6}{\percent} at \SI{139}{\cubic\metre\per\hour} and \SI{9}{\percent} at \SI{279}{\cubic\metre\per\hour} (Table~\ref{tab:local} and crosses in Fig.~\ref{fig:rth}; the average value moves by about the same amounts). Three to four points come from the factor \num{0.90} of the rectangular duct, the rest from the air heating up under a wall that is hotter at mid length; for an isothermal parallel-plate channel the two correlations agree within \SI{3.5}{\percent}. If the flow becomes transitional the difference changes sign, \SI{-7}{\percent} at \SI{279}{\cubic\metre\per\hour}. In laminar flow the values of this note are therefore somewhat optimistic, by less than the design margin.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Cross-check of the convection model, contact-face centre: uniform $h$ referred to the inlet air (this note, Table~\ref{tab:sweep}) against a local $h$ with the air heating up along the channels, in laminar flow and with the transition correlation above $\mathrm{Re}_{D_h}=2300$. Resistances in \si{\kelvin\per\watt}.}
+\label{tab:local}
+\begin{tabular}{S[table-format=3.0]S[table-format=4.0]S[table-format=1.4]S[table-format=1.4]rS[table-format=1.4]r}
+\toprule
+{$Q$ [\si{\cubic\metre\per\hour}]} & {$\mathrm{Re}_{D_h}$} & {uniform $h$} & {local $h$, laminar} & & {local $h$, transition} & \\
+\midrule
+35 & 458 & 0.1358 & 0.1358 & +0\,\% & {--} & \\
+70 & 916 & 0.0979 & 0.1007 & +3\,\% & {--} & \\
+104 & 1374 & 0.0858 & 0.0898 & +5\,\% & {--} & \\
+139 & 1832 & 0.0795 & 0.0842 & +6\,\% & {--} & \\
+209 & 2748 & 0.0725 & 0.0781 & +8\,\% & 0.0732 & +1\,\% \\
+279 & 3664 & 0.0684 & 0.0745 & +9\,\% & 0.0638 & $-$7\,\% \\
+348 & 4581 & 0.0656 & 0.0720 & +10\,\% & 0.0581 & $-$11\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Overall.} Correlation-based estimates of this kind are usually within \SI{\pm 15}{\percent} of measurements. A design margin of \SI{15}{\percent} on the monolithic finite-difference value is suggested. At \SI{139}{\cubic\metre\per\hour} it covers the local convection model (\SI{+6}{\percent}) together with joints of at least \SI{25}{\kilo\watt\per\metre\squared\per\kelvin} (\SI{+14}{\percent} in total) or, with the uniform coefficient, joints down to \SI{12}{\kilo\watt\per\metre\squared\per\kelvin}; channels closed by the tie rods take another \SIrange{3}{7}{\percent}. It does not cover poor joints together with the unfavourable convection model (\SI{+34}{\percent} with \SI{5}{\kilo\watt\per\metre\squared\per\kelvin}), nor an alloy of lower conductivity; corrugated fins and a transitional flow act in the favourable direction and are not credited. This is why a measurement is recommended in Section~\ref{sec:summary}.
 
 \paragraph{Natural convection.} With the channels vertical (Elenbaas correlation~\cite{elenbaas1942}, $\Delta T=\SI{50}{\kelvin}$) the channel coefficient would be only about \SI{1.2}{\watt\per\metre\squared\per\kelvin} because of the \SI{4}{\milli\metre} gap; including the outer faces the resistance would be of the order of \SIrange{0.4}{0.6}{\kelvin\per\watt}. The heatsink is not meant for natural convection.
 
@@ -286,12 +312,12 @@ For $t<\SI{0.1}{\second}$ the mesh resolution (\SI{2}{\milli\metre} layers) is n
 \Zth(t) \approx \frac{2}{k A_s}\sqrt{\frac{\alpha t}{\pi}},\qquad \alpha=\frac{k}{\rho c_p}=\SI{8.2e-5}{\metre\squared\per\second},
 \label{eq:semi}
 \end{equation}
-which gives \SI{0.65e-3}{\kelvin\per\watt} at \SI{10}{\milli\second} and matches the model from \SI{0.1}{\second} on (dotted line in Fig.~\ref{fig:zth}). In this range the heatsink contribution is negligible compared with the junction-to-case impedance of the device.
+which gives \SI{0.65e-3}{\kelvin\per\watt} at \SI{10}{\milli\second} (dotted line in Fig.~\ref{fig:zth}). With \SI{0.5}{\milli\metre} layers the model follows Eq.~\eqref{eq:semi} within \SI{2}{\percent} at the centre of the contact area up to \SI{0.5}{\second}; the \SI{2}{\milli\metre} layers used here are \SI{6}{\percent} high at \SI{50}{\milli\second}, \SI{3}{\percent} at \SI{0.1}{\second} and \SI{1.5}{\percent} at \SI{0.2}{\second}, on the safe side. Below \SI{0.1}{\second} the heat generated in the device has not yet reached the heatsink: this part of the curve matters only when the step responses are simply added (Section~\ref{sec:use}), and there it is on the safe side.
 
 \begin{figure}[htbp]
 \centering
 \input{figures/fig_zth}
-\caption{Transient thermal impedance heatsink-to-inlet-air (step response of the finite-difference model) at three flows, at the centre of the contact area (solid) and averaged over it (dashed); markers: four-cell Foster fit of Table~\ref{tab:foster} at \SI{139}{\cubic\metre\per\hour}, centre. Shaded: $t<\SI{0.1}{\second}$, where Eq.~\eqref{eq:semi} applies instead of the model.}
+\caption{Transient thermal impedance heatsink-to-inlet-air (step response of the finite-difference model) at three flows, at the centre of the contact area (solid lines, filled markers) and averaged over it (dashed lines, open markers); the three flows coincide up to about \SI{30}{\second}. Crosses: Foster network of Table~\ref{tab:foster} ($+$) and Cauer ladder of Table~\ref{tab:cauer} ($\times$) at \SI{139}{\cubic\metre\per\hour}, centre, on alternate instants. Shaded: $t<\SI{0.1}{\second}$, where Eq.~\eqref{eq:semi} applies instead of the model.}
 \label{fig:zth}
 \end{figure}
 
@@ -319,14 +345,14 @@ which gives \SI{0.65e-3}{\kelvin\per\watt} at \SI{10}{\milli\second} and matches
 \end{tabular}
 \end{table}
 
-\subsection{Foster network}
+\subsection{Foster network}\label{sec:foster}
 
 For circuit or system simulation the curves were fitted from \SI{50}{\milli\second} upwards with four Foster cells,
 \begin{equation}
 \Zth(t)=\sum_{i=1}^{4} R_i\left(1-e^{-t/\tau_i}\right),\qquad C_i=\tau_i/R_i ,
 \label{eq:foster}
 \end{equation}
-Table~\ref{tab:foster} (maximum deviation \SI{5}{\percent} of the local value, \SI{1.4}{\percent} of the final value). The first three cells are practically flow independent; only $R_4$ and $\tau_4$ change with $Q$. For a flow other than the tabulated ones, keep cells 1--3 of the \SI{139}{\cubic\metre\per\hour} set and take $R_4=\Rth(Q)-R_1-R_2-R_3$ with $\tau_4\approx C_4R_4$, $C_4\approx\SI{6}{\kilo\joule\per\kelvin}$ (\SIrange{5.0}{6.2}{\kilo\joule\per\kelvin} in Table~\ref{tab:foster}).
+Table~\ref{tab:foster} (maximum deviation \SI{5}{\percent} of the local value, \SI{1.4}{\percent} of the final value). The network holds from \SI{50}{\milli\second}: below, it rises in proportion to $t$ instead of $\sqrt{t}$ and gives only \SIrange{60}{67}{\percent} of Eq.~\eqref{eq:semi} at \SI{10}{\milli\second}. The first three cells are practically flow independent; only $R_4$ and $\tau_4$ change with $Q$. For a flow other than the tabulated ones, keep cells 1--3 of the \SI{139}{\cubic\metre\per\hour} set and take $R_4=\Rth(Q)-R_1-R_2-R_3$ with $\tau_4\approx C_4R_4$, $C_4\approx\SI{6}{\kilo\joule\per\kelvin}$ (\SIrange{5.0}{6.2}{\kilo\joule\per\kelvin} in Table~\ref{tab:foster}). The parameters with all their digits are in \path{py/networks.json}.
 
 \begin{table}[htbp]
 \centering\small
@@ -365,16 +391,100 @@ $\sum R_i$ & 59.8 & & & 68.3 & & \\
 \end{tabular}
 \end{table}
 
-\subsection{Use with the device data}
+\subsection{Cauer network}\label{sec:cauer}
 
-The junction temperature follows from the series chain of the device and heatsink impedances. With $Z(t)=\Zth(\mathrm{j\text{-}c})+\Rth(\mathrm{c\text{-}h})+\Zth(\mathrm{h\text{-}a})$, the sum of the step responses, the superposition integral gives
+The Foster cells reproduce the impedance seen from the contact face and nothing else: their inner nodes are not places in the heatsink. The Cauer ladder of Fig.~\ref{fig:ladders}b has the same impedance with the heat capacities connected to the thermal reference; node~1 is the contact face, $P_h$ is the heat flow that enters the heatsink and the last resistance ends on the inlet air:
+\begin{equation}
+C^c_k\,\frac{\mathrm{d}T_k}{\mathrm{d}t} = \frac{T_{k-1}-T_k}{R^c_{k-1}} - \frac{T_k-T_{k+1}}{R^c_k}\quad (k=1,\dots,4),\qquad
+\frac{T_0-T_1}{R^c_0}\equiv P_h,\quad T_1 = T_h,\quad T_5 = T_{air,in} .
+\label{eq:ladder}
+\end{equation}
+The elements follow from the Foster parameters by the continued-fraction expansion of the admittance $1/\Zth(s)$, with $\Zth(s)=\sum_i R_i/(1+s\tau_i)$: at each step the capacitance is the limit of the admittance divided by $s$ for $s\to\infty$, and the resistance is the limit of the impedance that remains once that capacitance is removed. The procedure, with the proof that the ladder exists, is unique and has positive elements, is in the note \emph{From the Foster to the Cauer thermal network of a power device}~\cite{f2c}. The script \path{py/clamp_heatsink_networks.py} applies it to the six sets of Table~\ref{tab:foster}; the result is Table~\ref{tab:cauer}.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_ladders}
+\caption{Networks of $\Zth(\mathrm{h\text{-}a})$. (a) Foster network: the heat capacities are in parallel with the resistances. (b) Cauer ladder with the same impedance: the heat capacities go to the thermal reference and the last resistance to the inlet air, whose temperature may vary. (c) Chain with the device: Cauer ladder of the junction-to-case impedance, contact resistance, heatsink network; $P_h$ is the heat flow that enters the heatsink.}
+\label{fig:ladders}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Cauer ladder of $\Zth(\mathrm{h\text{-}a})$ with the same impedance as the Foster network of Table~\ref{tab:foster}; Eq.~\eqref{eq:ladder}, Fig.~\ref{fig:ladders}b. $R^c_k$ in \si{\milli\kelvin\per\watt}, $C^c_k$ in \si{\joule\per\kelvin}.}
+\label{tab:cauer}
+\begin{tabular}{c S[table-format=2.2]S[table-format=4.1] S[table-format=2.2]S[table-format=4.1]}
+\toprule
+ & \multicolumn{2}{c}{contact-area average} & \multicolumn{2}{c}{contact-area centre} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+$k$ & {$R^c_k$} & {$C^c_k$} & {$R^c_k$} & {$C^c_k$} \\
+\midrule
+\multicolumn{5}{l}{\emph{$Q=\SI{70}{\cubic\metre\per\hour}$ ($V_{ch}=\SI{2}{\metre\per\second}$)}}\\
+1 & 2.24 & 23.3 & 2.39 & 22.7 \\
+2 & 6.79 & 150.2 & 9.62 & 138.5 \\
+3 & 25.05 & 372.0 & 29.99 & 227.2 \\
+4 & 55.00 & 6188 & 55.78 & 6165 \\
+\midrule
+$\sum$ & 89.1 & 6734 & 97.8 & 6553 \\
+\midrule
+\multicolumn{5}{l}{\emph{$Q=\SI{139}{\cubic\metre\per\hour}$ ($V_{ch}=\SI{4}{\metre\per\second}$)}}\\
+1 & 2.21 & 22.9 & 2.27 & 21.8 \\
+2 & 6.47 & 145.8 & 8.01 & 128.1 \\
+3 & 24.67 & 360.4 & 30.60 & 209.6 \\
+4 & 37.40 & 6143 & 38.45 & 5941 \\
+\midrule
+$\sum$ & 70.7 & 6672 & 79.3 & 6300 \\
+\midrule
+\multicolumn{5}{l}{\emph{$Q=\SI{279}{\cubic\metre\per\hour}$ ($V_{ch}=\SI{8}{\metre\per\second}$)}}\\
+1 & 2.15 & 22.5 & 2.10 & 20.4 \\
+2 & 6.07 & 140.0 & 6.34 & 113.7 \\
+3 & 24.19 & 346.7 & 31.03 & 197.5 \\
+4 & 27.38 & 5915 & 28.82 & 5410 \\
+\midrule
+$\sum$ & 59.8 & 6424 & 68.3 & 5741 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The conversion was checked on the six sets: all elements are positive; $\sum R^c_k=\sum R_i$, $1/C^c_1=\sum 1/C_i$ and $\sum C^c_k\theta_k^2=\sum R_i\tau_i$ (first moment; $\theta_k$ is the resistance from node $k$ to the inlet air) hold within $10^{-15}$; the Foster parameters computed back from the eigenvalues of Eq.~\eqref{eq:ladder} and the step response of the ladder agree with Table~\ref{tab:foster} within $2\times10^{-14}$ (crosses in Fig.~\ref{fig:zth}). The rounded values of Table~\ref{tab:cauer} reproduce the step response of the exact ladder within \SI{0.2}{\percent}; all digits are in \path{py/networks.json}.
+
+The ladder remains an equivalent of the impedance seen from the contact face, not a map of the heatsink, but its elements can be read. At \SI{139}{\cubic\metre\per\hour}, $R^c_1+R^c_2+R^c_3$ is \SI{33}{\milli\kelvin\per\watt} for the average and \SI{41}{\milli\kelvin\per\watt} for the centre, close to the spreading resistance of Section~\ref{sec:spread} (\num{0.030} and \SI{0.042}{\kelvin\per\watt}); the first three capacitances together, \num{0.53} and \SI{0.36}{\kilo\joule\per\kelvin}, are the plate under and around the device (\SI{0.27}{\kilo\joule\per\kelvin} under the contact area alone). $C^c_4$ is the rest of the aluminium: the capacitances add up to \SIrange{5.7}{6.7}{\kilo\joule\per\kelvin}, against \SI{6.6}{\kilo\joule\per\kelvin} of metal, and $R^c_4$ is \SIrange{77}{87}{\percent} of the convective resistance $1/G$ of Table~\ref{tab:sweep}. In steady state the two ladders store \num{0.26} and \SI{0.25}{\kilo\joule} per watt, the finite-difference model \SI{0.26}{\kilo\joule}.
+
+Only $R^c_4$ changes appreciably with the flow. For a flow other than the tabulated ones, keep the ladder of \SI{139}{\cubic\metre\per\hour} and take $R^c_4=\Rth(Q)-R^c_1-R^c_2-R^c_3$: against the finite-difference step responses at 70 and \SI{279}{\cubic\metre\per\hour} this ladder stays within \SI{1.8}{\percent} of the final value (the ladders of Table~\ref{tab:cauer}: \SI{1.4}{\percent}). With a fan of variable speed, $R^c_4$ is the only element to update. The ladder also takes a varying inlet-air temperature: after a step of $T_{air,in}$ with no power the contact face of the finite-difference model follows with a delay, which the ladder reproduces within \SI{4}{\percent} of the step, while in the Foster network the whole step would appear on the contact face at once.
+
+\subsection{Use with the device data}\label{sec:use}
+
+Figure~\ref{fig:ladders}c shows the chain from the junction to the inlet air. $\Zth(\mathrm{j\text{-}c})$ and the contact resistance $\Rth(\mathrm{c\text{-}h})$ are taken from the thyristor datasheet, both for single-side cooling, since this heatsink cools one pole of the device only. For a device with a \O\,\SI{100}{\milli\metre} pole face $\Rth(\mathrm{c\text{-}h})$ is typically \SIrange{2}{4}{\milli\kelvin\per\watt} per side, i.e.\ small compared with the heatsink. The simplest calculation adds the step responses, $Z(t)=\Zth(\mathrm{j\text{-}c})+\Rth(\mathrm{c\text{-}h})+\Zth(\mathrm{h\text{-}a})$, and uses the superposition integral
 \begin{equation}
 T_j(t) = T_{air,in} + \int_0^t P(t')\,\frac{\mathrm{d}Z}{\mathrm{d}t}(t-t')\,\mathrm{d}t' ,
 \label{eq:tj}
 \end{equation}
-where the constant $\Rth(\mathrm{c\text{-}h})$ contributes $P(t)\,\Rth(\mathrm{c\text{-}h})$; in Foster form each cell of Eq.~\eqref{eq:foster} becomes a first-order lag driven by $P(t)$. $\Zth(\mathrm{j\text{-}c})$ and the contact resistance $\Rth(\mathrm{c\text{-}h})$ (single-side cooled value) are taken from the thyristor datasheet. For a device with a \O\,\SI{100}{\milli\metre} pole face $\Rth(\mathrm{c\text{-}h})$ is typically \SIrange{3}{5}{\milli\kelvin\per\watt} per side, i.e.\ small compared with the heatsink.
-Adding the step responses assumes that the heat entering the heatsink is $P(t)$ itself; in reality the device capacitances delay it, so that for a power step the sum overestimates $T_j$ (on the safe side). Where this matters, both networks are converted to the Cauer form and connected in series, as described in the note \emph{From the Foster to the Cauer thermal network of a power device} of this repository (\path{research/power_semiconductor_devices/thermal/foster_to_cauer}).
-If two devices are mounted, one on each face, each device sees approximately the half-heatsink (fins with adiabatic mid-plane); the per-device resistance is then about \numrange{1.4}{1.6} times the values given here (analytical estimate between 70 and \SI{280}{\cubic\metre\per\hour}, higher factor at low flow) rather than twice, because the spreading resistance does not double.
+where the constant $\Rth(\mathrm{c\text{-}h})$ contributes $P(t)\,\Rth(\mathrm{c\text{-}h})$; in Foster form each cell of Eq.~\eqref{eq:foster} becomes a first-order lag driven by $P(t)$. This is what the Foster networks of device and heatsink connected in series compute. It assumes that the heat entering the heatsink is $P(t)$ itself, $P_h=P$; in reality the heat capacities of the device delay it, so that for a power step the sum overestimates $T_j$ (on the safe side).
+
+The delay is kept when the device is represented by a Cauer ladder, obtained from the Foster table of its datasheet~\cite{f2c}, followed by $\Rth(\mathrm{c\text{-}h})$ and by the heatsink network (Fig.~\ref{fig:ladders}c). The heatsink is the last element of the chain, so only its impedance matters: behind the device ladder, the Foster network of Fig.~\ref{fig:ladders}a and the ladder of Fig.~\ref{fig:ladders}b give the same junction and case temperatures (verified, equal within $10^{-13}$), as long as $T_{air,in}$ is constant and the simulation tool accepts heat capacities between two nodes. Otherwise the ladder is used. The device network, instead, must be a ladder: a Foster network may be followed only by a constant temperature.
+
+Table~\ref{tab:chain} compares the two calculations for a power step in the \SI{1.8}{\kilo\volt} press-pack thyristor taken as example in~\cite{f2c} (\SI{5}{\milli\kelvin\per\watt} junction to case with double-side cooling, equal sides), here cooled on one side: its ladder with doubled resistances and halved capacitances, the junction capacitance kept whole and the uncooled side left out, $\Rth(\mathrm{c\text{-}h})=\SI{2}{\milli\kelvin\per\watt}$, heatsink at \SI{139}{\cubic\metre\per\hour}, centre. The sum is \SI{55}{\percent} high at \SI{1}{\second} and \SI{17}{\percent} at \SI{10}{\second}, because in the first seconds the heat is still in the device and neither the contact nor the heatsink carry it yet; from about \SI{100}{\second} the two calculations coincide. For overloads of seconds to tens of seconds the chain is worth the effort, for longer ones the sum is enough.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Junction temperature rise above the inlet air per unit power after a power step, in \si{\milli\kelvin\per\watt}: sum of the step responses, $\Zth(\mathrm{j\text{-}c})+\Rth(\mathrm{c\text{-}h})+\Zth(\mathrm{h\text{-}a})$, against the chain of Fig.~\ref{fig:ladders}c. Thyristor of the example cooled on one side, $\Rth(\mathrm{c\text{-}h})=\SI{2}{\milli\kelvin\per\watt}$, heatsink at \SI{139}{\cubic\metre\per\hour}, contact-area centre.}
+\label{tab:chain}
+\begin{tabular}{S[table-format=4.1]S[table-format=2.1]S[table-format=2.1]S[table-format=2.1]S[table-format=2.1]S[table-format=1.2]}
+\toprule
+{$t$ [s]} & {$\Zth(\mathrm{j\text{-}c})$} & {$\Zth(\mathrm{h\text{-}a})$} & {sum} & {chain} & {sum/chain} \\
+\midrule
+0.1 & 4.0 & 2.2 & 8.2 & 4.0 & 2.04 \\
+0.3 & 6.3 & 3.5 & 11.8 & 6.5 & 1.82 \\
+1 & 9.2 & 6.8 & 18.0 & 11.6 & 1.55 \\
+3 & 10.0 & 12.7 & 24.7 & 18.8 & 1.31 \\
+10 & 10.0 & 25.6 & 37.6 & 32.1 & 1.17 \\
+30 & 10.0 & 39.7 & 51.7 & 48.7 & 1.06 \\
+100 & 10.0 & 51.2 & 63.2 & 62.2 & 1.02 \\
+1000 & 10.0 & 78.6 & 90.6 & 90.6 & 1.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+If two devices are mounted, one on each face, the temperature rise of each contact face is its own rise plus the rise that the other device produces on the face opposite to it. With equal powers the finite-difference model gives, per device, \num{1.60} times the single-device centre value at \SI{70}{\cubic\metre\per\hour}, \num{1.51} at \SI{139}{\cubic\metre\per\hour} and \num{1.43} at \SI{279}{\cubic\metre\per\hour} (\numrange{1.48}{1.64} for the average), rather than twice, because the spreading resistance does not double; the term due to the other device is \num{58}, \num{40} and \SI{29}{\milli\kelvin\per\watt} at the three flows. The networks of Tables~\ref{tab:foster} and~\ref{tab:cauer} describe one device: the term due to a second one is not included in them.
 
 \section{Summary}\label{sec:summary}
 
@@ -396,20 +506,22 @@ If two devices are mounted, one on each face, each device sees approximately the
 \end{table}
 
 \begin{itemize}
-\item The heatsink is a closed-channel forced-air design; usable performance requires a fan delivering \SIrange{100}{300}{\cubic\metre\per\hour} \emph{through} the heatsink at about \SIrange{17}{95}{\pascal} (laminar estimate, a lower bound above \SI{175}{\cubic\metre\per\hour}).
+\item The heatsink is a closed-channel forced-air design; usable performance requires a fan delivering \SIrange{100}{300}{\cubic\metre\per\hour} \emph{through} the heatsink at about \SIrange{17}{95}{\pascal} (laminar estimate, a lower bound above \SI{175}{\cubic\metre\per\hour}; more if the tie rods close some channels, Section~\ref{sec:sens}).
 \item The resistance is split roughly half and half between plate spreading (flow independent, about \SI{0.04}{\kelvin\per\watt} at the centre) and convection. Above \SI{200}{\cubic\metre\per\hour} the return on additional flow is small.
 \item With \SI{60}{\kelvin} allowed between the contact face and the inlet air, the dissipable power is about \SIrange{650}{760}{\watt} for the single device in the \SIrange{140}{280}{\cubic\metre\per\hour} range (design values of Table~\ref{tab:summary}).
-\item For overloads shorter than about \SI{30}{\second} the transient impedance does not depend on the flow; the Foster set of Table~\ref{tab:foster} can be used directly.
-\item The estimate should be confirmed by a measurement on a sample or by manufacturer data for the profile ``G'' assembly, in particular for the behaviour of the module joints.
+\item For overloads shorter than about \SI{30}{\second} the transient impedance does not depend on the flow. The Foster network of Table~\ref{tab:foster} and the Cauer ladder of Table~\ref{tab:cauer} have the same impedance; behind the Cauer ladder of the device either can be used, the ladder also with a variable flow (through $R^c_4$) and with a varying inlet-air temperature. For a power step, simply adding the step responses of device and heatsink is on the safe side, by \SI{55}{\percent} at \SI{1}{\second} in the example of Table~\ref{tab:chain}.
+\item The design values use a uniform convection coefficient; a local coefficient with the air heating up along the channels gives \SIrange{3}{9}{\percent} more in laminar flow. The \SI{15}{\percent} margin covers this difference together with good module joints, not with poor ones (Section~\ref{sec:sens}).
+\item The estimate should be confirmed by a measurement on a sample or by manufacturer data for the profile ``G'' assembly, in particular for the behaviour of the module joints; the position of the tie-rod holes with respect to the channels should be checked on the drawing.
 \end{itemize}
 
 \section*{Revision history}
 \begin{tabular}{@{}llp{0.7\textwidth}@{}}
 Rev.~0 & September 2026 & First issue. \\
 Rev.~1 & December 2026 & Review (Sections~\ref{sec:conv}, \ref{sec:dp}, \ref{sec:results}, \ref{sec:sens} and \ref{sec:transient}); drawings and plots redrawn; Italian edition. \\
+Rev.~2 & December 2026 & Re-check of text, numbers and scripts. New: Cauer ladder, use of the networks with the device and example (Sections~\ref{sec:cauer} and~\ref{sec:use}); cross-check of the convection model and tie rods (Section~\ref{sec:sens}); two devices by superposition. Corrected: gain of corrugated fins, contact resistance, remarks on short times. Plots in grey scale with markers. \\
 \end{tabular}
 
-\begin{thebibliography}{9}
+\begin{thebibliography}{99}
 \bibitem{teertstra1999} P.~Teertstra, M.~M. Yovanovich, J.~R. Culham, ``Analytical forced convection modeling of plate fin heat sinks,'' \emph{Proc.\ 15th IEEE SEMI-THERM Symposium}, San Diego, 1999, pp.~34--41.
 \bibitem{lee1995} S.~Lee, S.~Song, V.~Au, K.~P. Moran, ``Constriction/spreading resistance model for electronics packaging,'' \emph{Proc.\ 4th ASME/JSME Thermal Engineering Joint Conference}, vol.~4, 1995, pp.~199--206.
 \bibitem{shah1978} R.~K. Shah, A.~L. London, \emph{Laminar Flow Forced Convection in Ducts}, Academic Press, New York, 1978.
@@ -417,6 +529,9 @@ Rev.~1 & December 2026 & Review (Sections~\ref{sec:conv}, \ref{sec:dp}, \ref{sec
 \bibitem{elenbaas1942} W.~Elenbaas, ``Heat dissipation of parallel plates by free convection,'' \emph{Physica}, vol.~9, no.~1, 1942, pp.~1--28.
 \bibitem{incropera} F.~P. Incropera, D.~P. DeWitt, T.~L. Bergman, A.~S. Lavine, \emph{Fundamentals of Heat and Mass Transfer}, 6th ed., Wiley, 2007 (extended surfaces, Ch.~3; contact resistance, Tables~3.1--3.2; semi-infinite solid, Ch.~5).
 \bibitem{simons2004} R.~E. Simons, ``Simple formulas for estimating thermal spreading resistance,'' \emph{Electronics Cooling}, May 2004.
+\bibitem{gnielinski1976} V.~Gnielinski, ``New equations for heat and mass transfer in turbulent pipe and channel flow,'' \emph{International Chemical Engineering}, vol.~16, no.~2, 1976, pp.~359--368.
+\bibitem{chs600} D.~Bagnara, \emph{Portata d'aria di un dissipatore per clamp lungo 600~mm con tre dischi press-pack} (in Italian), Rev.~00, December 2026, \path{research/power_electronics/clamp_heatsink_600mm} in this repository.
+\bibitem{f2c} D.~Bagnara, \emph{From the Foster to the Cauer thermal network of a power device}, Rev.~00, November 2026, \path{research/power_semiconductor_devices/thermal/foster_to_cauer} in this repository.
 \end{thebibliography}
 
 \appendix
@@ -425,7 +540,11 @@ The script reproduces the analytical columns of Table~\ref{tab:sweep}; it requir
 \lstinputlisting{py/clamp_heatsink_analytic.py}
 
 \section{Finite-difference model script}\label{app:fd}
-The script requires Python~3 with NumPy and SciPy (file \path{py/clamp_heatsink_fd.py}); it imports the analytical script and runs in about three minutes. Besides the results of Tables~\ref{tab:sweep} to~\ref{tab:foster} it writes the data plotted in Figs.~\ref{fig:profiles}, \ref{fig:rth} and~\ref{fig:zth} (files \texttt{figures/*.dat}).
+The script requires Python~3 with NumPy and SciPy (file \path{py/clamp_heatsink_fd.py}); it imports the analytical script and runs in about three minutes. Besides the results of Tables~\ref{tab:sweep}, \ref{tab:joint}, \ref{tab:zth} and~\ref{tab:foster} it writes the data plotted in Figs.~\ref{fig:profiles}, \ref{fig:rth} and~\ref{fig:zth} (files \texttt{figures/*.dat}), except the crosses, which come from the scripts of Appendix~\ref{app:networks}.
 \lstinputlisting{py/clamp_heatsink_fd.py}
+
+\section{Networks and cross-check scripts}\label{app:networks}
+The script \path{py/clamp_heatsink_networks.py} (Python~3 with NumPy) reads the Foster sets written by the finite-difference script (\path{py/foster.json}), converts them into Cauer ladders, checks the conversion and computes the example of Table~\ref{tab:chain}; it writes \path{py/networks.json} and the crosses of Fig.~\ref{fig:zth}. The cross-checks of Sections~\ref{sec:fd}, \ref{sec:sens} and~\ref{sec:transient} (local convection coefficient, module joints, tie rods, two devices, corrugated fins, step of the inlet-air temperature, mesh and time step) are in \path{py/clamp_heatsink_xcheck.py}, not listed here; it needs SciPy and the model of~\cite{chs600}, and writes the crosses of Fig.~\ref{fig:rth}.
+\lstinputlisting{py/clamp_heatsink_networks.py}
 
 \end{document}

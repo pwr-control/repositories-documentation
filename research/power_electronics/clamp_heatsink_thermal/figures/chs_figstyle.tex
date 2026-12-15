@@ -1,27 +1,35 @@
 % Common figure style of clamp_heatsink_thermal.tex and clamp_heatsink_thermal_it.tex.
 % Loaded in the preamble after tikz, pgfplots and circuitikz; the main document defines \EnIt{english}{italiano}.
-% Figure files: fig_section.tex, fig_network.tex (drawings), fig_profiles.tex, fig_rth.tex, fig_zth.tex (plots of
-% the data files *.dat, written by ../py/clamp_heatsink_fd.py).
+% Figure files: fig_section.tex, fig_network.tex, fig_ladders.tex (drawings), fig_profiles.tex, fig_rth.tex, fig_zth.tex
+% (plots of the data files *.dat, written by the scripts in ../py).
+% The plots are in grey scale: the curves are told apart by marker, line style and grey level, so that they stay
+% readable in a black-and-white print. The colours are used by the drawing of the section only.
 \usetikzlibrary{arrows.meta,calc,positioning,decorations.pathmorphing}
 \usepgfplotslibrary{groupplots}
-\definecolor{chsred}{RGB}{196,58,36}       % contact face; finite-difference results
-\definecolor{chsblue}{RGB}{38,92,178}      % fin-root plane; analytical results
-\definecolor{chsgreen}{RGB}{36,138,72}
+\definecolor{chsblue}{RGB}{38,92,178}      % air flow
 \definecolor{chsorange}{RGB}{226,138,40}   % heat input, contact area
 \colorlet{chsmetal}{gray!30}               % aluminium in the drawings
 \colorlet{chsair}{chsblue!7}               % air in the channels
 \colorlet{chscopper}{chsorange!70!brown}   % pole face of the thyristor
 \colorlet{chsceramic}{yellow!8!gray!12}    % ceramic housing of the thyristor
+\colorlet{chsk}{black}                     % plots: first curve of a family
+\colorlet{chsg}{black!60}                  % plots: second curve
+\colorlet{chsl}{black!42}                  % plots: third curve
+\colorlet{chsband}{black!9}                % plots: shaded range
 \pgfplotsset{
   chs/.style={
-    grid=major, grid style={gray!22}, minor grid style={gray!10},
+    grid=major, grid style={black!14}, minor grid style={black!7},
     tick label style={font=\footnotesize}, label style={font=\small}, title style={font=\small},
-    legend style={font=\footnotesize, draw=gray!50, fill=white, fill opacity=0.9, text opacity=1, inner sep=2pt},
+    legend style={font=\footnotesize, draw=black!45, fill=white, fill opacity=0.9, text opacity=1, inner sep=2pt},
     legend cell align=left,
-    every axis plot/.append style={line width=1pt},
-    axis line style={gray!70!black},
+    every axis plot/.append style={line width=0.9pt, mark size=1.7pt},
+    axis line style={black!70},
     set layers=standard,
   },
+  % markers: filled with the colour of the curve, or open (white inside, so that the line does not show through)
+  chs fill/.style={mark options={solid, line width=0.4pt}},
+  chs open/.style={mark options={solid, line width=0.5pt, fill=white}},
+  chs cross/.style={only marks, mark size=2.6pt, mark options={solid, line width=0.7pt}},
 }
 \tikzset{
   chs dim/.style={{Latex[length=1.5mm,width=1.1mm]}-{Latex[length=1.5mm,width=1.1mm]}, line width=0.4pt},

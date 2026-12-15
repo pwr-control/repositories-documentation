@@ -1,13 +1,17 @@
 % clamp_heatsink_thermal_it.tex
 % Stima dell'impedenza termica di un dissipatore per clamp (profilo PADA "G", sezione 225 x 91 mm, L = 250 mm, aria forzata) per un
-% tiristore press-pack con faccia di contatto da 100 mm: modello analitico, modello 3-D alle differenze finite, risposta al gradino, rete di Foster.
+% tiristore press-pack con faccia di contatto da 100 mm: modello analitico, modello 3-D alle differenze finite, risposta al gradino,
+% rete di Foster e rete di Cauer.
 % Edizione inglese: clamp_heatsink_thermal.tex (stessa struttura, label, equazioni e numeri; la riga n qui corrisponde alla riga n là).
 % Script: py/clamp_heatsink_analytic.py (modello analitico), py/clamp_heatsink_fd.py (modello alle differenze finite; scrive anche
-% i dati dei grafici, figures/*.dat). Figure: figures/fig_*.tex, condivise con l'edizione inglese tramite \EnIt.
+% i dati dei grafici, figures/*.dat), py/clamp_heatsink_networks.py (reti di Foster e di Cauer), py/clamp_heatsink_xcheck.py
+% (controlli incrociati della Rev. 2). Figure: figures/fig_*.tex, condivise con l'edizione inglese tramite \EnIt.
 % Compilazione: pdflatex clamp_heatsink_thermal_it.tex  (due volte, per i riferimenti)
 % Rev. 0 - settembre 2026 - prima emissione (solo in inglese)
 % Rev. 1 - dicembre 2026  - revisione: campo laminare e perdita di carico ad alta portata, confronto tra i modelli, giunti, tolleranze
 %                           di alette e canali, margine di progetto, convoluzione con l'impedenza del dispositivo; disegni e grafici rifatti
+% Rev. 2 - dicembre 2026  - ricontrollo: rete di Cauer e uso delle due reti con il dispositivo, controllo incrociato del modello di
+%                           convezione, tiranti, due dispositivi, correzioni; grafici in scala di grigi con marker
 \documentclass[11pt,a4paper]{article}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
@@ -43,13 +47,13 @@
 \title{Stima dell'impedenza termica di un dissipatore per clamp\\
 \large profilo PADA ``G'', sezione $225\times91$~mm, $L=\SI{250}{\milli\metre}$, raffreddamento ad aria forzata}
 \author{D.~Bagnara}
-\date{dicembre 2026 -- Rev.~1}
+\date{dicembre 2026 -- Rev.~2}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Questa nota stima la resistenza termica tra dissipatore e aria in ingresso e l'impedenza termica transitoria di un dissipatore per clamp, con sezione $225\times91$~mm e lunghezza \SI{250}{\milli\metre}, usato con un tiristore press-pack con faccia di contatto da \SI{100}{\milli\metre}. Il dissipatore è un estruso modulare di alluminio (profilo PADA ``G'': 18 moduli centrali più due moduli di estremità) con due piastre da \SI{14}{\milli\metre} unite da 36 alette interne; le alette formano 37 canali chiusi di circa $\num{4.15}\times63$~mm, lunghi \SI{250}{\milli\metre}, nei quali l'aria di raffreddamento deve essere forzata. Si usano due modelli: una catena analitica (correlazione per la convezione nei canali, analisi delle alette, resistenza di spreading) e un modello tridimensionale alle differenze finite della conduzione, che usa lo stesso coefficiente di convezione e fornisce anche la risposta al gradino. Per un solo dispositivo su una faccia la resistenza stimata è $\Rth\approx\SI{0.080}{\kelvin\per\watt}$ (centro della faccia di contatto) a \SI{140}{\cubic\metre\per\hour} e scende a \SI{0.068}{\kelvin\per\watt} a \SI{280}{\cubic\metre\per\hour}; un valore di progetto con margine è proposto nella Sez.~\ref{sec:summary}. Per i calcoli in transitorio si fornisce una rete di Foster a quattro celle.
+Questa nota stima la resistenza termica tra dissipatore e aria in ingresso e l'impedenza termica transitoria di un dissipatore per clamp, con sezione $225\times91$~mm e lunghezza \SI{250}{\milli\metre}, usato con un tiristore press-pack con faccia di contatto da \SI{100}{\milli\metre}. Il dissipatore è un estruso modulare di alluminio (profilo PADA ``G'': 18 moduli centrali più due moduli di estremità) con due piastre da \SI{14}{\milli\metre} unite da 36 alette interne; le alette formano 37 canali chiusi di circa $\num{4.15}\times63$~mm, lunghi \SI{250}{\milli\metre}, nei quali l'aria di raffreddamento deve essere forzata. Si usano due modelli: una catena analitica (correlazione per la convezione nei canali, analisi delle alette, resistenza di spreading) e un modello tridimensionale alle differenze finite della conduzione, che usa lo stesso coefficiente di convezione e fornisce anche la risposta al gradino. Per un solo dispositivo su una faccia la resistenza stimata è $\Rth\approx\SI{0.080}{\kelvin\per\watt}$ (centro della faccia di contatto) a \SI{140}{\cubic\metre\per\hour} e scende a \SI{0.068}{\kelvin\per\watt} a \SI{280}{\cubic\metre\per\hour}; un valore di progetto con margine è proposto nella Sez.~\ref{sec:summary}. Un controllo incrociato con un coefficiente di convezione locale e l'aria che si scalda lungo i canali dà il \SIrange{3}{9}{\percent} in più in regime laminare, entro quel margine. Per i calcoli in transitorio si forniscono una rete di Foster a quattro celle e la rete di Cauer con la stessa impedenza, con il loro uso a valle della rete termica del dispositivo.
 \end{abstract}
 
 \section{Scopo e dati di ingresso}\label{sec:input}
@@ -111,7 +115,7 @@ Le pareti superiori e inferiori dei canali esposte all'aria aggiungono ciascuna 
 \item Un tiristore su una faccia, flusso termico uniforme sull'area di contatto \O\,\SI{100}{\milli\metre}. La resistenza di contatto tra dispositivo e dissipatore $\Rth(\mathrm{c\text{-}h})$ \emph{non} è inclusa; si prende dal datasheet del dispositivo.
 \item Alluminio: $k=\SI{200}{\watt\per\metre\per\kelvin}$, $\rho=\SI{2700}{\kilo\gram\per\cubic\metre}$, $c_p=\SI{900}{\joule\per\kilo\gram\per\kelvin}$. Aria a \SI{40}{\celsius}: $\rho_a=\SI{1.127}{\kilo\gram\per\cubic\metre}$, $c_{p,a}=\SI{1007}{\joule\per\kilo\gram\per\kelvin}$, $k_a=\SI{0.0271}{\watt\per\metre\per\kelvin}$, $\nu_a=\SI{1.70e-5}{\metre\squared\per\second}$, $\mathrm{Pr}=\num{0.71}$.
 \item Caso base: le piastre sono trattate come monolitiche. I giunti tra moduli (uno ogni due alette) sono esaminati come sensibilità nella Sez.~\ref{sec:sens}.
-\item Facce esterne adiabatiche (la seconda piastra non è raffreddata dall'esterno), irraggiamento trascurato, superfici delle alette lisce, fori per i tiranti trascurati (tolgono circa l'\SI{1}{\percent} della superficie alettata).
+\item Facce esterne adiabatiche (la seconda piastra non è raffreddata dall'esterno), irraggiamento trascurato, superfici delle alette lisce, tiranti del clamp trascurati: i loro fori tolgono circa l'\SI{1}{\percent} della superficie alettata, ma nei canali attraversati da un tirante passa poca aria o nessuna (Sez.~\ref{sec:sens}).
 \item Il coefficiente di convezione è riferito alla temperatura dell'aria \emph{in ingresso}, per cui tutte le resistenze sono valori tra dissipatore e aria in ingresso; l'aumento di temperatura dell'aria lungo i canali è compreso nella correlazione della Sez.~\ref{sec:conv}.
 \end{enumerate}
 
@@ -179,7 +183,7 @@ dove $f\mathrm{Re}_{D_h}=24\,(1-\num{1.3553}\alpha+\num{1.9467}\alpha^2-\num{1.7
 
 \section{Modello alle differenze finite}\label{sec:fd}
 
-La catena analitica tratta la piastra come isotropa e la schiera di alette come un film uniforme. In realtà le alette sono piastre continue nella direzione del flusso e conducono calore lungo $x$, anche la seconda piastra distribuisce il calore e la temperatura alla radice delle alette è tutt'altro che uniforme. Per verificare la parte conduttiva del risultato analitico e per ottenere la risposta al gradino è stato costruito un modello tridimensionale alle differenze finite (script nell'appendice~\ref{app:fd}, coordinate in Fig.~\ref{fig:section}b):
+La catena analitica tratta la piastra come isotropa e la schiera di alette come un film uniforme. In realtà le alette sono piastre continue nella direzione del flusso e conducono calore lungo $x$, anche la seconda piastra distribuisce il calore e la temperatura alla radice delle alette è tutt'altro che uniforme. Per verificare la parte conduttiva del risultato analitico e per ottenere la risposta al gradino è stato costruito un modello tridimensionale alle differenze finite (script \path{py/clamp_heatsink_fd.py}, coordinate in Fig.~\ref{fig:section}b):
 \begin{itemize}
 \item piastra riscaldata: $50\times38\times7$ celle ($\Delta x=\SI{5}{\milli\metre}$, $\Delta z=\SI{2}{\milli\metre}$; in $y$ una cella per passo d'aletta, centrata sull'aletta, più a ciascun bordo una cella con la parete laterale e mezzo canale);
 \item alette e pareti laterali: $50\times10$ celle ciascuna, conduzione lungo $x$ e lungo l'aletta, convezione su entrambe le facce (una faccia per le pareti laterali);
@@ -187,14 +191,14 @@ La catena analitica tratta la piastra come isotropa e la schiera di alette come 
 \item sorgente: flusso uniforme sullo strato superiore nelle celle interne al cerchio \O\,\SI{100}{\milli\metre} (frazioni d'area per sottocampionamento);
 \item $h$ uniforme dall'eq.~\eqref{eq:nu}, riferito all'aria in ingresso; \num{36100} incognite.
 \end{itemize}
-Il regime stazionario si risolve direttamente. La risposta al gradino si integra con lo schema di Eulero implicito, con un passo temporale di $10^{n-1}$~s mantenuto per 90 passi nella decade $n$ ($n=-3,\dots,4$), cioè 90 passi per decade da \SI{0.1}{\milli\second} a \SI{e5}{\second}. La temperatura del case riportata è il valore in superficie (valore del nodo più la correzione di mezza cella), mediato sull'area di contatto oppure preso al suo centro (la cella più calda).
+Il regime stazionario si risolve direttamente. La risposta al gradino si integra con lo schema di Eulero implicito, con un passo temporale di $10^{n-1}$~s mantenuto per 90 passi nella decade $n$ ($n=-3,\dots,4$), cioè 90 passi per decade da \SI{0.1}{\milli\second} a \SI{e5}{\second}. La temperatura del case riportata è il valore in superficie (valore del nodo più la correzione di mezza cella), mediato sull'area di contatto oppure preso al suo centro (la cella più calda). Dimezzando la dimensione delle celle in ogni direzione le resistenze in regime stazionario scendono dello \SI{0.1}{\percent}; con passi temporali dieci volte più corti la risposta al gradino cambia al massimo dello \SI{0.5}{\percent} da \SI{50}{\milli\second} in poi.
 
 La Fig.~\ref{fig:profiles} mostra la distribuzione di temperatura a \SI{139}{\cubic\metre\per\hour}. La temperatura alla radice delle alette sotto il centro del dispositivo è circa \num{1.8} volte il valore alle estremità della piastra; le alette direttamente sotto l'impronta (\SI{16}{\percent} della superficie alettata) smaltiscono solo il \SI{17.5}{\percent} del calore, cioè la piastra distribuisce effettivamente il calore, ma al prezzo di una forte caduta di temperatura laterale. La seconda piastra si trova a circa metà della sovratemperatura della faccia di contatto: le alette fanno da ponte tra le due piastre e anche la seconda piastra contribuisce allo scambio.
 
 \begin{figure}[htbp]
 \centering
 \input{figures/fig_profiles}
-\caption{Sovratemperatura in regime stazionario rispetto all'aria in ingresso, per watt, lungo le due linee mediane della Fig.~\ref{fig:section}b (modello alle differenze finite, $Q=\SI{139}{\cubic\metre\per\hour}$, $V_{ch}=\SI{4}{\metre\per\second}$). Fascia colorata: estensione dell'area di contatto su ciascuna linea, $|x|<\SI{50}{\milli\metre}$ e $|y|<\SI{50}{\milli\metre}$. La curva alla radice delle alette è lo strato inferiore della piastra riscaldata, \SI{1}{\milli\metre} sopra la radice delle alette.}
+\caption{Sovratemperatura in regime stazionario rispetto all'aria in ingresso, per watt, lungo le due linee mediane della Fig.~\ref{fig:section}b (modello alle differenze finite, $Q=\SI{139}{\cubic\metre\per\hour}$, $V_{ch}=\SI{4}{\metre\per\second}$). Fascia in grigio: estensione dell'area di contatto su ciascuna linea, $|x|<\SI{50}{\milli\metre}$ e $|y|<\SI{50}{\milli\metre}$. La curva alla radice delle alette è lo strato inferiore della piastra riscaldata, \SI{1}{\milli\metre} sopra la radice delle alette.}
 \label{fig:profiles}
 \end{figure}
 
@@ -230,7 +234,7 @@ La Tab.~\ref{tab:sweep} e la Fig.~\ref{fig:rth} danno i risultati dei due modell
 \begin{figure}[htbp]
 \centering
 \input{figures/fig_rth}
-\caption{A sinistra: resistenza tra dissipatore e aria in ingresso in funzione della portata, con il valore di progetto della Tab.~\ref{tab:summary} (valore al centro alle differenze finite più il \SI{15}{\percent}). A destra: perdita di carico stimata attraverso il dissipatore (solo canali). Zona in grigio: $\mathrm{Re}_{D_h}>2300$, dove il flusso può diventare di transizione e le stime laminari di $h$ e $\Delta p$ sono per difetto.}
+\caption{A sinistra: resistenza tra dissipatore e aria in ingresso in funzione della portata, modelli alle differenze finite e analitico, al centro della faccia di contatto (marker pieni, linee continue) e mediata su di essa (marker vuoti, linee tratteggiate); valore di progetto della Tab.~\ref{tab:summary} (valore al centro alle differenze finite più il \SI{15}{\percent}); croci: valore al centro con un coefficiente locale e l'aria che si scalda lungo i canali (Sez.~\ref{sec:sens}), laminare ($\times$) e con la correlazione di transizione ($+$). A destra: perdita di carico stimata attraverso il dissipatore (solo canali). Zona in grigio: $\mathrm{Re}_{D_h}>2300$, dove il flusso può diventare di transizione e le stime laminari di $h$ e $\Delta p$ sono per difetto.}
 \label{fig:rth}
 \end{figure}
 
@@ -269,11 +273,33 @@ $\infty$ (monolitico) & 0.0708 & 0.0795 & +0\,\% & +0\,\% \\
 \item Conducibilità dell'alluminio \SI{170}{\watt\per\metre\per\kelvin} invece di 200 (per esempio 6082, o 6060 non completamente invecchiato): \SI{+8.5}{\percent} su $\Rth^{max}$, \SI{+7.5}{\percent} su $\Rth^{avg}$.
 \item Spessore delle alette e larghezza dei canali. Un'aletta da \SI{1.4}{\milli\metre}, da sola, abbassa $\eta_f$ da \num{0.88} a \num{0.86} (\SI{+1}{\percent} su $\Rth$); un errore di \SI{\pm 0.2}{\milli\metre} sulla larghezza dei canali, da solo, cambia $V_{ch}$ a $Q$ costante del \SI{\mp 5}{\percent} e $\Rth$ di circa il \SI{\pm 2}{\percent}. Poiché il passo è fissato dalla larghezza totale, i due errori vanno insieme: $t_f=\SI{1.4}{\milli\metre}$, $b=\SI{4.35}{\milli\metre}$ dà \SI{+3}{\percent} su $\Rth$ e \SI{-12}{\percent} su $\Delta p$; $t_f=\SI{1.8}{\milli\metre}$, $b=\SI{3.95}{\milli\metre}$ dà \SI{-3}{\percent} e \SI{+15}{\percent}.
 \item Convezione naturale (\SI{5}{\watt\per\metre\squared\per\kelvin}) sulla faccia libera della seconda piastra e sulle pareti laterali: $\Rth^{avg}=\SI{0.0703}{\kelvin\per\watt}$, $\Rth^{max}=\SI{0.0789}{\kelvin\per\watt}$, cioè un guadagno inferiore all'\SI{1}{\percent}; le facce esterne non contano.
-\item Superfici delle alette corrugate, come suggerisce il disegno, aumenterebbero $h$ tipicamente del \SIrange{20}{40}{\percent} in questo regime laminare; poiché circa metà della resistenza è nella piastra, il guadagno su $\Rth^{max}$ sarebbe limitato all'\SIrange{8}{15}{\percent}. Qui non viene messo in conto.
+\item Superfici delle alette corrugate, come suggerisce il disegno, aumenterebbero tipicamente del \SIrange{20}{40}{\percent} il termine di flusso in sviluppo dell'eq.~\eqref{eq:nu} in questo regime laminare, ma non il suo termine di bilancio energetico: $h$ riferito all'aria in ingresso salirebbe del \SIrange{16}{29}{\percent} e, poiché circa metà della resistenza è nella piastra, il guadagno su $\Rth^{max}$ sarebbe limitato al \SIrange{7}{12}{\percent}. Qui non viene messo in conto.
 \item Una distribuzione non uniforme del flusso o un bypass attorno al dissipatore riducono la $Q$ efficace; l'eq.~\eqref{eq:fit} va usata con la portata che attraversa effettivamente i canali.
+\item Tiranti del clamp. Un tirante in uno dei fori passanti \O\,\SI{18}{\milli\metre} attraversa tre o quattro canali e li chiude quasi del tutto. La Tab.~\ref{tab:drawing} non dice se i due fori stanno sulla mezzeria trasversale alle alette ($x=0$, $y=\SI{\pm 90}{\milli\metre}$) o su quella lungo i canali ($y=0$, $x=\SI{\pm 90}{\milli\metre}$, entrambi i tiranti negli stessi tre canali centrali). Con i canali attraversati chiusi e la stessa portata totale negli altri, $\Rth^{max}$ sale del \SIrange{3}{5}{\percent} in entrambi i casi (del \SIrange{4}{7}{\percent} con il coefficiente di convezione locale discusso più sotto), quasi indipendentemente dalla portata, e la perdita di carico del \SIrange{14}{19}{\percent} con i tre canali centrali chiusi e del \SIrange{31}{63}{\percent} con tre o quattro canali chiusi per lato. La posizione dei fori va letta sul disegno.
 \end{itemize}
 
-\paragraph{Nel complesso.} Le stime basate su correlazioni di questo tipo sono di solito entro il \SI{\pm 15}{\percent} delle misure. Si suggerisce un margine di progetto del \SI{15}{\percent} sul valore monolitico alle differenze finite: copre l'effetto atteso dei giunti, oppure la maggior parte dell'incertezza della correlazione, ma non entrambi nel caso peggiore (circa \SI{+35}{\percent}), ed è per questo che nella Sez.~\ref{sec:summary} si raccomanda una misura.
+\paragraph{Modello di convezione.} L'eq.~\eqref{eq:nu} è il coefficiente medio di un canale isotermo a piastre parallele, riferito all'aria in ingresso. Qui le pareti non sono isoterme, perché il calore entra a metà lunghezza (Fig.~\ref{fig:profiles}), e il canale è un condotto rettangolare piatto. Come controllo incrociato, il modello di conduzione è stato risolto con un coefficiente locale riferito alla temperatura locale dell'aria, che si scalda lungo ogni canale: flusso laminare in sviluppo tra piastre parallele (correlazione di Stephan, in~\cite{shah1978}) scalato di \num{0.90} al valore completamente sviluppato del condotto $\num{4.15}\times63$~mm, e correlazione di Gnielinski~\cite{gnielinski1976} per la transizione sopra $\mathrm{Re}_{D_h}=2300$. Il modello è quello della nota sul dissipatore da \SI{600}{\milli\metre}~\cite{chs600}, applicato a questa geometria dallo script \path{py/clamp_heatsink_xcheck.py}; con l'$h$ uniforme dell'eq.~\eqref{eq:nu} questa seconda implementazione restituisce i valori alle differenze finite della Tab.~\ref{tab:sweep}. Con il coefficiente locale e flusso laminare il valore al centro è più alto del \SI{3}{\percent} a \SI{70}{\cubic\metre\per\hour}, del \SI{6}{\percent} a \SI{139}{\cubic\metre\per\hour} e del \SI{9}{\percent} a \SI{279}{\cubic\metre\per\hour} (Tab.~\ref{tab:local} e croci in Fig.~\ref{fig:rth}; il valore medio si sposta all'incirca della stessa quantità). Tre o quattro punti vengono dal fattore \num{0.90} del condotto rettangolare, il resto dall'aria che si scalda sotto una parete più calda a metà lunghezza; per un canale isotermo a piastre parallele le due correlazioni concordano entro il \SI{3.5}{\percent}. Se il flusso diventa di transizione la differenza cambia segno, \SI{-7}{\percent} a \SI{279}{\cubic\metre\per\hour}. In regime laminare i valori di questa nota sono quindi un po' ottimistici, meno del margine di progetto.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Controllo incrociato del modello di convezione, centro della faccia di contatto: $h$ uniforme riferito all'aria in ingresso (questa nota, Tab.~\ref{tab:sweep}) contro $h$ locale con l'aria che si scalda lungo i canali, in regime laminare e con la correlazione di transizione sopra $\mathrm{Re}_{D_h}=2300$. Resistenze in \si{\kelvin\per\watt}.}
+\label{tab:local}
+\begin{tabular}{S[table-format=3.0]S[table-format=4.0]S[table-format=1.4]S[table-format=1.4]rS[table-format=1.4]r}
+\toprule
+{$Q$ [\si{\cubic\metre\per\hour}]} & {$\mathrm{Re}_{D_h}$} & {$h$ uniforme} & {$h$ locale, laminare} & & {$h$ locale, transizione} & \\
+\midrule
+35 & 458 & 0.1358 & 0.1358 & +0\,\% & {--} & \\
+70 & 916 & 0.0979 & 0.1007 & +3\,\% & {--} & \\
+104 & 1374 & 0.0858 & 0.0898 & +5\,\% & {--} & \\
+139 & 1832 & 0.0795 & 0.0842 & +6\,\% & {--} & \\
+209 & 2748 & 0.0725 & 0.0781 & +8\,\% & 0.0732 & +1\,\% \\
+279 & 3664 & 0.0684 & 0.0745 & +9\,\% & 0.0638 & $-$7\,\% \\
+348 & 4581 & 0.0656 & 0.0720 & +10\,\% & 0.0581 & $-$11\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Nel complesso.} Le stime basate su correlazioni di questo tipo sono di solito entro il \SI{\pm 15}{\percent} delle misure. Si suggerisce un margine di progetto del \SI{15}{\percent} sul valore monolitico alle differenze finite. A \SI{139}{\cubic\metre\per\hour} copre il modello di convezione locale (\SI{+6}{\percent}) insieme a giunti di almeno \SI{25}{\kilo\watt\per\metre\squared\per\kelvin} (\SI{+14}{\percent} in tutto) oppure, con il coefficiente uniforme, giunti fino a \SI{12}{\kilo\watt\per\metre\squared\per\kelvin}; i canali chiusi dai tiranti prendono un altro \SIrange{3}{7}{\percent}. Non copre giunti scadenti insieme al modello di convezione sfavorevole (\SI{+34}{\percent} con \SI{5}{\kilo\watt\per\metre\squared\per\kelvin}), né una lega di conducibilità più bassa; le alette corrugate e un flusso di transizione agiscono in senso favorevole e non sono messi in conto. Per questo nella Sez.~\ref{sec:summary} si raccomanda una misura.
 
 \paragraph{Convezione naturale.} Con i canali verticali (correlazione di Elenbaas~\cite{elenbaas1942}, $\Delta T=\SI{50}{\kelvin}$) il coefficiente nei canali sarebbe solo di circa \SI{1.2}{\watt\per\metre\squared\per\kelvin} a causa della fessura di \SI{4}{\milli\metre}; includendo le facce esterne la resistenza sarebbe dell'ordine di \SIrange{0.4}{0.6}{\kelvin\per\watt}. Il dissipatore non è pensato per la convezione naturale.
 
@@ -286,12 +312,12 @@ Per $t<\SI{0.1}{\second}$ la risoluzione della mesh (strati da \SI{2}{\milli\met
 \Zth(t) \approx \frac{2}{k A_s}\sqrt{\frac{\alpha t}{\pi}},\qquad \alpha=\frac{k}{\rho c_p}=\SI{8.2e-5}{\metre\squared\per\second},
 \label{eq:semi}
 \end{equation}
-che dà \SI{0.65e-3}{\kelvin\per\watt} a \SI{10}{\milli\second} e coincide con il modello da \SI{0.1}{\second} in poi (linea punteggiata in Fig.~\ref{fig:zth}). In questo intervallo il contributo del dissipatore è trascurabile rispetto all'impedenza dalla giunzione al case del dispositivo.
+che dà \SI{0.65e-3}{\kelvin\per\watt} a \SI{10}{\milli\second} (linea punteggiata in Fig.~\ref{fig:zth}). Con strati da \SI{0.5}{\milli\metre} il modello segue l'eq.~\eqref{eq:semi} entro il \SI{2}{\percent} al centro dell'area di contatto fino a \SI{0.5}{\second}; gli strati da \SI{2}{\milli\metre} usati qui danno il \SI{6}{\percent} in più a \SI{50}{\milli\second}, il \SI{3}{\percent} a \SI{0.1}{\second} e l'\SI{1.5}{\percent} a \SI{0.2}{\second}, a favore di sicurezza. Sotto \SI{0.1}{\second} il calore generato nel dispositivo non ha ancora raggiunto il dissipatore: questa parte della curva conta solo quando le risposte al gradino vengono semplicemente sommate (Sez.~\ref{sec:use}), e lì è a favore di sicurezza.
 
 \begin{figure}[htbp]
 \centering
 \input{figures/fig_zth}
-\caption{Impedenza termica transitoria tra dissipatore e aria in ingresso (risposta al gradino del modello alle differenze finite) a tre portate, al centro dell'area di contatto (linea continua) e mediata su di essa (tratteggio); marcatori: fit di Foster a quattro celle della Tab.~\ref{tab:foster} a \SI{139}{\cubic\metre\per\hour}, centro. Zona in grigio: $t<\SI{0.1}{\second}$, dove al posto del modello vale l'eq.~\eqref{eq:semi}.}
+\caption{Impedenza termica transitoria tra dissipatore e aria in ingresso (risposta al gradino del modello alle differenze finite) a tre portate, al centro dell'area di contatto (linee continue, marker pieni) e mediata su di essa (linee tratteggiate, marker vuoti); le tre portate coincidono fino a circa \SI{30}{\second}. Croci: rete di Foster della Tab.~\ref{tab:foster} ($+$) e rete di Cauer della Tab.~\ref{tab:cauer} ($\times$) a \SI{139}{\cubic\metre\per\hour}, centro, a istanti alterni. Zona in grigio: $t<\SI{0.1}{\second}$, dove al posto del modello vale l'eq.~\eqref{eq:semi}.}
 \label{fig:zth}
 \end{figure}
 
@@ -319,14 +345,14 @@ che dà \SI{0.65e-3}{\kelvin\per\watt} a \SI{10}{\milli\second} e coincide con i
 \end{tabular}
 \end{table}
 
-\subsection{Rete di Foster}
+\subsection{Rete di Foster}\label{sec:foster}
 
 Per la simulazione circuitale o di sistema, sulle curve da \SI{50}{\milli\second} in su è stato fatto il fit con quattro celle di Foster,
 \begin{equation}
 \Zth(t)=\sum_{i=1}^{4} R_i\left(1-e^{-t/\tau_i}\right),\qquad C_i=\tau_i/R_i ,
 \label{eq:foster}
 \end{equation}
-Tab.~\ref{tab:foster} (scarto massimo: \SI{5}{\percent} del valore locale, \SI{1.4}{\percent} del valore finale). Le prime tre celle sono praticamente indipendenti dalla portata; solo $R_4$ e $\tau_4$ cambiano con $Q$. Per una portata diversa da quelle in tabella si tengono le celle 1--3 del set a \SI{139}{\cubic\metre\per\hour} e si prende $R_4=\Rth(Q)-R_1-R_2-R_3$ con $\tau_4\approx C_4R_4$, $C_4\approx\SI{6}{\kilo\joule\per\kelvin}$ (\SIrange{5.0}{6.2}{\kilo\joule\per\kelvin} nella Tab.~\ref{tab:foster}).
+Tab.~\ref{tab:foster} (scarto massimo: \SI{5}{\percent} del valore locale, \SI{1.4}{\percent} del valore finale). La rete vale da \SI{50}{\milli\second} in su: sotto, cresce in proporzione a $t$ invece che a $\sqrt{t}$ e a \SI{10}{\milli\second} dà solo il \SIrange{60}{67}{\percent} dell'eq.~\eqref{eq:semi}. Le prime tre celle sono praticamente indipendenti dalla portata; solo $R_4$ e $\tau_4$ cambiano con $Q$. Per una portata diversa da quelle in tabella si tengono le celle 1--3 del set a \SI{139}{\cubic\metre\per\hour} e si prende $R_4=\Rth(Q)-R_1-R_2-R_3$ con $\tau_4\approx C_4R_4$, $C_4\approx\SI{6}{\kilo\joule\per\kelvin}$ (\SIrange{5.0}{6.2}{\kilo\joule\per\kelvin} nella Tab.~\ref{tab:foster}). I parametri con tutte le cifre sono in \path{py/networks.json}.
 
 \begin{table}[htbp]
 \centering\small
@@ -365,16 +391,100 @@ $\sum R_i$ & 59.8 & & & 68.3 & & \\
 \end{tabular}
 \end{table}
 
-\subsection{Uso con i dati del dispositivo}
+\subsection{Rete di Cauer}\label{sec:cauer}
 
-La temperatura di giunzione si ottiene dalla catena in serie delle impedenze del dispositivo e del dissipatore. Con $Z(t)=\Zth(\mathrm{j\text{-}c})+\Rth(\mathrm{c\text{-}h})+\Zth(\mathrm{h\text{-}a})$, la somma delle risposte al gradino, l'integrale di sovrapposizione dà
+Le celle di Foster riproducono l'impedenza vista dalla faccia di contatto e nient'altro: i loro nodi interni non sono punti del dissipatore. La rete di Cauer della Fig.~\ref{fig:ladders}b ha la stessa impedenza con le capacità termiche collegate al riferimento termico; il nodo~1 è la faccia di contatto, $P_h$ è il flusso di calore che entra nel dissipatore e l'ultima resistenza termina sull'aria in ingresso:
+\begin{equation}
+C^c_k\,\frac{\mathrm{d}T_k}{\mathrm{d}t} = \frac{T_{k-1}-T_k}{R^c_{k-1}} - \frac{T_k-T_{k+1}}{R^c_k}\quad (k=1,\dots,4),\qquad
+\frac{T_0-T_1}{R^c_0}\equiv P_h,\quad T_1 = T_h,\quad T_5 = T_{air,in} .
+\label{eq:ladder}
+\end{equation}
+Gli elementi si ricavano dai parametri di Foster con lo sviluppo in frazione continua dell'ammettenza $1/\Zth(s)$, con $\Zth(s)=\sum_i R_i/(1+s\tau_i)$: a ogni passo la capacità è il limite dell'ammettenza divisa per $s$ per $s\to\infty$, e la resistenza è il limite dell'impedenza che resta una volta tolta quella capacità. Il procedimento, con la dimostrazione che la rete esiste, è unica e ha elementi positivi, è nella nota \emph{Dalla rete termica di Foster alla rete di Cauer di un dispositivo di potenza}~\cite{f2c}. Lo script \path{py/clamp_heatsink_networks.py} lo applica ai sei set della Tab.~\ref{tab:foster}; il risultato è la Tab.~\ref{tab:cauer}.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_ladders}
+\caption{Reti di $\Zth(\mathrm{h\text{-}a})$. (a) Rete di Foster: le capacità termiche sono in parallelo alle resistenze. (b) Rete di Cauer con la stessa impedenza: le capacità termiche vanno al riferimento termico e l'ultima resistenza all'aria in ingresso, la cui temperatura può variare. (c) Catena con il dispositivo: rete di Cauer dell'impedenza tra giunzione e case, resistenza di contatto, rete del dissipatore; $P_h$ è il flusso di calore che entra nel dissipatore.}
+\label{fig:ladders}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Rete di Cauer di $\Zth(\mathrm{h\text{-}a})$ con la stessa impedenza della rete di Foster della Tab.~\ref{tab:foster}; eq.~\eqref{eq:ladder}, Fig.~\ref{fig:ladders}b. $R^c_k$ in \si{\milli\kelvin\per\watt}, $C^c_k$ in \si{\joule\per\kelvin}.}
+\label{tab:cauer}
+\begin{tabular}{c S[table-format=2.2]S[table-format=4.1] S[table-format=2.2]S[table-format=4.1]}
+\toprule
+ & \multicolumn{2}{c}{media sull'area di contatto} & \multicolumn{2}{c}{centro dell'area di contatto} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+$k$ & {$R^c_k$} & {$C^c_k$} & {$R^c_k$} & {$C^c_k$} \\
+\midrule
+\multicolumn{5}{l}{\emph{$Q=\SI{70}{\cubic\metre\per\hour}$ ($V_{ch}=\SI{2}{\metre\per\second}$)}}\\
+1 & 2.24 & 23.3 & 2.39 & 22.7 \\
+2 & 6.79 & 150.2 & 9.62 & 138.5 \\
+3 & 25.05 & 372.0 & 29.99 & 227.2 \\
+4 & 55.00 & 6188 & 55.78 & 6165 \\
+\midrule
+$\sum$ & 89.1 & 6734 & 97.8 & 6553 \\
+\midrule
+\multicolumn{5}{l}{\emph{$Q=\SI{139}{\cubic\metre\per\hour}$ ($V_{ch}=\SI{4}{\metre\per\second}$)}}\\
+1 & 2.21 & 22.9 & 2.27 & 21.8 \\
+2 & 6.47 & 145.8 & 8.01 & 128.1 \\
+3 & 24.67 & 360.4 & 30.60 & 209.6 \\
+4 & 37.40 & 6143 & 38.45 & 5941 \\
+\midrule
+$\sum$ & 70.7 & 6672 & 79.3 & 6300 \\
+\midrule
+\multicolumn{5}{l}{\emph{$Q=\SI{279}{\cubic\metre\per\hour}$ ($V_{ch}=\SI{8}{\metre\per\second}$)}}\\
+1 & 2.15 & 22.5 & 2.10 & 20.4 \\
+2 & 6.07 & 140.0 & 6.34 & 113.7 \\
+3 & 24.19 & 346.7 & 31.03 & 197.5 \\
+4 & 27.38 & 5915 & 28.82 & 5410 \\
+\midrule
+$\sum$ & 59.8 & 6424 & 68.3 & 5741 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La conversione è stata verificata sui sei set: tutti gli elementi sono positivi; $\sum R^c_k=\sum R_i$, $1/C^c_1=\sum 1/C_i$ e $\sum C^c_k\theta_k^2=\sum R_i\tau_i$ (momento primo; $\theta_k$ è la resistenza dal nodo $k$ all'aria in ingresso) valgono entro $10^{-15}$; i parametri di Foster ricalcolati dagli autovalori dell'eq.~\eqref{eq:ladder} e la risposta al gradino della rete concordano con la Tab.~\ref{tab:foster} entro $2\times10^{-14}$ (croci in Fig.~\ref{fig:zth}). I valori arrotondati della Tab.~\ref{tab:cauer} riproducono la risposta al gradino della rete esatta entro lo \SI{0.2}{\percent}; tutte le cifre sono in \path{py/networks.json}.
+
+La rete resta un equivalente dell'impedenza vista dalla faccia di contatto, non una mappa del dissipatore, ma i suoi elementi si possono leggere. A \SI{139}{\cubic\metre\per\hour}, $R^c_1+R^c_2+R^c_3$ vale \SI{33}{\milli\kelvin\per\watt} per la media e \SI{41}{\milli\kelvin\per\watt} per il centro, vicino alla resistenza di spreading della Sez.~\ref{sec:spread} (\num{0.030} e \SI{0.042}{\kelvin\per\watt}); le prime tre capacità insieme, \num{0.53} e \SI{0.36}{\kilo\joule\per\kelvin}, sono la piastra sotto e attorno al dispositivo (\SI{0.27}{\kilo\joule\per\kelvin} sotto la sola area di contatto). $C^c_4$ è il resto dell'alluminio: la somma delle capacità è di \SIrange{5.7}{6.7}{\kilo\joule\per\kelvin}, contro i \SI{6.6}{\kilo\joule\per\kelvin} del metallo, e $R^c_4$ è il \SIrange{77}{87}{\percent} della resistenza convettiva $1/G$ della Tab.~\ref{tab:sweep}. In regime stazionario le due reti accumulano \num{0.26} e \SI{0.25}{\kilo\joule} per watt, il modello alle differenze finite \SI{0.26}{\kilo\joule}.
+
+Solo $R^c_4$ cambia in modo apprezzabile con la portata. Per una portata diversa da quelle in tabella si tiene la rete a \SI{139}{\cubic\metre\per\hour} e si prende $R^c_4=\Rth(Q)-R^c_1-R^c_2-R^c_3$: rispetto alle risposte al gradino alle differenze finite a 70 e \SI{279}{\cubic\metre\per\hour} questa rete resta entro l'\SI{1.8}{\percent} del valore finale (le reti della Tab.~\ref{tab:cauer}: \SI{1.4}{\percent}). Con un ventilatore a velocità variabile, $R^c_4$ è l'unico elemento da aggiornare. La rete accetta anche una temperatura dell'aria in ingresso variabile: dopo un gradino di $T_{air,in}$ senza potenza la faccia di contatto del modello alle differenze finite segue con un ritardo, che la rete riproduce entro il \SI{4}{\percent} del gradino, mentre nella rete di Foster l'intero gradino comparirebbe subito sulla faccia di contatto.
+
+\subsection{Uso con i dati del dispositivo}\label{sec:use}
+
+La Fig.~\ref{fig:ladders}c mostra la catena dalla giunzione all'aria in ingresso. $\Zth(\mathrm{j\text{-}c})$ e la resistenza di contatto $\Rth(\mathrm{c\text{-}h})$ si prendono dal datasheet del tiristore, entrambe per raffreddamento su singolo lato, perché questo dissipatore raffredda un solo polo del dispositivo. Per un dispositivo con faccia del polo \O\,\SI{100}{\milli\metre}, $\Rth(\mathrm{c\text{-}h})$ vale tipicamente \SIrange{2}{4}{\milli\kelvin\per\watt} per lato, cioè poco rispetto al dissipatore. Il calcolo più semplice somma le risposte al gradino, $Z(t)=\Zth(\mathrm{j\text{-}c})+\Rth(\mathrm{c\text{-}h})+\Zth(\mathrm{h\text{-}a})$, e usa l'integrale di sovrapposizione
 \begin{equation}
 T_j(t) = T_{air,in} + \int_0^t P(t')\,\frac{\mathrm{d}Z}{\mathrm{d}t}(t-t')\,\mathrm{d}t' ,
 \label{eq:tj}
 \end{equation}
-dove la $\Rth(\mathrm{c\text{-}h})$ costante contribuisce con $P(t)\,\Rth(\mathrm{c\text{-}h})$; in forma di Foster ogni cella dell'eq.~\eqref{eq:foster} diventa un ritardo del primo ordine con ingresso $P(t)$. $\Zth(\mathrm{j\text{-}c})$ e la resistenza di contatto $\Rth(\mathrm{c\text{-}h})$ (valore per raffreddamento su singolo lato) si prendono dal datasheet del tiristore. Per un dispositivo con faccia del polo \O\,\SI{100}{\milli\metre}, $\Rth(\mathrm{c\text{-}h})$ vale tipicamente \SIrange{3}{5}{\milli\kelvin\per\watt} per lato, cioè poco rispetto al dissipatore.
-Sommare le risposte al gradino presuppone che il calore che entra nel dissipatore sia $P(t)$ stessa; in realtà le capacità termiche del dispositivo lo ritardano, per cui per un gradino di potenza la somma sovrastima $T_j$ (a favore di sicurezza). Dove questo conta, le due reti si convertono nella forma di Cauer e si collegano in serie, come descritto nella nota \emph{Dalla rete termica di Foster alla rete di Cauer di un dispositivo di potenza} di questo repository (\path{research/power_semiconductor_devices/thermal/foster_to_cauer}).
-Se si montano due dispositivi, uno per faccia, ciascun dispositivo vede all'incirca metà dissipatore (alette con piano di mezzeria adiabatico); la resistenza per dispositivo è allora circa \numrange{1.4}{1.6} volte i valori dati qui (stima analitica tra 70 e \SI{280}{\cubic\metre\per\hour}, fattore più alto a bassa portata) invece del doppio, perché la resistenza di spreading non raddoppia.
+dove la $\Rth(\mathrm{c\text{-}h})$ costante contribuisce con $P(t)\,\Rth(\mathrm{c\text{-}h})$; in forma di Foster ogni cella dell'eq.~\eqref{eq:foster} diventa un ritardo del primo ordine con ingresso $P(t)$. È quello che calcolano le reti di Foster di dispositivo e dissipatore collegate in serie. Presuppone che il calore che entra nel dissipatore sia $P(t)$ stessa, $P_h=P$; in realtà le capacità termiche del dispositivo lo ritardano, per cui per un gradino di potenza la somma sovrastima $T_j$ (a favore di sicurezza).
+
+Il ritardo si conserva quando il dispositivo è rappresentato da una rete di Cauer, ricavata dalla tabella di Foster del suo datasheet~\cite{f2c}, seguita da $\Rth(\mathrm{c\text{-}h})$ e dalla rete del dissipatore (Fig.~\ref{fig:ladders}c). Il dissipatore è l'ultimo elemento della catena, per cui conta solo la sua impedenza: a valle della rete di Cauer del dispositivo, la rete di Foster della Fig.~\ref{fig:ladders}a e la rete di Cauer della Fig.~\ref{fig:ladders}b danno le stesse temperature di giunzione e di case (verificato, uguali entro $10^{-13}$), purché $T_{air,in}$ sia costante e lo strumento di simulazione accetti capacità termiche tra due nodi. Altrimenti si usa la rete di Cauer. La rete del dispositivo, invece, deve essere di Cauer: una rete di Foster può essere seguita solo da una temperatura costante.
+
+La Tab.~\ref{tab:chain} confronta i due calcoli per un gradino di potenza nel tiristore press-pack da \SI{1.8}{\kilo\volt} preso come esempio in~\cite{f2c} (\SI{5}{\milli\kelvin\per\watt} tra giunzione e case con raffreddamento su due lati, lati uguali), qui raffreddato su un solo lato: la sua rete di Cauer con resistenze raddoppiate e capacità dimezzate, la capacità di giunzione tenuta intera e il lato non raffreddato lasciato fuori, $\Rth(\mathrm{c\text{-}h})=\SI{2}{\milli\kelvin\per\watt}$, dissipatore a \SI{139}{\cubic\metre\per\hour}, centro. La somma è più alta del \SI{55}{\percent} a \SI{1}{\second} e del \SI{17}{\percent} a \SI{10}{\second}, perché nei primi secondi il calore è ancora nel dispositivo e né il contatto né il dissipatore lo portano ancora; da circa \SI{100}{\second} i due calcoli coincidono. Per sovraccarichi da qualche secondo a qualche decina di secondi la catena vale lo sforzo, per quelli più lunghi basta la somma.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Sovratemperatura di giunzione rispetto all'aria in ingresso per unità di potenza dopo un gradino di potenza, in \si{\milli\kelvin\per\watt}: somma delle risposte al gradino, $\Zth(\mathrm{j\text{-}c})+\Rth(\mathrm{c\text{-}h})+\Zth(\mathrm{h\text{-}a})$, e catena della Fig.~\ref{fig:ladders}c. Tiristore dell'esempio raffreddato su un solo lato, $\Rth(\mathrm{c\text{-}h})=\SI{2}{\milli\kelvin\per\watt}$, dissipatore a \SI{139}{\cubic\metre\per\hour}, centro dell'area di contatto.}
+\label{tab:chain}
+\begin{tabular}{S[table-format=4.1]S[table-format=2.1]S[table-format=2.1]S[table-format=2.1]S[table-format=2.1]S[table-format=1.2]}
+\toprule
+{$t$ [s]} & {$\Zth(\mathrm{j\text{-}c})$} & {$\Zth(\mathrm{h\text{-}a})$} & {somma} & {catena} & {somma/catena} \\
+\midrule
+0.1 & 4.0 & 2.2 & 8.2 & 4.0 & 2.04 \\
+0.3 & 6.3 & 3.5 & 11.8 & 6.5 & 1.82 \\
+1 & 9.2 & 6.8 & 18.0 & 11.6 & 1.55 \\
+3 & 10.0 & 12.7 & 24.7 & 18.8 & 1.31 \\
+10 & 10.0 & 25.6 & 37.6 & 32.1 & 1.17 \\
+30 & 10.0 & 39.7 & 51.7 & 48.7 & 1.06 \\
+100 & 10.0 & 51.2 & 63.2 & 62.2 & 1.02 \\
+1000 & 10.0 & 78.6 & 90.6 & 90.6 & 1.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Se si montano due dispositivi, uno per faccia, la sovratemperatura di ciascuna faccia di contatto è quella propria più quella che l'altro dispositivo produce sulla faccia opposta alla sua. A parità di potenza il modello alle differenze finite dà, per dispositivo, \num{1.60} volte il valore al centro del singolo dispositivo a \SI{70}{\cubic\metre\per\hour}, \num{1.51} a \SI{139}{\cubic\metre\per\hour} e \num{1.43} a \SI{279}{\cubic\metre\per\hour} (\numrange{1.48}{1.64} per il valore medio), invece del doppio, perché la resistenza di spreading non raddoppia; il termine dovuto all'altro dispositivo vale \num{58}, \num{40} e \SI{29}{\milli\kelvin\per\watt} alle tre portate. Le reti delle Tab.~\ref{tab:foster} e~\ref{tab:cauer} descrivono un solo dispositivo: il termine dovuto a un secondo non vi è compreso.
 
 \section{Sintesi}\label{sec:summary}
 
@@ -396,20 +506,22 @@ Se si montano due dispositivi, uno per faccia, ciascun dispositivo vede all'inci
 \end{table}
 
 \begin{itemize}
-\item Il dissipatore è un progetto ad aria forzata a canali chiusi; prestazioni utilizzabili richiedono un ventilatore che faccia passare \SIrange{100}{300}{\cubic\metre\per\hour} \emph{attraverso} il dissipatore, a circa \SIrange{17}{95}{\pascal} (stima laminare, un limite inferiore oltre \SI{175}{\cubic\metre\per\hour}).
+\item Il dissipatore è un progetto ad aria forzata a canali chiusi; prestazioni utilizzabili richiedono un ventilatore che faccia passare \SIrange{100}{300}{\cubic\metre\per\hour} \emph{attraverso} il dissipatore, a circa \SIrange{17}{95}{\pascal} (stima laminare, un limite inferiore oltre \SI{175}{\cubic\metre\per\hour}; di più se i tiranti chiudono alcuni canali, Sez.~\ref{sec:sens}).
 \item La resistenza si divide all'incirca a metà tra lo spreading nella piastra (indipendente dalla portata, circa \SI{0.04}{\kelvin\per\watt} al centro) e la convezione. Oltre \SI{200}{\cubic\metre\per\hour} il beneficio di un'ulteriore portata è piccolo.
 \item Con \SI{60}{\kelvin} ammessi tra la faccia di contatto e l'aria in ingresso, la potenza dissipabile è di circa \SIrange{650}{760}{\watt} per il singolo dispositivo nel campo \SIrange{140}{280}{\cubic\metre\per\hour} (valori di progetto della Tab.~\ref{tab:summary}).
-\item Per sovraccarichi più brevi di circa \SI{30}{\second} l'impedenza transitoria non dipende dalla portata; il set di Foster della Tab.~\ref{tab:foster} si può usare direttamente.
-\item La stima andrebbe confermata da una misura su un campione o da dati del costruttore per l'assieme in profilo ``G'', in particolare per il comportamento dei giunti tra moduli.
+\item Per sovraccarichi più brevi di circa \SI{30}{\second} l'impedenza transitoria non dipende dalla portata. La rete di Foster della Tab.~\ref{tab:foster} e la rete di Cauer della Tab.~\ref{tab:cauer} hanno la stessa impedenza; a valle della rete di Cauer del dispositivo si può usare l'una o l'altra, quella di Cauer anche con portata variabile (tramite $R^c_4$) e con temperatura dell'aria in ingresso variabile. Per un gradino di potenza, sommare semplicemente le risposte al gradino di dispositivo e dissipatore è a favore di sicurezza, del \SI{55}{\percent} a \SI{1}{\second} nell'esempio della Tab.~\ref{tab:chain}.
+\item I valori di progetto usano un coefficiente di convezione uniforme; un coefficiente locale con l'aria che si scalda lungo i canali dà il \SIrange{3}{9}{\percent} in più in regime laminare. Il margine del \SI{15}{\percent} copre questa differenza insieme a giunti tra moduli buoni, non a giunti scadenti (Sez.~\ref{sec:sens}).
+\item La stima andrebbe confermata da una misura su un campione o da dati del costruttore per l'assieme in profilo ``G'', in particolare per il comportamento dei giunti tra moduli; la posizione dei fori dei tiranti rispetto ai canali va verificata sul disegno.
 \end{itemize}
 
 \section*{Storia delle revisioni}
 \begin{tabular}{@{}llp{0.7\textwidth}@{}}
 Rev.~0 & settembre 2026 & Prima emissione (solo in inglese). \\
 Rev.~1 & dicembre 2026 & Revisione (Sez.~\ref{sec:conv}, \ref{sec:dp}, \ref{sec:results}, \ref{sec:sens} e \ref{sec:transient}); disegni e grafici rifatti; edizione italiana. \\
+Rev.~2 & dicembre 2026 & Ricontrollo di testo, numeri e script. Nuovo: rete di Cauer, uso delle reti con il dispositivo ed esempio (Sez.~\ref{sec:cauer} e~\ref{sec:use}); controllo incrociato del modello di convezione e tiranti (Sez.~\ref{sec:sens}); due dispositivi per sovrapposizione. Corretto: guadagno delle alette corrugate, resistenza di contatto, osservazioni sui tempi brevi. Grafici in scala di grigi con marker. \\
 \end{tabular}
 
-\begin{thebibliography}{9}
+\begin{thebibliography}{99}
 \bibitem{teertstra1999} P.~Teertstra, M.~M. Yovanovich, J.~R. Culham, ``Analytical forced convection modeling of plate fin heat sinks,'' \emph{Proc.\ 15th IEEE SEMI-THERM Symposium}, San Diego, 1999, pp.~34--41.
 \bibitem{lee1995} S.~Lee, S.~Song, V.~Au, K.~P. Moran, ``Constriction/spreading resistance model for electronics packaging,'' \emph{Proc.\ 4th ASME/JSME Thermal Engineering Joint Conference}, vol.~4, 1995, pp.~199--206.
 \bibitem{shah1978} R.~K. Shah, A.~L. London, \emph{Laminar Flow Forced Convection in Ducts}, Academic Press, New York, 1978.
@@ -417,6 +529,9 @@ Rev.~1 & dicembre 2026 & Revisione (Sez.~\ref{sec:conv}, \ref{sec:dp}, \ref{sec:
 \bibitem{elenbaas1942} W.~Elenbaas, ``Heat dissipation of parallel plates by free convection,'' \emph{Physica}, vol.~9, no.~1, 1942, pp.~1--28.
 \bibitem{incropera} F.~P. Incropera, D.~P. DeWitt, T.~L. Bergman, A.~S. Lavine, \emph{Fundamentals of Heat and Mass Transfer}, 6th ed., Wiley, 2007 (superfici estese, cap.~3; resistenza di contatto, tab.~3.1--3.2; solido semi-infinito, cap.~5).
 \bibitem{simons2004} R.~E. Simons, ``Simple formulas for estimating thermal spreading resistance,'' \emph{Electronics Cooling}, maggio 2004.
+\bibitem{gnielinski1976} V.~Gnielinski, ``New equations for heat and mass transfer in turbulent pipe and channel flow,'' \emph{International Chemical Engineering}, vol.~16, no.~2, 1976, pp.~359--368.
+\bibitem{chs600} D.~Bagnara, \emph{Portata d'aria di un dissipatore per clamp lungo 600~mm con tre dischi press-pack}, Rev.~00, dicembre 2026, \path{research/power_electronics/clamp_heatsink_600mm} in questo repository.
+\bibitem{f2c} D.~Bagnara, \emph{Dalla rete termica di Foster alla rete di Cauer di un dispositivo di potenza}, Rev.~00, novembre 2026, \path{research/power_semiconductor_devices/thermal/foster_to_cauer} in questo repository.
 \end{thebibliography}
 
 %\appendix
@@ -425,7 +540,11 @@ Rev.~1 & dicembre 2026 & Revisione (Sez.~\ref{sec:conv}, \ref{sec:dp}, \ref{sec:
 %\lstinputlisting{py/clamp_heatsink_analytic.py}
 %
 %\section{Script del modello alle differenze finite}\label{app:fd}
-%Lo script richiede Python~3 con NumPy e SciPy (file \path{py/clamp_heatsink_fd.py}); importa lo script analitico e gira in circa tre minuti. Oltre ai risultati delle tabelle da~\ref{tab:sweep} a~\ref{tab:foster} scrive i dati dei grafici delle Figg.~\ref{fig:profiles}, \ref{fig:rth} e~\ref{fig:zth} (file \texttt{figures/*.dat}).
+%Lo script richiede Python~3 con NumPy e SciPy (file \path{py/clamp_heatsink_fd.py}); importa lo script analitico e gira in circa tre minuti. Oltre ai risultati delle Tab.~\ref{tab:sweep}, \ref{tab:joint}, \ref{tab:zth} e~\ref{tab:foster} scrive i dati dei grafici delle Figg.~\ref{fig:profiles}, \ref{fig:rth} e~\ref{fig:zth} (file \texttt{figures/*.dat}), tranne le croci, che vengono dagli script dell'appendice~\ref{app:networks}.
 %\lstinputlisting{py/clamp_heatsink_fd.py}
+%
+%\section{Script delle reti e dei controlli incrociati}\label{app:networks}
+%Lo script \path{py/clamp_heatsink_networks.py} (Python~3 con NumPy) legge i set di Foster scritti dallo script alle differenze finite (\path{py/foster.json}), li converte in reti di Cauer, verifica la conversione e calcola l'esempio della Tab.~\ref{tab:chain}; scrive \path{py/networks.json} e le croci della Fig.~\ref{fig:zth}. I controlli incrociati delle Sez.~\ref{sec:fd}, \ref{sec:sens} e~\ref{sec:transient} (coefficiente di convezione locale, giunti tra moduli, tiranti, due dispositivi, alette corrugate, gradino della temperatura dell'aria in ingresso, mesh e passo temporale) sono in \path{py/clamp_heatsink_xcheck.py}; richiede SciPy e il modello di~\cite{chs600}, e scrive le croci della Fig.~\ref{fig:rth}.
+%\lstinputlisting{py/clamp_heatsink_networks.py}
 
 \end{document}
