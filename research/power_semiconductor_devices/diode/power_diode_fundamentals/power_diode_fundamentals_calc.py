@@ -20,13 +20,16 @@ The script computes every number that this note adds to those of the Lauritzen-M
      overvoltage in a switching leg, trade-off between the base drop and the stored charge, slope of the
      open-circuit voltage decay, a unipolar silicon base for comparison.
 The numbers of the two-charge model, of the conversion of datasheet data and of the worked examples are those of the
-note lauritzen_ma_datasheet_conversion: this document reads lm_conversion_values.tex and the figures of that folder,
-and this script only redraws the figure of the forward characteristic with the symbol N of the emission coefficient
-used here. The module lm_conversion.py and the script lm_conversion_calc.py are imported from that folder, and the
-script warns if the values file found there is not what lm_conversion_calc.py computes now.
+note lauritzen_ma_datasheet_conversion: this document reads lm_conversion_values.tex of that folder. The module
+lm_conversion.py and the script lm_conversion_calc.py are imported from that folder, and the script warns if the values
+file found there is not what lm_conversion_calc.py computes now.
+Every plot of the document is drawn here, in black and white (lmc.bw()): curves told apart by line style and marker,
+data points filled. The five figures taken from that note (waveform, map, inversion, cell, curves) are drawn with the
+functions of lm_conversion_calc.py into the figures folder of this document, so that the note keeps its colour figures;
+the forward characteristic is redrawn here with the symbol N of the emission coefficient used in this document.
 
 Outputs, next to the script: power_diode_fundamentals_results.txt (log), power_diode_fundamentals_values.tex
-(macros \\pd... of the note, read by both language versions), figures/fig_*.pdf (English labels) and
+(macros \\pd... of the note, read by both language versions), figures/fig_*.pdf (English labels, eight figures) and
 figures/fig_*_it.pdf (the same figures with Italian labels). Only numpy, scipy and matplotlib are needed.
 Run:  python power_diode_fundamentals_calc.py"""
 import contextlib, io, math, os, sys, time
@@ -743,7 +746,8 @@ def section_examples(exA, exB):
 
 # ---------------------------------------------------------------- figures
 # Each figure is drawn twice, as in lm_conversion_calc.py: English labels (figures/fig_*.pdf) and Italian labels
-# (figures/fig_*_it.pdf). lmc.L(en, it) returns the label in the current language, lmc.LANG.
+# (figures/fig_*_it.pdf). lmc.L(en, it) returns the label in the current language, lmc.LANG. Black and white (lmc.bw()
+# in main): lmc.curve(k, colour) is the style of the k-th curve of a family, lmc.point(colour) that of a data point.
 def save(fig, name):
     os.makedirs(FIGDIR, exist_ok=True)
     if lmc.LANG == "it":
@@ -758,12 +762,12 @@ def fig_profile(res):
     fig, ax = plt.subplots(1, 2, figsize=(6.5, 2.75), gridspec_kw=dict(wspace=0.36))
     b = ax[0]
     cols = (lmc.RAMP[1], lmc.RAMP[3], lmc.RAMP[5])
-    for (tag, r), col, (xl, off) in zip(res.items(), cols, ((-0.40, (24, 16)), (-0.36, (24, 12)), (-0.42, (16, 6)))):
+    for k, ((tag, r), col, (xl, off)) in enumerate(zip(res.items(), cols, ((-0.40, (24, 16)), (-0.36, (24, 12)), (-0.42, (16, 6))))):
         c = r["ideal"]
         u = np.linspace(-c["beta"], c["beta"], 600)
         y = c["N0"]*profile(u, c["A"], c["C"])/c["pbar"]     # p(x)/mean
-        b.plot(u*c["La"]/W, y, color=col)
-        b.plot([c["xm"]/W], [c["pmin"]/c["pbar"]], "o", ms=2.8, color=col)
+        b.plot(u*c["La"]/W, y, **lmc.curve(k, col))
+        b.plot([c["xm"]/W], [c["pmin"]/c["pbar"]], "o", ms=2.8, zorder=5, **lmc.point(col))
         k = int(np.argmin(np.abs(u*c["La"]/W - xl)))
         lmc.note(b, lmc.loc_num(f"{r['tau']*1e6:g}") + " µs", (u[k]*c["La"]/W, y[k]), off, va="bottom")
     b.axhline(1.0, color=lmc.MUTED, lw=0.6, ls=(0, (4, 3)))
@@ -778,9 +782,9 @@ def fig_profile(res):
     u = np.linspace(-c["beta"], c["beta"], 600)
     x, y = u*c["La"]/W, c["N0"]*profile(u, c["A"], c["C"])
     xe = 0.22
-    b.plot([-0.5 - xe, -0.5, -0.5], [NA_EM, NA_EM, c["pL"]], color=lmc.C_NOM)
-    b.plot(x, y, color=lmc.C_NOM)
-    b.plot([0.5, 0.5, 0.5 + xe], [c["pR"], NA_EM, NA_EM], color=lmc.C_NOM)
+    b.plot([-0.5 - xe, -0.5, -0.5], [NA_EM, NA_EM, c["pL"]], **lmc.curve(0, lmc.C_NOM, marker="None"))
+    b.plot(x, y, **lmc.curve(0, lmc.C_NOM))
+    b.plot([0.5, 0.5, 0.5 + xe], [c["pR"], NA_EM, NA_EM], **lmc.curve(0, lmc.C_NOM, marker="None"))
     b.plot([-0.5, 0.5], [ND, ND], color=lmc.INK, lw=0.9, ls=(0, (4, 2)))
     b.axvline(-0.5, color=lmc.MUTED, lw=0.5, ls=":"); b.axvline(0.5, color=lmc.MUTED, lw=0.5, ls=":")
     b.set_yscale("log"); b.set_ylim(1e13, 6e19); b.set_xlim(-0.5 - xe, 0.5 + xe)
@@ -812,8 +816,8 @@ def fig_vm(res):
     b.plot(beta, 2*beta**2, color=lmc.MUTED, lw=0.8, ls=(0, (4, 3)))
     sel = beta > 1.3
     b.plot(beta[sel], math.sqrt(1 - BM*BM)*math.pi/2*np.exp(beta[sel]), color=lmc.MUTED, lw=0.8, ls=(0, (1, 2)))
-    b.plot(beta, parts[:, 0], color=lmc.C_WEAK, lw=1.0)
-    b.plot(beta, exact, color=lmc.C_NOM)
+    b.plot(beta, parts[:, 0], **lmc.curve(1, lmc.C_WEAK, lw=1.0))
+    b.plot(beta, exact, **lmc.curve(0, lmc.C_NOM))
     for tag, r in res.items():
         c = r["ideal"]
         b.plot([c["beta"]], [c["VM"]/VT], "o", ms=3.5, color=lmc.INK, zorder=5)
@@ -836,9 +840,9 @@ def fig_vm(res):
     es = [conduction(W, ND, J, t, H_EM) for t in taus]
     vj = np.array([c["vj1"] + c["vj2"] for c in cs]); vm = np.array([c["VM"] for c in cs])
     vfe = np.array([e["VF"] for e in es])
-    b.plot(taus*1e6, vj, color=lmc.RAMP[1]); b.plot(taus*1e6, vm, color=lmc.C_WEAK)
-    b.plot(taus*1e6, vfe, color=lmc.INK, lw=0.9, ls=(0, (4, 2)))
-    b.plot(taus*1e6, vj + vm, color=lmc.INK)
+    b.plot(taus*1e6, vj, **lmc.curve(1, lmc.RAMP[1])); b.plot(taus*1e6, vm, **lmc.curve(2, lmc.C_WEAK))
+    b.plot(taus*1e6, vfe, **lmc.curve(0, lmc.INK, lw=0.9, ls=(0, (4, 2)), markevery=(0.075, 0.09)))   # VF dashed, same marker
+    b.plot(taus*1e6, vj + vm, **lmc.curve(0, lmc.INK))
     for tag, r in res.items():
         b.plot([r["tau"]*1e6], [r["ideal"]["VF"]], "o", ms=3.5, color=lmc.INK, zorder=5)
     b.set_xscale("log"); b.set_xlim(taus[0]*1e6, taus[-1]*1e6); b.set_ylim(0, 1.45)
@@ -864,8 +868,8 @@ def fig_forward(exA, exB):
     i = np.linspace(1.0, 2000.0, 800)
     b = ax[0]
     b.plot(i, d["VT0"] + d["RT"]*i, color=lmc.INK, lw=0.9, ls=(0, (4, 2)))
-    for nn, col in ((1.0, lmc.C_WEAK), (2.0, lmc.C_NOM)):
-        b.plot(i, lm.forward_voltage(i, exA["fits"][nn][0], nn, c["VT"], exA["fits"][nn][1]), color=col)
+    for nn, col, k in ((1.0, lmc.C_WEAK, 1), (2.0, lmc.C_NOM, 0)):
+        b.plot(i, lm.forward_voltage(i, exA["fits"][nn][0], nn, c["VT"], exA["fits"][nn][1]), **lmc.curve(k, col))
     b.plot([d["I1"], d["I2"]], [d["VT0"] + d["RT"]*d["I1"], d["VT0"] + d["RT"]*d["I2"]], "o", ms=3.5, color=lmc.INK)
     k = int(np.argmin(np.abs(i - 130)))
     lmc.note(b, "$N$ = 1", (i[k], float(lm.forward_voltage(i[k], exA["fits"][1.0][0], 1.0, c["VT"], exA["fits"][1.0][1]))),
@@ -881,7 +885,7 @@ def fig_forward(exA, exB):
     i = np.linspace(0.2, 200.0, 800)
     b = ax[1]
     b.plot(i, exB["VT0"] + exB["rT"]*i, color=lmc.INK, lw=0.9, ls=(0, (4, 2)))
-    b.plot(i, lm.forward_voltage(i, exB["IS"], exB["n"], c["VT"], exB["RS"]), color=lmc.C_NOM)
+    b.plot(i, lm.forward_voltage(i, exB["IS"], exB["n"], c["VT"], exB["RS"]), **lmc.curve(0, lmc.C_NOM))
     b.plot([p[0] for p in d["VF"]], [p[1] for p in d["VF"]], "o", ms=3.5, color=lmc.INK)
     lmc.note(b, lmc.L("model", "modello") + ", $N$ = " + lmc.loc_num("%.2f" % exB["n"]),
              (150, float(lm.forward_voltage(150.0, exB["IS"], exB["n"], c["VT"], exB["RS"]))), (-10, 14), ha="right")
@@ -912,11 +916,18 @@ def main():
         fo.write("% generated by power_diode_fundamentals_calc.py: do not edit by hand\n")
         for k, v in MAC.items():
             fo.write(f"\\newcommand{{\\pd{k}}}{{{v}}}\n")
+    lmc.bw()                               # every figure in black and white
+    lmc.FIGDIR = FIGDIR                    # the figures of the Lauritzen-Ma note go to this folder, not to that one
     for lang in ("en", "it"):              # figures/fig_*.pdf, then figures/fig_*_it.pdf
         lmc.LANG = lang
         fig_profile(res)
         fig_vm(res)
         fig_forward(exA, exB)
+        lmc.fig_waveform()
+        lmc.fig_map(exA, exB)
+        lmc.fig_inversion(exA, exB)
+        lmc.fig_cell(exA, exB)
+        lmc.fig_curves(exA, exB)
     lmc.LANG = "en"
     # the numbers of Parts III and IV are read from the values file of the Lauritzen-Ma note: check it is current
     stale = []

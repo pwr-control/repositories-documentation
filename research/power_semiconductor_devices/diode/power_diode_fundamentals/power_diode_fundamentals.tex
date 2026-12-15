@@ -7,17 +7,17 @@
 %   lauritzen_ma_datasheet_conversion/....tex          Lauritzen-Ma model and conversion of datasheet data (EN, IT)
 % The three notes stay where they are; Appendix C lists the correspondence of the symbols and what was corrected.
 % pwr-control template (AAA_template_latex_settings). Numbers and figures:
-%   power_diode_fundamentals_calc.py  ->  power_diode_fundamentals_values.tex (macros \pd...), figures/fig_*.pdf
-%   ../lauritzen_ma_datasheet_conversion/lm_conversion_calc.py  ->  lm_conversion_values.tex (macros \lm...),
-%   figures/fig_*.pdf of that folder: this document reads them from there, without copying them
+%   power_diode_fundamentals_calc.py  ->  power_diode_fundamentals_values.tex (macros \pd...), figures/fig_*.pdf (all plots, black and white)
+%   ../lauritzen_ma_datasheet_conversion/lm_conversion_calc.py  ->  lm_conversion_values.tex (macros \lm...), read from that
+%   folder without copying it; the plots of that note used here are drawn again, in black and white, by the script above
 % Compile, from this folder: pdflatex power_diode_fundamentals.tex  (three times, for contents and references)
-% Rev. 00 - November 2026 - first issue
+% Rev. 00 - November 2026 - first issue; Rev. 01 - December 2026 - plots in black and white, compiles with LaTeX 2026-06-01
 \documentclass[10pt,a4paper]{scrartcl}
 \input{../../../../AAA_template_latex_settings/settings}
 % the document sits four levels below the repository root: logo path of settings.tex corrected here
 \rhead{\includegraphics[height=0.75cm]{../../../../AAA_template_latex_settings/pwr-control_logo_doc.png}}
-\rfoot{\small Rev.~00}
-\geometry{left=2.0cm, right=2.0cm}\setlength{\headwidth}{\textwidth}
+\rfoot{\small Rev.~01}
+\geometry{left=2.0cm, right=2.0cm, headheight=25pt, headsep=15pt}\setlength{\headwidth}{\textwidth}   % headheight: the logo needs 24.9pt (fancyhdr warning); headsep 15pt keeps the header where it was, the 24.9pt overflowed the 20pt box into the 20pt headsep
 \usepackage[european resistors, american inductors]{circuitikz}
 \usetikzlibrary{patterns}
 \usepackage[T1]{fontenc}\usepackage{lmodern}   % T1 and Latin Modern: in the PDF accented letters and underscores are real characters (text search and copy) and no font is a bitmap
@@ -104,9 +104,9 @@
 \newcommand{\EFn}{E_\mathrm{Fn}}
 \newcommand{\EFp}{E_\mathrm{Fp}}
 \newcommand{\Erec}{E_\mathrm{rec}}
-\newcommand{\Pp}{p\textsuperscript{+}}
-\newcommand{\Nm}{n\textsuperscript{--}}
-\newcommand{\Np}{n\textsuperscript{+}}
+\newcommand{\Pp}{p{\textsuperscript{+}}}    % the braces are needed with LaTeX 2026-06-01: there \textsuperscript leaves a token after the
+\newcommand{\Nm}{n{\textsuperscript{--}}}   % enclosing group (\check@mathfonts outside its own group, latex2e gh/2199, fixed in 2026-11-01),
+\newcommand{\Np}{n{\textsuperscript{+}}}    % and in a TikZ node that token ends up in the path ("Giving up on this path")
 \newcommand{\cmc}{\si{\centi\metre^{-3}}}
 \newcommand{\Acm}{\si{\ampere\per\centi\metre\squared}}
 \newcommand{\Ocm}{\si{\ohm\centi\metre\squared}}
@@ -124,13 +124,14 @@
 }
 \newcommand{\DocSubtitle}{From the physics of the junction to the reverse recovery: PIN structure, conduction in high injection, charge-control model, Lauritzen--Ma model and conversion of datasheet data into its parameters}
 \newcommand{\DocAuthor}{Davide Bagnara}
-\newcommand{\DocRevision}{00}
-\newcommand{\DocDate}{November 2026}
+\newcommand{\DocRevision}{01}
+\newcommand{\DocDate}{December 2026}
 \newcommand{\DocAbstract}{%
 This document collects in a single treatment, with one notation, three notes on the power diode: the physics of the PIN structure, the derivation of the charge-control model from the continuity equation, and the Lauritzen--Ma model with the conversion of datasheet data into its parameters. The first part recalls the semiconductor physics that is needed (bands, Fermi level and quasi-Fermi levels, transport, lifetime) and the p--n junction, explains why a high-voltage diode has a lightly doped base, and treats the conduction in high injection: ambipolar diffusion equation, catenary profile, stored charge, drop on the modulated base in exact form, forward voltage and recombination in the emitters. The second part treats the dynamics of the charge: the reverse recovery and its datasheet quantities, the charge-control equation, the two-charge model of Lauritzen and Ma and its exact solution on a current ramp, with the peak reverse current in closed form. The third part treats the inverse problem, from the datasheet point to the parameters of the model, with the limits of the conversion and two worked examples checked in a simulated commutation cell. The fourth part links the theory to the device technologies and to the behaviour of the diode in the converter. Where the source notes overlapped, the subject is treated once; where they were imprecise or incomplete, the necessary steps and theoretical clarifications have been added, and they are listed in an appendix. The companion Python scripts reproduce every number and every plot.
 }
 \newcommand{\RevisionHistory}{%
 	00 & November 2026 & First issue. Collects and harmonises the notes \texttt{power\_diode}, \texttt{charge\_control\_model} and \texttt{lauritzen\_ma\_datasheet\_conversion}. & \DocAuthor \\
+	01 & December 2026 & Plots in black and white, the curves told apart by line style and marker; the five plots taken from \texttt{lauritzen\_ma\_datasheet\_conversion} are now drawn by \texttt{power\_diode\_fundamentals\_calc.py}. Fix: the drawings compile with LaTeX 2026-06-01 too. & \DocAuthor \\
 }
 \newcommand{\MetaLabelA}{Project Repository}
 \newcommand{\MetaValueAUrl}{https://github.com/pwr-control/repositories-documentation.git}
@@ -698,7 +699,7 @@ Figure~\ref{fig:profile} shows the profile for the example base ($\wB = \SI{\pdE
 \begin{figure}[htb]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_profile.pdf}
-\caption{Plasma in the example base at \SI{\pdExJ}{\ampere\per\centi\metre\squared}. (a) Profile \eqref{eq:catenary} relative to the mean concentration $\bar p = \tau J/(q\wB)$, for three lifetimes: $d/\La = \pdExSlowBeta$, \pdExMidBeta{} and \pdExFastBeta. The point is the minimum, shifted towards the \Np{} emitter. (b) Concentrations on a logarithmic scale for $\tau = \SI{\pdExMidTau}{\micro\second}$: without injection the base has only the electrons of the doping.}
+\caption{Plasma in the example base at \SI{\pdExJ}{\ampere\per\centi\metre\squared}. (a) Profile \eqref{eq:catenary} relative to the mean concentration $\bar p = \tau J/(q\wB)$, for three lifetimes: $d/\La = \pdExSlowBeta$, \pdExMidBeta{} and \pdExFastBeta. The filled point is the minimum, shifted towards the \Np{} emitter. (b) Concentrations on a logarithmic scale for $\tau = \SI{\pdExMidTau}{\micro\second}$: without injection the base has only the electrons of the doping.}
 \label{fig:profile}
 \end{figure}
 
@@ -762,7 +763,7 @@ Deviation of the textbook form $(3\pi/8)\,\VT\,e^{d/\La}$ & & & $\pdVmHandSgnTwo
 \begin{figure}[htb]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_vm.pdf}
-\caption{(a) Drop on the modulated base in units of $\VT$ against $d/\La$: exact expression \eqref{eq:vm}, its ohmic part alone, thin-base limit \eqref{eq:vmthin} (dashed) and wide-base asymptote \eqref{eq:vmwide} (dotted). The points are the three lifetimes of the example. (b) Example base at \SI{\pdExJ}{\ampere\per\centi\metre\squared} against the lifetime, with ideal emitters: sum of the two junction voltages, drop $\VM$ and forward voltage $\VF$. The forward voltage has a flat minimum around $d = \La$. Dashed, $\VF$ with the recombination in the emitters of Sec.~\ref{sec:emitter}.}
+\caption{(a) Drop on the modulated base in units of $\VT$ against $d/\La$: exact expression \eqref{eq:vm}, its ohmic part alone, thin-base limit \eqref{eq:vmthin} (dashed) and wide-base asymptote \eqref{eq:vmwide} (dotted). The filled points are the three lifetimes of the example. (b) Example base at \SI{\pdExJ}{\ampere\per\centi\metre\squared} against the lifetime, with ideal emitters: sum of the two junction voltages, drop $\VM$ and forward voltage $\VF$. The forward voltage has a flat minimum around $d = \La$. Dashed, $\VF$ with the recombination in the emitters of Sec.~\ref{sec:emitter}.}
 \label{fig:vm}
 \end{figure}
 
@@ -973,7 +974,7 @@ Rectifier diodes for line frequency usually come with the maximum $\Qrr$ and $\I
 
 \begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{../lauritzen_ma_datasheet_conversion/figures/fig_waveform.pdf}
+\includegraphics[width=\textwidth]{figures/fig_waveform.pdf}
 \caption{Turn-off of the two-charge model (Sec.~\ref{sec:model}) on a current ramp ($\rho = \taurr/\tau = \lmFigRho$, $\IF/(a\tau) = \lmFigLam$). (a) Current and datasheet quantities: the triangle of charge $\Irr\ta/2$, the tail of charge $\Irr\taurr$, the straight line through the points A (\SI{90}{\percent}) and B (\SI{25}{\percent}) that defines $\tb$, and the point at \SI{10}{\percent}. (b) The two charges of the model and, dashed, $\tau i$: the middle charge $\qM$ follows the current with a delay, the edge charge $\qE$ reaches zero after the current, and at that instant the junction blocks.}
 \label{fig:waveform}
 \end{figure}
@@ -1386,7 +1387,7 @@ where $W_0$ is the principal branch of the Lambert function, the inverse of $z \
 
 \begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{../lauritzen_ma_datasheet_conversion/figures/fig_map.pdf}
+\includegraphics[width=\textwidth]{figures/fig_map.pdf}
 \caption{Recovery of the model against the normalised slope $a\tau/\IF = 1/\lambda$, for three values of $\rho$. (a) Peak reverse current and (b) recovered charge, with the two asymptotes of the middle curve: the long ramp \eqref{eq:long}, with slope one, and the abrupt commutation \eqref{eq:abrupt}, a constant. (c) Local exponent of the charge against the slope, \eqref{eq:exponents}. The points A and B are the two worked examples of Sec.~\ref{sec:examples} at their datasheet conditions.}
 \label{fig:map}
 \end{figure}
@@ -1653,7 +1654,7 @@ $\Irr$ returned within \SI{5}{\percent} for $\Irr/\IF$ below & \lmRatioFiveHalf 
 
 \begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{../lauritzen_ma_datasheet_conversion/figures/fig_inversion.pdf}
+\includegraphics[width=\textwidth]{figures/fig_inversion.pdf}
 \caption{Error of the long-ramp closed form \eqref{eq:longinv}: the set it gives is put back on the test ramp and (a) its peak current and (b) its charge are compared with the data, against the ratio $\Irr/\IF$ of the datasheet point and for four values of the softness. A and B are the two worked examples.}
 \label{fig:inversion}
 \end{figure}
@@ -1991,7 +1992,7 @@ The table shows four things.
 
 \begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{../lauritzen_ma_datasheet_conversion/figures/fig_cell.pdf}
+\includegraphics[width=\textwidth]{figures/fig_cell.pdf}
 \caption{Simulated commutation cell with the snubber: current and voltage of the diode. The current at the terminals, the diffusion current and the closed form of Sec.~\ref{sec:ramp} (dashed) lie on each other; for diode B, at the peak, the terminal current slightly exceeds the diffusion current (``diffusion part'' in the figure): the difference is the current of the junction capacitance.}
 \label{fig:cell}
 \end{figure}
@@ -2026,8 +2027,8 @@ Diode B behaves in the opposite way. At twice the slope the charge grows from \S
 
 \begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{../lauritzen_ma_datasheet_conversion/figures/fig_curves.pdf}
-\caption{The two sets of Table~\ref{tab:conv} at other slopes, for half, one and twice the forward current of the datasheet test. The point is the datasheet point. For diode A the dashed line is the assumed curve of the datasheet.}
+\includegraphics[width=\textwidth]{figures/fig_curves.pdf}
+\caption{The two sets of Table~\ref{tab:conv} at other slopes, for half, one and twice the forward current of the datasheet test. The filled point is the datasheet point. For diode A the dashed line is the assumed curve of the datasheet.}
 \label{fig:curves}
 \end{figure}
 
@@ -2274,9 +2275,9 @@ For $\beta \ll 1$ the arctangent is equal to its argument and the logarithm to $
 The numbers and the plots of the document are produced by Python scripts, which need NumPy, SciPy and Matplotlib only; the diagrams (Figs.~\ref{fig:bands}--\ref{fig:doubleinj}, \ref{fig:commcell}, \ref{fig:recovery} and~\ref{fig:model}) are drawn in the source.
 \begin{itemize}
 \emergencystretch=3em\raggedright
-\item \texttt{power\_diode\_fundamentals\_calc.py}, in this folder, computes the numbers of Part~I and of the sections that tie the physics to the model: the design of the base for the blocking state, the catenary profile, the drop on the base in exact form and in its approximations, the junction voltages, the recombination in the emitters, the solutions of the charge-control model, the distributed base on a current ramp and, for the two examples, the check of the base width and the peak reverse voltage with the junction capacitance alone. It produces the log \texttt{power\_diode\_fundamentals\_results.txt}, the file \texttt{power\_diode\_fundamentals\_values.tex} with every number quoted as a macro, and the plots of Figs.~\ref{fig:profile}, \ref{fig:vm} and~\ref{fig:forward} in two versions: \texttt{figures/fig\_profile.pdf}, \texttt{fig\_vm.pdf} and \texttt{fig\_forward.pdf}, with English labels, and the same files with the suffix \texttt{\_it}, with Italian labels, for the Italian version of this document (\texttt{power\_diode\_fundamentals\_it.tex}).
+\item \texttt{power\_diode\_fundamentals\_calc.py}, in this folder, computes the numbers of Part~I and of the sections that tie the physics to the model: the design of the base for the blocking state, the catenary profile, the drop on the base in exact form and in its approximations, the junction voltages, the recombination in the emitters, the solutions of the charge-control model, the distributed base on a current ramp and, for the two examples, the check of the base width and the peak reverse voltage with the junction capacitance alone. It produces the log \texttt{power\_diode\_fundamentals\_results.txt}, the file \texttt{power\_diode\_fundamentals\_values.tex} with every number quoted as a macro, and all the plots of the document, in black and white: the curves are told apart by line style and marker, and the filled points are data or worked examples. They are the plots of Figs.~\ref{fig:profile}, \ref{fig:vm} and~\ref{fig:forward} and those taken from the source note (Figs.~\ref{fig:waveform}, \ref{fig:map}, \ref{fig:inversion}, \ref{fig:cell} and~\ref{fig:curves}), drawn with the functions of \texttt{lm\_conversion\_calc.py}; each one in two versions, \texttt{figures/fig\_*.pdf} with English labels and the same files with the suffix \texttt{\_it}, with Italian labels, for the Italian version of this document (\texttt{power\_diode\_fundamentals\_it.tex}).
 \item \texttt{lm\_conversion.py}, in the neighbouring folder \texttt{lauritzen\_ma\_datasheet\_conversion}, is a module with the relations of the two-charge model in SI units: the ramp solution (\texttt{ramp\_recovery}, \texttt{ramp\_peak\_norm}, \texttt{ramp\_exponents}, \texttt{ramp\_waveform}), the conventions of the recovery time (\texttt{trr\_factor}), the other test circuits (\texttt{step\_recovery}, \texttt{sine\_peak}), the conversions (\texttt{lm\_from\_irr\_qrr}, \texttt{lm\_from\_irr\_trr}, \texttt{irr\_from\_qrr\_trr}, \texttt{irr\_from\_qrr\_softness}, \texttt{sensitivities}), the forward fits (\texttt{forward\_tangent}, \texttt{forward\_secant}, \texttt{forward\_points}), the junction capacitance, and the simulation of the commutation cell with the tools to read a waveform as a datasheet would (\texttt{simulate\_cell}, \texttt{measure}). Run as a program it tests the closed forms against a step-by-step integration.
-\item \texttt{lm\_conversion\_calc.py}, in the same folder, holds the data of the two diodes of the examples at its top and produces the numbers of Secs.~\ref{sec:ramp}--\ref{sec:examples} and the plots taken from the source note (Figs.~\ref{fig:waveform}, \ref{fig:map}, \ref{fig:inversion}, \ref{fig:cell} and~\ref{fig:curves}): the log \texttt{lm\_conversion\_results.txt}, the file \texttt{lm\_conversion\_values.tex} and the plots, \texttt{figures/fig\_*.pdf} with English labels and the same files with the suffix \texttt{\_it} with Italian labels. This document reads the values file and the English plots from their folder, without copying them. To convert another diode, replace the data of one of the two dictionaries.
+\item \texttt{lm\_conversion\_calc.py}, in the same folder, holds the data of the two diodes of the examples at its top and produces the numbers of Secs.~\ref{sec:ramp}--\ref{sec:examples}: the log \texttt{lm\_conversion\_results.txt}, the file \texttt{lm\_conversion\_values.tex} and, in colour, the plots of the source note in its folder. This document reads the values file from that folder, without copying it; the plots it takes from that note are drawn again by the first script, in black and white (function \texttt{bw}). To convert another diode, replace the data of one of the two dictionaries.
 \end{itemize}
 The two calculation scripts run in less than a minute. The first imports the two modules of the neighbouring folder, and reports if the values file found there is not up to date.
 

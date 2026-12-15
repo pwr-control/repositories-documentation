@@ -17,6 +17,8 @@ To convert a real diode, replace the parameters below with the data of its datas
 Outputs, next to the script: lm_conversion_results.txt (log), lm_conversion_values.tex (macros \\lm... of the
 note, read by both language versions), figures/fig_*.pdf and figures/fig_*_it.pdf (the same figures with
 Italian labels, for lauritzen_ma_datasheet_conversion_it.tex). Only numpy, scipy and matplotlib are needed (numpy 1.x and 2.x). A few seconds.
+The figures are in colour; bw() switches them to black and white (curves told apart by line style and marker), as
+power_diode_fundamentals_calc.py does for the copies it draws for power_diode_fundamentals.tex.
 Run:  python lm_conversion_calc.py"""
 import math, os, re, time
 from decimal import Decimal, ROUND_HALF_UP
@@ -73,6 +75,42 @@ plt.rcParams.update({
     "ytick.major.width": 0.6, "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.5, "axes.axisbelow": True,
     "axes.spines.top": False, "axes.spines.right": False, "lines.linewidth": 1.3, "legend.frameon": False,
     "savefig.bbox": "tight", "savefig.pad_inches": 0.03})
+# Black and white, switched on by bw(): neutral greys, black curves told apart by line style and open marker, data
+# points filled. The k-th curve of a family takes the k-th line style and marker; the markers are spaced along the
+# curve by a fraction of the axes diagonal, shifted from one curve to the next so that they do not fall on each other.
+BW = False
+BW_LS = ("-", (0, (6, 1.8, 1.4, 1.8)), (0, (1.2, 1.4)), (0, (6, 1.6, 1.2, 1.6, 1.2, 1.6)))   # solid, dash-dot, dotted, dash-dot-dot
+BW_MK = ("o", "s", "^", "D")            # a plain dashed line is left to the reference lines (asymptotes, datasheet lines)
+
+
+def bw():
+    """Draw the figures in black and white."""
+    global BW, INK2, MUTED, GRID, AXIS
+    BW = True
+    INK2, MUTED, GRID, AXIS = "#4d4d4d", "#858585", "#e0e0e0", "#b3b3b3"
+    plt.rcParams.update({"axes.edgecolor": AXIS, "axes.labelcolor": INK2, "xtick.color": INK2, "ytick.color": INK2,
+                         "grid.color": GRID})
+
+
+def curve(k, colour, **kw):
+    """Style of the k-th curve of a family: its colour, or in black and white the k-th line style and open marker."""
+    if not BW:
+        return dict(color=colour, **kw)
+    st = dict(color="black", ls=BW_LS[k], lw=1.0, marker=BW_MK[k], ms=3.4, mfc="white", mec="black", mew=0.7,
+              markevery=(0.03 + 0.028*k, 0.09))
+    st.update(kw)
+    return st
+
+
+def point(colour):
+    """Colour of a data point: black in black and white, where the point is the only filled marker."""
+    return dict(color="black" if BW else colour)
+
+
+def shade(colour, alpha, grey):
+    """Fill of an area: the colour with its transparency, or an opaque grey."""
+    return dict(color=grey) if BW else dict(color=colour, alpha=alpha)
+
 
 LOG, MAC = [], {}
 
@@ -602,16 +640,17 @@ def fig_waveform():
     b = ax[0]
     tri = (x >= 0) & (x <= ta)
     tail = x >= ta
-    b.fill_between(x[tri], y[tri], 0, color=RAMP[0], alpha=0.55, lw=0)
-    b.fill_between(x[tail], y[tail], 0, color=C_4, alpha=0.35, lw=0)
+    b.fill_between(x[tri], y[tri], 0, lw=0, **shade(RAMP[0], 0.55, "#cccccc"))
+    b.fill_between(x[tail], y[tail], 0, lw=0, **shade(C_4, 0.35, "#ebebeb"))
     b.axhline(0, color=AXIS, lw=0.6)
-    b.plot(x, y, color=C_NOM)
     kA, kB = -math.log(0.9), -math.log(0.25)
+    mk = [int(np.argmin(np.abs(x - v))) for v in (-0.5, -0.25, 0.0, 0.25, 0.45, ta + 0.25*trr, ta + 3.5*trr, ta + 4.6*trr)]
+    b.plot(x, y, **curve(0, C_NOM, markevery=mk))      # in black and white, markers clear of A, B and the 10 % point
     xz = ta + lm.trr_factor("line")*trr
     b.plot([ta + kA*trr, xz], [-0.9, 0.0], color=INK, lw=0.8, ls=(0, (4, 2)))
     b.plot([ta + kA*trr, ta + kB*trr], [-0.9, -0.25], "o", ms=3, color=INK)
     x10 = ta + math.log(10)*trr
-    b.plot([x10], [-0.1], "s", ms=3, color=C_WEAK)
+    b.plot([x10], [-0.1], "s", ms=3, **point(C_WEAK))
     b.text(ta + kA*trr - 0.03, -0.92, "A", fontsize=7, ha="right", va="top")
     b.text(ta + kB*trr + 0.035, -0.27, "B", fontsize=7, ha="left", va="top")
     note(b, L("10 % of", "10 % di") + " $I_\\mathrm{rr}$", (x10, -0.1), (10, -16), color=INK)
@@ -636,8 +675,8 @@ def fig_waveform():
     i, qM, qE = lm.ramp_waveform(t, a, IF, tau, TM)
     x = t - t0
     b.axhline(0, color=AXIS, lw=0.6)
-    b.plot(x, qE, color=C_WEAK)
-    b.plot(x, qM, color=C_NOM)
+    b.plot(x, qE, **curve(1, C_WEAK))
+    b.plot(x, qM, **curve(0, C_NOM))
     b.plot(x, tau*i, color=INK2, lw=0.8, ls=(0, (4, 2)))
     b.axvline(0, color=MUTED, lw=0.5, ls=":")
     b.axvline(ta, color=MUTED, lw=0.5, ls=":")
@@ -662,13 +701,13 @@ def fig_map(exA, exB):
     cols = (RAMP[1], RAMP[3], RAMP[5])
     u = np.logspace(-2, 2, 400)                              # a*tau/IF = 1/lam
     fig, ax = plt.subplots(1, 3, figsize=(6.5, 2.55), gridspec_kw=dict(wspace=0.50))
-    ends = [[], []]
-    for rho, col in zip(rhos, cols):
+    ends, lines = [[], []], []
+    for k, (rho, col) in enumerate(zip(rhos, cols)):
         y = lm.ramp_peak_norm(1/u, rho)
         irr, qrr = y*u, (0.5*y*y + rho*y)*u
         e = (1/u)*(1 - rho - y)
         mq = 1 - e/(0.5*y*y + rho*y)
-        ax[0].plot(u, irr, color=col); ax[1].plot(u, qrr, color=col); ax[2].plot(u, mq, color=col)
+        ax[0].plot(u, irr, **curve(k, col)); ax[1].plot(u, qrr, **curve(k, col)); lines += ax[2].plot(u, mq, **curve(k, col))
         ends[0].append(irr[-1]); ends[1].append(qrr[-1])
     rho = rhos[1]                                            # asymptotes of the middle curve
     for b, lo, hi in ((ax[0], (1 - rho)*u, (1 - rho)/rho + 0*u), (ax[1], 0.5*(1 - rho**2)*u, (1 - rho) + 0*u)):
@@ -696,15 +735,19 @@ def fig_map(exA, exB):
         for b, yy, (off, ha, va) in ((ax[0], c["Irr"]/c["IF"], up if lab == "A" else dn),
                                      (ax[1], c["Qrr"]/(c["tau"]*c["IF"]), up if lab == "A" else dn),
                                      (ax[2], mQ, ((-6, -5), "right", "top") if lab == "A" else ((6, 3), "left", "bottom"))):
-            b.plot([uu], [yy], "o", ms=3.5, color=C_WEAK, zorder=5)
+            b.plot([uu], [yy], "o", ms=3.5, zorder=5, **point(C_WEAK))
             b.annotate(lab, (uu, yy), xytext=off, textcoords="offset points", fontsize=7.5, ha=ha, va=va, color=INK)
     ax[0].set_ylabel("$I_\\mathrm{rr}/I_\\mathrm{F}$"); ax[1].set_ylabel("$Q_\\mathrm{rr}/(\\tau I_\\mathrm{F})$")
     ax[2].set_ylabel("$\\partial\\ln Q_\\mathrm{rr}/\\partial\\ln a$")
     ax[0].set_title(L("(a) peak reverse current", "(a) peak reverse current"), loc="left")
     ax[1].set_title(L("(b) recovered charge", "(b) recovered charge"), loc="left")
     ax[2].set_title(L("(c) exponent of the charge", "(c) esponente della carica"), loc="left")
-    ax[2].text(0.97, 0.97, L("$\\rho$ = 0.2,\n0.35, 0.5\n(light to dark)", "$\\rho$ = 0,2;\n0,35; 0,5\n(da chiaro\na scuro)"), transform=ax[2].transAxes, fontsize=7,
-               ha="right", va="top", color=INK2)
+    if BW:
+        ax[2].legend(lines, ["$\\rho$ = " + loc_num(f"{r:g}") for r in rhos], loc="lower left", fontsize=7, handlelength=2.8,
+                     borderaxespad=0.3, labelspacing=0.3)
+    else:
+        ax[2].text(0.97, 0.97, L("$\\rho$ = 0.2,\n0.35, 0.5\n(light to dark)", "$\\rho$ = 0,2;\n0,35; 0,5\n(da chiaro\na scuro)"), transform=ax[2].transAxes, fontsize=7,
+                   ha="right", va="top", color=INK2)
     save(fig, "fig_map")
 
 
@@ -714,11 +757,11 @@ def fig_inversion(exA, exB):
     cols = (RAMP[0], RAMP[2], RAMP[4], RAMP[5])
     q = np.logspace(math.log10(0.03), math.log10(1.0), 120)
     fig, ax = plt.subplots(1, 2, figsize=(6.5, 2.6), sharex=True, sharey=True, gridspec_kw=dict(wspace=0.16))
-    ends = [[], []]
-    for s, col in zip(ss, cols):
+    ends, lines = [[], []], []
+    for k, (s, col) in enumerate(zip(ss, cols)):
         res = np.array([closed_form_back(1/v, s) for v in q])
-        ax[0].plot(q, (res[:, 0] - 1)*100, color=col)
-        ax[1].plot(q, (res[:, 1] - 1)*100, color=col)
+        lines += ax[0].plot(q, (res[:, 0] - 1)*100, **curve(k, col))
+        ax[1].plot(q, (res[:, 1] - 1)*100, **curve(k, col))
         ends[0].append((res[-1, 0] - 1)*100); ends[1].append((res[-1, 1] - 1)*100)
     for b in ax:
         b.set_xscale("log"); b.set_xlim(q[0], q[-1]); b.set_ylim(-80, 4)
@@ -732,13 +775,17 @@ def fig_inversion(exA, exB):
         v = c["Irr"]/c["IF"]
         iI, qQ, _, _ = closed_form_back(1/v, c["rec"]["s"])
         for b, yy in ((ax[0], (iI - 1)*100), (ax[1], (qQ - 1)*100)):
-            b.plot([v], [yy], "o", ms=3.5, color=C_WEAK, zorder=5)
+            b.plot([v], [yy], "o", ms=3.5, zorder=5, **point(C_WEAK))
             b.annotate(lab, (v, yy), xytext=(-5, -4), textcoords="offset points", fontsize=7.5, ha="right", va="top")
     ax[0].set_ylabel(L("error of the returned value (%)", "errore del valore restituito (%)"))
     ax[0].set_title(L("(a) peak reverse current", "(a) peak reverse current"), loc="left")
     ax[1].set_title(L("(b) recovered charge", "(b) recovered charge"), loc="left")
-    ax[0].text(0.04, 0.08, L("softness $s$ = 0.5, 1, 2, 4\n(light to dark)", "softness $s$ = 0,5; 1; 2; 4\n(da chiaro a scuro)"), transform=ax[0].transAxes, fontsize=7,
-               ha="left", va="bottom", color=INK2)
+    if BW:
+        ax[0].legend(lines, ["$s$ = " + loc_num(f"{v:g}") for v in ss], loc="lower left", fontsize=7, handlelength=2.8,
+                     borderaxespad=0.3, labelspacing=0.3, title="softness", title_fontsize=7, alignment="left")
+    else:
+        ax[0].text(0.04, 0.08, L("softness $s$ = 0.5, 1, 2, 4\n(light to dark)", "softness $s$ = 0,5; 1; 2; 4\n(da chiaro a scuro)"), transform=ax[0].transAxes, fontsize=7,
+                   ha="left", va="bottom", color=INK2)
     save(fig, "fig_inversion")
 
 
@@ -748,9 +795,9 @@ def fig_forward(exA, exB):
     i = np.linspace(1.0, 2000.0, 800)
     b = ax[0]
     b.plot(i, d["VT0"] + d["RT"]*i, color=INK, lw=0.9, ls=(0, (4, 2)))
-    for nn, col in ((1.0, C_WEAK), (2.0, C_NOM)):
+    for nn, col, k in ((1.0, C_WEAK, 1), (2.0, C_NOM, 0)):
         ISs, RSs = exA["fits"][nn][0], exA["fits"][nn][1]
-        b.plot(i, lm.forward_voltage(i, ISs, nn, c["VT"], RSs), color=col)
+        b.plot(i, lm.forward_voltage(i, ISs, nn, c["VT"], RSs), **curve(k, col))
     b.plot([d["I1"], d["I2"]], [d["VT0"] + d["RT"]*d["I1"], d["VT0"] + d["RT"]*d["I2"]], "o", ms=3.5, color=INK)
     k = int(np.argmin(np.abs(i - 130)))
     note(b, "$n$ = 1", (i[k], float(lm.forward_voltage(i[k], exA["fits"][1.0][0], 1.0, c["VT"], exA["fits"][1.0][1]))),
@@ -766,7 +813,7 @@ def fig_forward(exA, exB):
     i = np.linspace(0.2, 200.0, 800)
     b = ax[1]
     b.plot(i, exB["VT0"] + exB["rT"]*i, color=INK, lw=0.9, ls=(0, (4, 2)))
-    b.plot(i, lm.forward_voltage(i, exB["IS"], exB["n"], c["VT"], exB["RS"]), color=C_NOM)
+    b.plot(i, lm.forward_voltage(i, exB["IS"], exB["n"], c["VT"], exB["RS"]), **curve(0, C_NOM))
     b.plot([p[0] for p in d["VF"]], [p[1] for p in d["VF"]], "o", ms=3.5, color=INK)
     note(b, L("model", "modello") + ", $n$ = " + loc_num("%.2f" % exB["n"]), (150, float(lm.forward_voltage(150.0, exB["IS"], exB["n"], c["VT"], exB["RS"]))),
          (-10, 14), ha="right")
@@ -789,8 +836,8 @@ def fig_cell(exA, exB):
         x = (s["t"][sel] - t0)*us
         b = ax[0, col]
         b.axhline(0, color=AXIS, lw=0.6)
-        b.plot(x, s["i"][sel], color=C_NOM)
-        b.plot(x, s["i_dif"][sel], color=C_WEAK, lw=1.0)
+        b.plot(x, s["i"][sel], **curve(0, C_NOM))
+        b.plot(x, s["i_dif"][sel], **curve(1, C_WEAK, lw=1.0))
         tc = np.linspace(lo, hi, 1500)
         ic, _, _ = lm.ramp_waveform(tc - (t0 - c["IF"]/m["a"]), m["a"], c["IF"], c["tau"], c["TM"])
         b.plot((tc - t0)*us, ic, color=INK, lw=0.8, ls=(0, (4, 2)))
@@ -808,12 +855,12 @@ def fig_cell(exA, exB):
             note(b, L("diffusion part", "parte di diffusione"), (x[kx], s["i_dif"][sel][kx]), (24, -16))
         b = ax[1, col]
         b.axhline(-ex["d"]["VR"], color=MUTED, lw=0.7, ls=(0, (4, 3)))
-        b.plot(x, s["v"][sel], color=C_NOM)
+        b.plot(x, s["v"][sel], **curve(0, C_NOM))
         b.set_ylabel(L("diode voltage (V)", "tensione del diodo (V)"))
         b.set_xlabel(L("time from the current zero", "tempo dallo zero della corrente") + f" ({unit})")
         b.set_xlim(x[0], x[-1])
-        b.annotate("$-V_\\mathrm{R}$", (x[-1], -ex["d"]["VR"]), xytext=(-2, 3), textcoords="offset points", fontsize=7,
-                   ha="right", va="bottom", color=INK2)
+        b.annotate("$-V_\\mathrm{R}$", (x[-1], -ex["d"]["VR"]), xytext=(-2, -3) if BW else (-2, 3), textcoords="offset points",
+                   fontsize=7, ha="right", va="top" if BW else "bottom", color=INK2)   # black and white: below the line, clear of the markers
     save(fig, "fig_cell")
 
 
@@ -824,14 +871,14 @@ def fig_curves(exA, exB):
         d, c = ex["d"], ex["c"]
         a = c["a"]*np.logspace(math.log10(span[0]), math.log10(span[1]), 200)
         ends = [[], []]
-        for f, cc in zip((0.5, 1.0, 2.0), cols):
+        for k, (f, cc) in enumerate(zip((0.5, 1.0, 2.0), cols)):
             y = lm.ramp_peak_norm(c["IF"]*f/(a*c["tau"]), c["rec"]["rho"])
             irr = y*a*c["tau"]
             qrr = (0.5*y*y + c["rec"]["rho"]*y)*a*c["tau"]**2
-            ax[0, col].plot(a/1e6, qrr*1e6, color=cc); ax[1, col].plot(a/1e6, irr, color=cc)
+            ax[0, col].plot(a/1e6, qrr*1e6, **curve(k, cc)); ax[1, col].plot(a/1e6, irr, **curve(k, cc))
             ends[0].append(qrr[-1]*1e6); ends[1].append(irr[-1])
-        ax[0, col].plot([c["a"]/1e6], [c["Qrr"]*1e6], "o", ms=3.5, color=C_WEAK, zorder=5)
-        ax[1, col].plot([c["a"]/1e6], [c["Irr"]], "o", ms=3.5, color=C_WEAK, zorder=5)
+        ax[0, col].plot([c["a"]/1e6], [c["Qrr"]*1e6], "o", ms=3.5, zorder=5, **point(C_WEAK))
+        ax[1, col].plot([c["a"]/1e6], [c["Irr"]], "o", ms=3.5, zorder=5, **point(C_WEAK))
         if "Q_EXP" in d:
             ad = np.array(d["Q_RANGE"])
             ax[0, col].plot(ad/1e6, d["QRR"]*(ad/c["a"])**d["Q_EXP"]*1e6, color=INK, lw=0.9, ls=(0, (4, 2)))
