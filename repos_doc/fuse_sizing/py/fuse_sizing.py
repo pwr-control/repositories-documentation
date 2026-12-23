@@ -11,8 +11,8 @@ Simscape gave is read from ../matlab: fuse_example_output.txt (printed by fuse_e
 runs.txt; it is compared with the results of this script and used in the figures and in the tables.
 
 Written files: ../values.tex (the numbers of the text), ../figures/fig_*.pdf, results.txt (the results and the
-checks). It needs numpy, scipy and matplotlib; about a minute. By default the library is looked for next to this
-repository.
+checks). It needs numpy, scipy and matplotlib; about a minute. By default the library is the clone that holds this
+folder, for the copy of the guide in library/documentation, or else the one next to this repository.
 """
 import argparse
 import importlib.util
@@ -137,6 +137,12 @@ def by_hand(E, Ip, In, U_arc, th=0.0, dt=1e-6):
 
 
 # ============================================================================================== 4. the block
+def find_library():
+    """Root of the clone of the library: the one that holds this folder, or the one next to this repository."""
+    up = os.path.normpath(os.path.join(ROOT, '..', '..', '..'))
+    return up if os.path.isdir(os.path.join(up, 'library', 'foundation')) else os.path.join(up, 'library')
+
+
 def load_check(library):
     path = os.path.join(library, 'library', 'foundation', 'semiconductors', '+fuse', 'check_fuse.py')
     if not os.path.exists(path):
@@ -553,7 +559,7 @@ def compare_with_matlab(say, h, g, b, bm, p):
 
 def main():
     ap = argparse.ArgumentParser(description='Numbers and figures of fuse_sizing.tex')
-    ap.add_argument('--library', default=os.path.join(ROOT, '..', '..', '..', 'library'),
+    ap.add_argument('--library', default=find_library(),
                     help='root of a clone of pwr-control/library')
     cf, default = load_check(ap.parse_args().library)
     os.makedirs(FIG, exist_ok=True)

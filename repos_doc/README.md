@@ -98,9 +98,9 @@ Groups: [Electrical machines and their control](#electrical-machines-and-their-c
   also held older material on the induction machine and had the title of `im_mpc_ekf`; it is in
   the git history, and its figures were the same files that are in `im_mpc_ekf/figures/`.
 - The same sources are also in `library/library/documentation/` of the library repository, so
-  that the models and the block masks can link the PDFs: `cllc_dcx`, `grid_forming_following_afe`,
-  `single_phase_afe_power_decoupling`, `single_phase_grid_tied_inverter_analysis`,
-  `solid_state_transformers`, `three_phase_dab`.
+  that the models and the block masks can link the PDFs: `cllc_dcx`, `fuse_sizing`,
+  `grid_forming_following_afe`, `single_phase_afe_power_decoupling`,
+  `single_phase_grid_tied_inverter_analysis`, `solid_state_transformers`, `three_phase_dab`.
 - `parallel_of_gfms` is not copied: the init of the model puts this folder on the MATLAB path when
   this repository sits next to `grid-forming`, and the model opens the PDF from its annotation
   "Design note".

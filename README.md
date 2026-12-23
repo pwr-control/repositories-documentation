@@ -7,10 +7,11 @@ Open-source documentation for the public repositories of the project:
 [grid-forming](https://github.com/pwr-control/grid-forming) and
 [advanced-control-engineering](https://github.com/pwr-control/advanced-control-engineering).
 The documents of the SST project (`repos_doc/solid_state_transformers`, `repos_doc/cllc_dcx`,
-`repos_doc/single_phase_grid_tied_inverter_analysis`) and the note on the grid-forming and
-grid-following AFE blocks (`repos_doc/grid_forming_following_afe`) are also kept, with the same
-sources, in `library/library/documentation/` of the library repository, so that the Simulink
-models can link their PDFs (the AFE note is the Help of the two block masks). The design note of the
+`repos_doc/single_phase_grid_tied_inverter_analysis`), the note on the grid-forming and
+grid-following AFE blocks (`repos_doc/grid_forming_following_afe`) and the guide of the Simscape
+block `fuse` (`repos_doc/fuse_sizing`) are also kept, with the same sources, in
+`library/library/documentation/` of the library repository, so that the Simulink models can link
+their PDFs (the AFE note is the Help of the two block masks). The design note of the
 model `grid-forming/parallel_of_GFMs` (`repos_doc/parallel_of_gfms`) is not copied: the init of the
 model puts that folder on the MATLAB path when this repository sits next to `grid-forming`, and the
 model opens the PDF from its annotation "Design note".
