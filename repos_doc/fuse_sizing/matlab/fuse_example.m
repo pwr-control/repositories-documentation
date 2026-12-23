@@ -45,10 +45,10 @@ I = [46 27 15.9 12.3 10.75 9.25 8.5 7.9 7.1 6.5 6.15 5.95 5.3 4.55 3.85 3.15 2.6
 p = fuse.fuse_fit(In, I2t_pre, K*I2t_tot, E, P, t, I);
 fprintf('\nParameters of the block (p)\n');
 fprintf('  In    = %g A\n  R     = %.3g Ohm\n', p.In, p.R);
-fprintf('  a     = [%s]\n', strtrim(sprintf('%.4g ', p.a)));
-fprintf('  tau   = [%s] s\n', strtrim(sprintf('%.4g ', p.tau)));
+fprintf('  a     = [%s]\n', strtrim(sprintf('%.3g ', p.a)));
+fprintf('  tau   = [%s] s\n', strtrim(sprintf('%.3g ', p.tau)));
 fprintf('  U_arc = %.0f V\n', p.U_arc);
-fprintf('  largest error of the fit %.1f %% of the current\n', 100*p.err);
+fprintf('  largest error of the fit: %.1f %% of the current\n', 100*p.err);
 
 %% 4. Model, short circuits, comparison
 mdl = 'fuse_example_model';
@@ -58,17 +58,16 @@ smallest.block = run_model(mdl, Emin, Ipmin, pf, f, angle, 0.03);
 largest.hand   = by_hand(E, Ip, pf, f, angle, t, I, 0.85*U_peak);
 largest.block  = run_model(mdl, E, Ip, pf, f, angle, 0.012);
 
-fprintf('\nLargest fault: %.0f V, %.2f kA\n%34s %10s %10s\n', E, Ip/1e3, '', 'by hand', 'block');
-compare('  melting time [ms]', 1e3, largest, 'tm');
-compare('  current at the melting [kA]', 1e-3, largest, 'im');
-compare('  end of the arc [ms]', 1e3, largest, 'tc');
-compare('  pre-arcing I2t [kA^2*s]', 1e-3, largest, 'W_pre');
-compare('  total I2t [kA^2*s]', 1e-3, largest, 'W_tot');
-fprintf('%-34s %10s %10.1f\n', '  energy of the arc [kJ]', '', 1e-3*largest.block.E_arc);
+fprintf('\nLargest fault: %.0f V, %.2f kA\n%-34s %10s %10s\n', E, Ip/1e3, '', 'by hand', 'block');
+compare('  melting time [ms]', '%10.2f', 1e3, largest, 'tm');
+compare('  current at the melting [kA]', '%10.1f', 1e-3, largest, 'im');
+compare('  end of the arc [ms]', '%10.2f', 1e3, largest, 'tc');
+compare('  pre-arcing I2t [1000 A^2*s]', '%10.0f', 1e-3, largest, 'W_pre');
+compare('  total I2t [1000 A^2*s]', '%10.0f', 1e-3, largest, 'W_tot');
 limit = I2t_scr*sqrt(min(largest.hand.tc/10e-3, 1));                 % shorter than 10 ms: less I2t
-fprintf('%-34s %10.0f\n', '  limit of the thyristor [kA^2*s]', 1e-3*limit);
+fprintf('%-34s %10.0f\n', '  limit of the thyristor', 1e-3*limit);
 fprintf('\nSmallest fault: %.0f V, %.2f kA\n', Emin, Ipmin/1e3);
-compare('  melting time [ms]', 1e3, smallest, 'tm');
+compare('  melting time [ms]', '%10.2f', 1e3, smallest, 'tm');
 if usejava('desktop')
     show(largest, limit);
     open_system(mdl);
@@ -117,18 +116,18 @@ function build_model(mdl)
     new_system(mdl);
     lib = 'fl_lib/Electrical/Electrical ';
     source = add_block([lib 'Sources/AC Voltage Source'], [mdl '/Source'], 'amp', 'Epk', 'shift', 'angle', ...
-        'frequency', 'f', 'Position', [100 160 140 200]);
-    r = add_block([lib 'Elements/Resistor'], [mdl '/R'], 'R', 'R', 'Position', [200 80 240 100]);
-    l = add_block([lib 'Elements/Inductor'], [mdl '/L'], 'l', 'L', 'Position', [300 80 340 100]);
+        'frequency', 'f', 'Position', [140 160 180 200]);
+    r = add_block([lib 'Elements/Resistor'], [mdl '/R'], 'R', 'R', 'Position', [230 80 270 100]);
+    l = add_block([lib 'Elements/Inductor'], [mdl '/L'], 'l', 'L', 'Position', [320 80 360 100]);
     load_system('fuse_lib');
     b = find_system('fuse_lib', 'SearchDepth', 1, 'Type', 'block');
     x = add_block(b{1}, [mdl '/Fuse'], 'In', 'p.In', 'R', 'p.R', 'a', 'p.a', 'tau', 'p.tau', ...
-        'U_arc', 'p.U_arc', 'Position', [400 60 460 120]);
-    g = add_block([lib 'Elements/Electrical Reference'], [mdl '/Reference'], 'Position', [160 280 180 300]);
-    c = add_block('nesl_utility/Solver Configuration', [mdl '/Solver'], 'Position', [60 280 100 310]);
-    s = add_block('nesl_utility/PS-Simulink Converter', [mdl '/M_ps'], 'Position', [520 20 550 40]);
+        'U_arc', 'p.U_arc', 'Position', [420 60 480 120]);
+    g = add_block([lib 'Elements/Electrical Reference'], [mdl '/Reference'], 'Position', [150 300 170 320]);
+    c = add_block('nesl_utility/Solver Configuration', [mdl '/Solver'], 'Position', [50 75 90 105]);
+    s = add_block('nesl_utility/PS-Simulink Converter', [mdl '/M_ps'], 'Position', [530 20 560 40]);
     add_block('simulink/Sinks/To Workspace', [mdl '/M'], 'VariableName', 'M', 'SaveFormat', 'Structure With Time', ...
-        'Position', [600 15 660 45]);
+        'Position', [610 15 670 45]);
     left  = @(q) subsref(get_param(q, 'PortHandles'), substruct('.', 'LConn'));
     right = @(q) subsref(get_param(q, 'PortHandles'), substruct('.', 'RConn'));
     [fp, fn, fM] = fuse_ports(x);
@@ -138,13 +137,12 @@ function build_model(mdl)
     connect(left(source), left(r));
     connect(right(r), left(l));
     connect(right(l), fp);
+    connect(right(source), ref(1));
     connect(fn, right(source));
-    connect(ref(1), right(source));
-    connect(sol(1), right(source));
+    connect(sol(1), left(source));
     connect(fM, left(s));
     connect('M_ps/1', 'M/1');
     set_param(mdl, 'Solver', 'daessc', 'RelTol', '1e-5', 'MaxStep', '1e-5');
-    Simulink.BlockDiagram.arrangeSystem(mdl);
 end
 
 function [hp, hn, hM] = fuse_ports(blk)
@@ -183,15 +181,15 @@ function d = run_model(mdl, E, Ip, pf, f, angle, tstop)
     d.E_arc = d.M(end, 7);
 end
 
-function compare(what, k, r, x)
-    fprintf('%-34s %10.2f %10.2f\n', what, k*r.hand.(x), k*r.block.(x));
+function compare(what, form, k, r, x)
+    fprintf(['%-34s ' form ' ' form '\n'], what, k*r.hand.(x), k*r.block.(x));
 end
 
 function show(r, limit)
 %SHOW  Current, voltage and heating of the fuse, I2t against the limit of the thyristor.
     figure('Name', 'fuse_example');
     x = 1e3*r.block.t;
-    name = {'current [kA]', 'voltage [kV]', 'heating, melts at 1', 'I^2t [kA^2s]'};
+    name = {'current [kA]', 'voltage [kV]', 'heating, melts at 1', 'I^2t [1000 A^2s]'};
     y = [1e-3*r.block.M(:, 2), 1e-3*r.block.M(:, 3), r.block.M(:, 4), 1e-3*r.block.M(:, 5)];
     for k = 1:4
         subplot(4, 1, k);
