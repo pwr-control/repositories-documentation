@@ -1,0 +1,778 @@
+% =============================================================
+%  How to size a fuse for semiconductors: seven steps by hand, and the Simscape block fuse
+%  pwr-control documentation - compile with pdflatex (twice) from inside this folder:
+%      pdflatex fuse_sizing.tex && pdflatex fuse_sizing.tex
+%  The numbers and the rows of the tables (values.tex) and the figures (figures/*.pdf) are written by
+%  py/fuse_sizing.py (numpy, scipy, matplotlib; about half a minute), which also reads what Simscape gave
+%  from matlab/. The listings are taken from matlab/fuse_example.m and from its printed output.
+% =============================================================
+\documentclass[11pt,a4paper]{scrartcl}
+\input{../../AAA_template_latex_settings/settings}
+\input{values}
+
+\usepackage{listings,textcomp}
+\usepackage[european,straightvoltages]{circuitikz}
+
+\newcommand{\ped}[1]{_{\mathrm{#1}}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\str}[1]{\texttt{\textquotesingle#1\textquotesingle}}
+\newcommand{\kIt}[1]{\mbox{\SI{#1e3}{\ampere\squared\second}}}	% I2t in 1000 A^2 s
+\newcommand{\step}[1]{\textbf{Step~#1}}
+\newcommand{\plus}[1]{\mbox{$+$\SI{#1}{\percent}}}
+\renewcommand{\tabularxcolumn}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}{>{\centering\arraybackslash}p{2.1cm}}
+\setlength{\emergencystretch}{3em}
+\lstset{language=Matlab, basicstyle=\ttfamily\scriptsize\setstretch{1.2}, columns=fullflexible, keepspaces=true,
+	breaklines=true, showstringspaces=false, upquote=true, commentstyle=\color{black!55}, frame=single, rulecolor=\color{black!35},
+	backgroundcolor=\color{black!3}, framesep=5pt, xleftmargin=6pt, xrightmargin=6pt, aboveskip=8pt, belowskip=8pt}
+
+% ---------------- document metadata (read by the title page) ----------------
+\newcommand{\DocCategory}{Tutorial and User Guide}
+\newcommand{\DocField}{Power Electronics and Control Systems}
+
+\newcommand{\DocTitle}{%
+	{\fontsize{20}{24}\selectfont\bfseries How to size a fuse for semiconductors} \\[16pt]
+	{\fontsize{16}{20}\selectfont\bfseries Seven steps by hand, and the Simscape block \code{fuse}}
+}
+
+\newcommand{\DocSubtitle}{%
+	One example from the first step to the last, a thyristor rectifier at \SI{\vUn}{\volt}, solved by hand and with the block of \code{pwr-control/library}.
+}
+
+\newcommand{\DocAuthor}{Davide Bagnara}
+\newcommand{\DocRevision}{00}
+\newcommand{\DocDate}{December 2026}
+
+\newcommand{\DocAbstract}{%
+	When a thyristor fails, the short-circuit current also flows through healthy thyristors. A fuse for semiconductors must stop it before they are destroyed. The first part of this guide explains in simple words what such a fuse does, what its datasheet says and how to choose it in seven steps: voltage, load current, overload, short-circuit current, $I^2t$ of the datasheet, melting and arc in the real circuit, last checks. The second part explains the block \code{fuse} for Simscape: how it works, how to find its parameters from the datasheet, how to use it in a model, and what it does not do. In the example only one fuse out of eight fits, and the block and the calculation by hand agree. The fuses of this guide, called FX, do not exist: their curves are invented, with the shape and the size of those of real fuses.
+}
+
+\newcommand{\RevisionHistory}{%
+	00 & December 2026 & First issue. & \DocAuthor \\
+}
+
+\newcommand{\MetaLabelA}{Project Repository}
+\newcommand{\MetaValueAUrl}{https://github.com/pwr-control/library.git}
+\newcommand{\MetaValueALabel}{library.git (foundation/semiconductors/+fuse)}
+
+\newcommand{\MetaLabelB}{Framework}
+\newcommand{\MetaValueB}{MATLAB/Simulink/Simscape, Python}
+
+\begin{document}
+
+\input{../../AAA_template_latex_settings/titlepage}
+
+\tableofcontents
+\listoffigures
+\listoftables
+\newpage
+
+\begin{spacing}{1.5}
+
+% =============================================================
+\section*{Nomenclature}
+\addcontentsline{toc}{section}{Nomenclature}
+
+\begingroup
+\renewcommand{\arraystretch}{1.05}
+\rowcolors{2}{tableShade}{white}
+\begin{longtable}{@{} l p{0.80\linewidth} @{}}
+	\toprule
+	\textbf{Symbol} & \textbf{Meaning} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Symbol} & \textbf{Meaning} \\
+	\midrule
+	\endhead
+	\bottomrule
+	\endfoot
+	\bottomrule
+	\endlastfoot
+	$I\ped{n}$, $U\ped{n}$ & rated current and rated voltage of the fuse, RMS \\
+	$E$ & working voltage: the highest voltage that the fuse has to break, RMS \\
+	$I\ped{p}$ & prospective current: the current without the fuse, RMS value of its a.c. part \\
+	$I^2t$ & integral of the square of the current over the time \\
+	$t\ped{m}$, $t\ped{c}$ & time of the melting and of the end of the arc, from the start of the fault \\
+	$U\ped{arc}$ & constant arc voltage used in the calculation and in the block \\
+	$\hat{u}\ped{arc}$ & peak arc voltage of the datasheet \\
+	$K$ & factor of the total $I^2t$ for a working voltage below the rated one \\
+	$K\ped{t}$ & derating factor for the temperature of the air around the fuse \\
+	$I\ped{TSM}$ & peak of the largest \SI{10}{\milli\second} half-wave of current that a thyristor can withstand \\
+	$V\ped{RRM}$ & repetitive peak reverse voltage of a thyristor \\
+	$v\ped{cc}$ & short-circuit voltage of the transformer, per unit of its rated voltage \\
+	$I\ped{k3}$, $I\ped{k2}$ & short-circuit current of the three lines and between two lines, RMS \\
+	$a_k$, $\tau_k$, $x_k$ & cell $k$ of the block: heating at $I\ped{n}$ after a long time, time constant, heating \\
+	$w$ & heating of the fuse element in the block; the fuse melts at $w = 1$ \\
+	$I_0$ & load current of the block before the start of the simulation, RMS \\
+	aR & class of the fuses that protect semiconductors against short circuits only \\
+	RMS & root mean square \\
+\end{longtable}
+\addtocounter{table}{-1}
+\endgroup
+
+% =============================================================
+\section{Introduction}
+\label{sec:intro}
+
+A thyristor or a diode that fails becomes a short circuit. In a few milliseconds the current grows to many times its normal value, and it also flows through semiconductors that are still healthy. A circuit breaker is too slow to save them. A fuse for semiconductors, class aR \cite{iec60269}, melts in a few milliseconds and stops the current in time.
+
+This guide has two parts:
+\begin{itemize}
+	\item Sections~\ref{sec:fuse} to~\ref{sec:sizing} explain what a fuse does, what its datasheet says and how to choose it by hand, in seven steps, with one example: a thyristor rectifier at \SI{\vUn}{\volt}.
+	\item Sections~\ref{sec:block} to~\ref{sec:limits} explain the block \code{fuse} of \code{pwr-control/library} \cite{library} for Simscape: how it works, where its parameters come from and how to use it. The same example is solved again with the block.
+\end{itemize}
+
+\textbf{The fuses of this guide do not exist.} They are called FX and their data are invented, with the shape and the size of those of real fuses of this kind. Use them to learn the method. For a real project take the numbers from the datasheets of the real fuse and of the real semiconductor.
+
+A fuse of class aR protects against short circuits only. Overloads that last seconds or minutes must be stopped by something else, for example by the control of the converter.
+
+% =============================================================
+\section{What a fuse does in a short circuit}
+\label{sec:fuse}
+
+Figure~\ref{fig:fault} shows a short circuit with a fuse. There are three phases.
+
+\textbf{Melting.} The current heats the fuse element, a thin strip of silver. Until the element melts, the fuse is only a very small resistance, and the current is the same as without the fuse. The current without the fuse, dashed in the figure, is called \emph{prospective current}; its value is the RMS value of its a.c. part.
+
+\textbf{Arc.} The element has melted and an arc burns in its place, inside the sand of the fuse. The arc has a voltage $u\ped{arc}$ that acts against the current. In a circuit with resistance $R$, inductance $L$ and source voltage $u$:
+\begin{equation}
+	L \, \frac{\mathrm{d}i}{\mathrm{d}t} = u - R\,i - u\ped{arc}
+	\label{eq:arc}
+\end{equation}
+When the arc voltage is higher than the source voltage, the current goes down. In this way the fuse stops the current before it reaches its natural peak.
+
+\textbf{Open.} The current reaches zero, the arc goes out and the fuse stays open.
+
+\begin{figure}[!htb]
+	\centering
+	\includegraphics{figures/fig_fault.pdf}
+	\caption{Short circuit with a fuse: current, voltage of the fuse and $I^2t$. Example of Section~\ref{sec:sizing}, fuse FX-1000}
+	\label{fig:fault}
+\end{figure}
+
+The short circuit is so fast that the heat has no time to leave, neither from the fuse element nor from the thyristor. Then the temperature depends only on the integral of the square of the current:
+\begin{equation}
+	I^2t = \int i^2 \, \mathrm{d}t
+	\label{eq:i2t}
+\end{equation}
+The same current flows in the fuse and in the thyristor, so the $I^2t$ is the same for both. The datasheet of the thyristor says how much $I^2t$ it can withstand. The datasheet of the fuse says how much $I^2t$ it lets through. This is the idea of the whole sizing: \textbf{the fuse must let through less $I^2t$ than the thyristor can withstand}.
+
+The $I^2t$ of the fuse has two parts: the \emph{pre-arcing} $I^2t$, until the element melts, and the \emph{arc} $I^2t$, while the arc burns. Their sum is the \emph{total} $I^2t$, also called clearing $I^2t$. The thyristor carries the total.
+
+% =============================================================
+\section{What the datasheet says}
+\label{sec:datasheet}
+
+Table~\ref{tab:datasheet} lists the data that the sizing needs, with the values of the fuse FX-1000. Table~\ref{tab:family} has the whole family.
+
+\begin{table}[!htb]
+	\centering
+	\caption{Data of a fuse for semiconductors: the example of FX-1000}
+	\label{tab:datasheet}
+	\renewcommand{\arraystretch}{1.5}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{\linewidth}{@{} l l X @{}}
+		\toprule
+		\textbf{Quantity} & \textbf{FX-1000} & \textbf{What it means} \\
+		\midrule
+		Rated voltage $U\ped{n}$ & \SI{1000}{\volt} a.c. & the fuse can break the current up to this voltage \\
+		Rated current $I\ped{n}$ & \SI{1000}{\ampere} & load current that it carries all the time, in the conditions of the datasheet \\
+		Breaking capacity & \SI{200}{\kilo\ampere} & largest short-circuit current that it can break \\
+		Pre-arcing $I^2t$ & \kIt{210} & $I^2t$ that melts the element in a very short time, from cold \\
+		Total $I^2t$ & \kIt{1300} & largest $I^2t$ let through in the test at the rated voltage \\
+		Factor $K$ & Figure~\ref{fig:voltage}, left & at a lower voltage the total $I^2t$ is lower: multiply it by $K$ \\
+		Peak arc voltage $\hat{u}\ped{arc}$ & Figure~\ref{fig:voltage}, right & highest voltage of the arc; it depends on the working voltage \\
+		Time-current curve & Figure~\ref{fig:curves} & how long a constant current takes to melt the fuse \\
+		Power loss at $I\ped{n}$ & \SI{190}{\watt} & heat to take out of the cabinet \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\begin{table}[!htb]
+	\centering
+	\caption{The family FX, \SI{1000}{\volt} a.c., class aR (invented data)}
+	\label{tab:family}
+	\renewcommand{\arraystretch}{1.35}
+	\rowcolors{4}{tableShade}{white}
+	\begin{tabular}{@{} l r r r r @{}}
+		\toprule
+		\textbf{Fuse} & \textbf{Pre-arcing $I^2t$} & \textbf{Total $I^2t$} & \textbf{Total $I^2t$} & \textbf{Power loss} \\
+		& & at \SI{1000}{\volt} & at \SI{\vEmax}{\volt} & at $I\ped{n}$ \\
+		& (\SI{e3}{\ampere\squared\second}) & (\SI{e3}{\ampere\squared\second}) & (\SI{e3}{\ampere\squared\second}) & (\si{\watt}) \\
+		\midrule
+		\rowsFamily
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+	\centering
+	\includegraphics{figures/fig_curves.pdf}
+	\caption{Time-current curves of the family FX (invented data)}
+	\label{fig:curves}
+\end{figure}
+
+\begin{figure}[!htb]
+	\centering
+	\includegraphics{figures/fig_voltage.pdf}
+	\caption{Effect of the working voltage: factor $K$ of the total $I^2t$, and peak arc voltage (invented data)}
+	\label{fig:voltage}
+\end{figure}
+
+Three things to know about the time-current curve:
+\begin{itemize}
+	\item It is valid for a \textbf{constant} RMS current and for a fuse that starts from cold. The current of a short circuit is not constant: \step{6} explains how to use the curve in that case.
+	\item Both scales are logarithmic. Between two points interpolate on the logarithms.
+	\item In the dotted part the fuse melts, but it may not be able to break the current. A fuse of class aR must never melt there.
+\end{itemize}
+
+% =============================================================
+\section{Sizing, step by step}
+\label{sec:sizing}
+
+\subsection{The example}
+
+A six-pulse thyristor rectifier feeds a d.c. load of \SI{\vId}{\ampere}. A few times a day the load takes \SI{\vIdOv}{\ampere} for one minute. There is one fuse in each line (Figure~\ref{fig:circuit}). Table~\ref{tab:data} has the data.
+
+\begin{figure}[!htb]
+	\centering
+	\begin{circuitikz}[scale=0.80, transform shape, font=\small, >=Latex, line width=0.5pt]
+		\ctikzset{bipoles/length=1.1cm}
+		\draw (-2.3,-1.9) rectangle (0.3,1.9);
+		\node[align=center] at (-1,0) {transformer\\\SI{\vS}{\kilo\volt\ampere}\\\SI{\vUn}{\volt}\\$v\ped{cc}$ = \SI{\vVcc}{\percent}};
+		% the path of the short circuit, under the drawing
+		\draw[line width=5pt, black!22, line cap=round, line join=round] (0.3,0) -- (7.2,0) -- (7.2,4.2) -- (5,4.2) -- (5,1.2) -- (0.3,1.2);
+		% lines and fuses
+		\draw (0.3,1.2) to[fuse, l=$F_a$] (4,1.2) -- (5,1.2);
+		\draw (0.3,0) to[fuse, l=$F_b$] (4,0) -- (7.2,0);
+		\draw (0.3,-1.2) to[fuse, l=$F_c$] (4,-1.2) -- (9.4,-1.2);
+		% bridge
+		\draw (5,1.2) to[Ty] (5,4.2);
+		\draw (7.2,0) -- (7.2,1.2) to[Ty, l_=$T_3$] (7.2,4.2);
+		\draw (9.4,-1.2) -- (9.4,1.2) to[Ty, l_=$T_5$] (9.4,4.2);
+		\draw (5,-4.2) to[Ty, l_=$T_4$] (5,-1.4) -- (5,1.2);
+		\draw (7.2,-4.2) to[Ty, l_=$T_6$] (7.2,-1.4) -- (7.2,0);
+		\draw (9.4,-4.2) to[Ty, l_=$T_2$] (9.4,-1.4) -- (9.4,-1.2);
+		\draw (5,4.2) -- (12.2,4.2) (5,-4.2) -- (12.2,-4.2);
+		\draw (12.2,4.2) -- (12.2,1.1) (12.2,-1.1) -- (12.2,-4.2);
+		\draw[fill=white] (11.3,-1.1) rectangle (13.1,1.1);
+		\node[align=center] at (12.2,0) {d.c. load\\\SI{\vId}{\ampere}};
+		\foreach \x/\y in {5/1.2, 7.2/0, 9.4/-1.2, 7.2/4.2, 9.4/4.2, 7.2/-4.2, 9.4/-4.2} \fill (\x,\y) circle (2.2pt);
+		% the failed thyristor and the direction of the current
+		\draw[line width=1.4pt] (4.55,2.25) -- (5.45,3.15) (4.55,3.15) -- (5.45,2.25);
+		\node[left, align=right] at (4.45,2.7) {$T_1$ has failed:\\short circuit};
+		\draw[-{Latex[length=3.2mm]}, line width=1pt] (3.3,0) -- (4.3,0);
+		\draw[-{Latex[length=3.2mm]}, line width=1pt] (6.6,4.2) -- (5.6,4.2);
+		\draw[-{Latex[length=3.2mm]}, line width=1pt] (4.4,1.2) -- (3.4,1.2);
+	\end{circuitikz}
+	\caption{The rectifier of the example. The grey line is the path of the short circuit when $T_1$ has failed and $T_3$ is fired}
+	\label{fig:circuit}
+\end{figure}
+
+\begin{table}[!htb]
+	\centering
+	\caption{Data of the example}
+	\label{tab:data}
+	\renewcommand{\arraystretch}{1.45}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{\linewidth}{@{} l X @{}}
+		\toprule
+		\textbf{Item} & \textbf{Data} \\
+		\midrule
+		Transformer & \SI{\vS}{\kilo\volt\ampere}, \SI{\vUn}{\volt}, \SI{50}{\hertz}, $v\ped{cc}$ = \SI{\vVcc}{\percent} with a tolerance of \SI{\pm 10}{\percent} \cite{iec60076}, load losses \SI{1}{\percent} \\
+		Network & voltage \SI{\pm 10}{\percent}, short-circuit power at least \SI{\vSkMin}{\mega\volt\ampere} \\
+		Load & \SI{\vId}{\ampere} d.c.; \SI{\vIdOv}{\ampere} d.c. for \SI{\vTov}{\second}, a few times a day \\
+		Air around the fuses & \SI{\vTamb}{\celsius} \\
+		Thyristor & $V\ped{RRM}$ = \SI{\vVrrm}{\volt}, $I\ped{TSM}$ = \SI{\vItsm}{\kilo\ampere} (half-wave of \SI{10}{\milli\second}, hot junction) \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\textbf{Which short circuit?} Thyristor $T_1$ fails and becomes a short circuit. When $T_3$ is fired, the current flows from line $b$ to line $a$ through $T_3$ and $T_1$. $T_3$ is healthy, and the fuse must save it. With a small firing angle, this short circuit starts close to the zero of the voltage between the two lines. This is the worst moment, because the first wave of current is then the largest.
+
+There are two fuses on the path, $F_a$ and $F_b$. One of them can melt before the other, so \textbf{each fuse must be able to do the job alone}. We calculate with one fuse.
+
+A short circuit of the d.c. terminals gives a larger current, \SI{\vIkThree}{\kilo\ampere} in each line, but there each fuse works against a lower voltage. In the example its $I^2t$ is a little smaller, by \SI{\vDCless}{\percent}, so we follow the short circuit between two lines. In your project check both.
+
+\subsection{Step 1: voltage}
+
+Take the highest voltage that the fuse has to break. Here it is the voltage between two lines, with the network at \plus{10}:
+\begin{equation}
+	E = 1.1 \cdot \SI{\vUn}{\volt} = \SI{\vEmax}{\volt}
+\end{equation}
+The rated voltage of the fuse must be at least $E$. A fuse for \SI{690}{\volt} is not enough; the FX fuses are for \SI{1000}{\volt}.
+
+\subsection{Step 2: load current}
+
+Calculate the RMS current of the fuse. In the line of a six-pulse rectifier:
+\begin{equation}
+	I = \sqrt{2/3} \cdot \SI{\vId}{\ampere} = \SI{\vIline}{\ampere}
+\end{equation}
+The rated current of a fuse is valid in the conditions of the datasheet. In warmer air the fuse carries less current, and the manufacturer gives a factor $K\ped{t}$ for it. Here $K\ped{t}$ = \num{\vKt} at \SI{\vTamb}{\celsius}, so that
+\begin{equation}
+	I\ped{n} \ge \frac{I}{K\ped{t}} = \frac{\SI{\vIline}{\ampere}}{\num{\vKt}} = \SI{\vInMin}{\ampere}
+\end{equation}
+The first rating of Table~\ref{tab:family} above this value is FX-1000. There are other factors, for the section of the busbars, the speed of the cooling air, the altitude and the frequency \cite{eaton}; here they are all equal to 1.
+
+If the load goes on and off all day, the fuse element gets tired. For such cyclic loads the guide of Eaton \cite{eaton} asks for more margin: the current that the fuse can carry, with all the factors, must be at least \num{1.6} times the load current.
+
+\subsection{Step 3: overload}
+
+Read on the time-current curve the current that melts the fuse in the time of the overload. FX-1000 melts in \SI{\vTov}{\second} at \SI{\vIsixty}{\ampere}. The overload must stay well below this value. The guide of Eaton \cite{eaton} gives these limits for overloads longer than one second:
+\begin{itemize}
+	\item \SI{80}{\percent} of the melting current, if the overload happens less than once a month;
+	\item \SI{70}{\percent}, if it happens less than twice a week;
+	\item \SI{60}{\percent}, if it happens several times a day.
+\end{itemize}
+In the example the overload is $\sqrt{2/3} \cdot \SI{\vIdOv}{\ampere} = \SI{\vIov}{\ampere}$, several times a day. The limit is \SI{60}{\percent} of \SI{\vIsixty}{\ampere}, that is \SI{\vIovLim}{\ampere}. FX-1000 passes.
+
+\subsection{Step 4: short-circuit current}
+
+The rated current of the transformer is $I\ped{tr} = \SI{\vS}{\kilo\volt\ampere} / (\sqrt{3} \cdot \SI{\vUn}{\volt}) = \SI{\vItr}{\ampere}$. The short circuit between two lines is $\sqrt{3}/2$ times the one of the three lines, $I\ped{k3} = I\ped{tr}/v\ped{cc}$. Calculate two values:
+\begin{itemize}
+	\item the \textbf{largest}, with the voltage at \plus{10}, $v\ped{cc}$ at \SI{-10}{\percent} and a very strong network. It is the worst case for the thyristor:
+	\begin{equation}
+		I\ped{p} = \frac{\sqrt{3}}{2} \cdot \SI{\vItr}{\ampere} \cdot \frac{1.1}{0.9 \cdot 0.06} = \SI{\vIkMax}{\kilo\ampere}
+	\end{equation}
+	\item the \textbf{smallest}, with the opposite tolerances and the weakest network. It is the worst case for the fuse, which melts later:
+	\begin{equation}
+		I\ped{p} = \frac{\sqrt{3}}{2} \cdot \SI{\vItr}{\ampere} \cdot \frac{0.9}{1.1 \cdot 0.06 + \SI{1}{\mega\volt\ampere}/\SI{\vSkMin}{\mega\volt\ampere}} = \SI{\vIkMin}{\kilo\ampere}
+	\end{equation}
+\end{itemize}
+You also need the power factor of the short circuit: load losses over $v\ped{cc}$, here $0.01/0.06 = 1/6$. The figures and the script call the two cases largest and smallest \emph{fault}.
+
+\subsection{Step 5: \texorpdfstring{$I^2t$}{I2t} of the datasheet}
+
+\textbf{Thyristor.} The datasheet gives $I\ped{TSM}$ for a half-wave of \SI{10}{\milli\second} and a hot junction. Its $I^2t$ is
+\begin{equation}
+	(I^2t)_{10} = \frac{I\ped{TSM}^2}{2} \cdot \SI{10}{\milli\second} = \kIt{\vLim}
+\end{equation}
+A shorter pulse has less time to spread its heat, so the thyristor withstands less $I^2t$. A common rule for pulses below \SI{10}{\milli\second} is \cite{vishay, infineon}
+\begin{equation}
+	(I^2t)_{t} = (I^2t)_{10} \cdot \sqrt{\frac{t}{\SI{10}{\milli\second}}}
+	\label{eq:root}
+\end{equation}
+
+\textbf{Fuse.} Multiply the total $I^2t$ of the datasheet by the factor $K$ of the working voltage. At \SI{\vEmax}{\volt} Figure~\ref{fig:voltage} gives $K$ = \num{\vK}, and for FX-1000
+\begin{equation}
+	\num{\vK} \cdot \kIt{1300} = \kIt{\vDsTot}
+\end{equation}
+
+Now there are two limits, and Figure~\ref{fig:window} shows them together. \step{2} asks for a \emph{large} fuse, at least \SI{\vInMin}{\ampere}. The thyristor asks for a \emph{small} one, with less than \kIt{\vLim}. Of the eight ratings only FX-1000 is between the two limits.
+
+\begin{figure}[!htb]
+	\centering
+	\includegraphics{figures/fig_window.pdf}
+	\caption{The window for the rated current: only FX-1000 fits}
+	\label{fig:window}
+\end{figure}
+
+\subsection{Step 6: the short circuit in your circuit}
+
+The $I^2t$ of the datasheet comes from a test with another circuit. Now calculate what happens in yours.
+
+\textbf{Do not read the melting time on the curve at the prospective current.} At \SI{\vIkMax}{\kilo\ampere} the curve of FX-1000 says \SI{\vWrong}{\milli\second}, but the current of a short circuit starts from zero and needs some milliseconds to grow. The guides of the manufacturers \cite{eaton} use another method:
+\begin{enumerate}
+	\item Calculate the current without the fuse. When the short circuit starts at the zero of the voltage:
+	\begin{equation}
+		i(t) = \sqrt{2}\, I\ped{p} \left[ \sin(\omega t - \varphi) + \sin\varphi \cdot \mathrm{e}^{-t/T} \right], \qquad T = \frac{\tan\varphi}{\omega}
+	\end{equation}
+	with $\cos\varphi$ equal to the power factor. Here $\varphi$ = \ang{\vPhi} and $T$ = \SI{\vTdc}{\milli\second}.
+	\item At each instant calculate the RMS value of the current \emph{from the start of the short circuit}:
+	\begin{equation}
+		I\ped{RMS}(t) = \sqrt{\frac{1}{t} \int_0^t i^2 \, \mathrm{d}t}
+	\end{equation}
+	\item Compare it with the time-current curve at the same time $t$. \textbf{The fuse melts when the two meet.} The integral at that instant is the pre-arcing $I^2t$.
+	\item Then the arc starts. Go on with Equation~\ref{eq:arc}, step by step, until the current is zero:
+	\begin{equation}
+		i(t + \Delta t) = i(t) + \frac{\Delta t}{L} \left[ u(t) - R\,i(t) - U\ped{arc} \right]
+	\end{equation}
+	The voltage of a real arc is not constant. As a first guess use a constant value, \num{\vRule} times the peak arc voltage of the datasheet at the working voltage. Here $U\ped{arc}$ = $\num{\vRule} \cdot \SI{\vUpk}{\volt}$ = \SI{\vUhand}{\volt}. Compared with the datasheets of four real fuses for \SI{1250}{\volt}, this rule gives the total $I^2t$ within \SI{5}{\percent} at the rated voltage, and up to \SI{25}{\percent} too much at half of it, which is on the safe side.
+\end{enumerate}
+
+A spreadsheet is enough. The circuit has $L$ = \SI{\vL}{\micro\henry} and $R$ = \SI{\vR}{\milli\ohm}, which come from $E/I\ped{p}$ and from the power factor. Table~\ref{tab:fault} has some rows, and Figure~\ref{fig:melting} shows how the RMS value meets the curve. The table was calculated with very small steps; with one row every \SI{0.1}{\milli\second} the total $I^2t$ is \kIt{\vSheet}, \SI{2}{\percent} more.
+
+\begin{table}[!htb]
+	\centering
+	\caption{FX-1000 in the largest short circuit, \SI{\vEmax}{\volt} and \SI{\vIkMax}{\kilo\ampere}, by hand}
+	\label{tab:fault}
+	\renewcommand{\arraystretch}{1.3}
+	\rowcolors{4}{tableShade}{white}
+	\begin{tabular}{@{} r l r r r r @{}}
+		\toprule
+		\textbf{Time} & \textbf{Phase} & \textbf{Current} & \textbf{RMS from} & \textbf{Curve of} & \textbf{$I^2t$} \\
+		& & & \textbf{the start} & \textbf{FX-1000} & \\
+		(\si{\milli\second}) & & (\si{\kilo\ampere}) & (\si{\kilo\ampere}) & (\si{\kilo\ampere}) & (\SI{e3}{\ampere\squared\second}) \\
+		\midrule
+		\rowsFault
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+	\centering
+	\includegraphics{figures/fig_melting.pdf}
+	\caption{The fuse melts when the RMS value of the current from the start of the fault meets the time-current curve}
+	\label{fig:melting}
+\end{figure}
+
+FX-1000 melts after \SI{\vHtm}{\milli\second}, at \SI{\vHim}{\kilo\ampere}. The arc ends after \SI{\vHtc}{\milli\second}. The total $I^2t$ is \kIt{\vHtot}. For a pulse of this length Equation~\ref{eq:root} allows \kIt{\vHlim}, so the thyristor survives, with a margin of \SI{\vHmargin}{\percent}.
+
+The smallest short circuit, \SI{\vIkMin}{\kilo\ampere} at \SI{\vEmin}{\volt}, melts the fuse after \SI{\vGtm}{\milli\second}. This is far from the dotted part of the curve, so the fuse can break it.
+
+\subsection{Step 7: last checks}
+
+\begin{itemize}
+	\item \textbf{Arc voltage.} The arc voltage also reaches the other semiconductors. Its peak, \SI{\vUpk}{\volt}, must be below their $V\ped{RRM}$, \SI{\vVrrm}{\volt}. It is.
+	\item \textbf{Breaking capacity.} \SI{200}{\kilo\ampere} is far above the largest short circuit.
+	\item \textbf{Power loss.} At \SI{\vIline}{\ampere} each fuse gives about $\SI{190}{\watt} \cdot (\vIline/1000)^2$ = \SI{\vLoss}{\watt} of heat. Take it into account in the cooling of the cabinet.
+\end{itemize}
+
+\subsection{The result}
+
+Table~\ref{tab:result} compares FX-1000 with the ratings just below and just above. FX-900 is too small for the load. FX-1100 lets through too much $I^2t$. FX-1000 is the right one.
+
+\begin{table}[H]
+	\centering\setstretch{1}
+	\caption{Three ratings, step by step ($I^2t$ in \SI{e3}{\ampere\squared\second}, currents in \si{\ampere})}
+	\label{tab:result}
+	\renewcommand{\arraystretch}{1.5}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{\linewidth}{@{} c X C C C @{}}
+		\toprule
+		\textbf{Step} & \textbf{Condition} & \textbf{FX-900} & \textbf{FX-1000} & \textbf{FX-1100} \\
+		\midrule
+		\rowsResult
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Sometimes no rating fits. Then there are four ways out:
+\begin{itemize}
+	\item \textbf{One fuse for each thyristor}, six instead of three. Each fuse carries \SI{\vIthy}{\ampere} instead of \SI{\vIline}{\ampere}, so FX-710 is enough, with only \kIt{\vDsThy}.
+	\item \textbf{Two equal fuses in parallel.} Each one carries half the current, so the pair has \emph{four} times the $I^2t$ of one fuse. Two FX-630 let through \kIt{\vDsPair}, one FX-1250 \kIt{\vDsBig}. In the example the two FX-630 would also fit.
+	\item \textbf{Better cooling.} In cooler air, or with a fan, a smaller rating carries the same load.
+	\item \textbf{A thyristor with a higher $I\ped{TSM}$.}
+\end{itemize}
+
+% =============================================================
+\section{The block \texorpdfstring{\code{fuse}}{fuse}}
+\label{sec:block}
+
+The block does in Simscape what \step{6} does by hand. It has two electrical terminals, \code{p} and \code{n}, and one output with the measurements, \code{M}. It works in the same way for both directions of the current.
+
+\subsection{How it works}
+
+The block has three states (Figure~\ref{fig:states}), the same three phases of Section~\ref{sec:fuse}.
+
+\begin{figure}[!htb]
+	\centering
+	\begin{tikzpicture}[font=\small, >=Latex, box/.style={draw, rounded corners=3pt, align=center, minimum width=3.7cm, minimum height=1.75cm}]
+		\node[box] (a) at (0,0) {\textbf{INTACT}\\$v = R\,i$\\the heating $w$ grows};
+		\node[box] (b) at (6.1,0) {\textbf{ARCING}\\$|v| = U\ped{arc}$\\the current goes down};
+		\node[box] (c) at (12.2,0) {\textbf{OPEN}\\$i = 0$\\for good};
+		\draw[->] (a) -- node[above] {$w = 1$} node[below] {melting} (b);
+		\draw[->] (b) -- node[above] {$i = 0$} node[below] {end of the arc} (c);
+	\end{tikzpicture}
+	\caption{The three states of the block}
+	\label{fig:states}
+\end{figure}
+
+\textbf{Intact.} The fuse is a resistance $R$. Its element is modelled by $n$ small cells. Each cell is heated by the square of the current and cools down with its own time constant:
+\begin{equation}
+	\tau_k \, \frac{\mathrm{d}x_k}{\mathrm{d}t} = a_k \left( \frac{i}{I\ped{n}} \right)^2 - x_k, \qquad w = \sum_{k=1}^{n} x_k
+\end{equation}
+The fuse melts when $w$ reaches 1. The fast cells, with time constants of milliseconds, decide what happens in a short circuit. The slow ones, with time constants of minutes, decide what happens in an overload.
+
+\textbf{Arcing.} The block holds the constant voltage $U\ped{arc}$ against the current. The circuit around it does the rest, as in Equation~\ref{eq:arc}.
+
+\textbf{Open.} Only a very small leakage current is left.
+
+\subsection{Parameters from the datasheet}
+\label{sec:fit}
+
+Table~\ref{tab:parameters} lists the parameters of the block. You do not have to find $a$, $\tau$ and $U\ped{arc}$ by hand: the function \code{fuse.fuse\_fit} does it from the datasheet. These are the lines of the example:
+
+\noindent\begin{minipage}{\linewidth}
+\lstinputlisting[firstline=33, lastline=45]{matlab/fuse_example.m}
+\end{minipage}
+
+\begin{table}[!htb]
+	\centering
+	\caption{Parameters of the block}
+	\label{tab:parameters}
+	\renewcommand{\arraystretch}{1.45}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{\linewidth}{@{} l l X l @{}}
+		\toprule
+		\textbf{Name} & \textbf{Unit} & \textbf{Meaning} & \textbf{From} \\
+		\midrule
+		\code{In} & \si{\ampere} & rated current $I\ped{n}$ & \code{p.In} \\
+		\code{R} & \si{\ohm} & resistance: power loss at $I\ped{n}$ over $I\ped{n}^2$ & \code{p.R} \\
+		\code{a} & -- & heating of the cells at $I\ped{n}$ after a long time & \code{p.a} \\
+		\code{tau} & \si{\second} & time constants of the cells & \code{p.tau} \\
+		\code{I0} & \si{\ampere} & load current for a long time before the start; 0 for a cold fuse & your load \\
+		\code{U\_arc} & \si{\volt} & arc voltage at the working voltage & \code{p.U\_arc} \\
+		\code{R\_arc} & \si{\ohm} & slope resistance of the arc & default \\
+		\code{Goff} & \si{\per\ohm} & conductance of the open fuse & default \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+What the function does:
+\begin{itemize}
+	\item It looks for the cells that melt at the right time. For FX-1000 the largest error on the current is \SI{\vFit}{\percent}.
+	\item It repeats the test of the datasheet, with a power factor of \num{0.15}, several currents and several starting instants. $U\ped{arc}$ is the voltage that gives the total $I^2t$ of the datasheet at the working voltage. This is better than the rule of \num{\vRule} times the peak: for FX-1000 the result is \SI{\vUarc}{\volt} instead of \SI{\vUhand}{\volt}.
+\end{itemize}
+
+Give the function the \textbf{total $I^2t$ at the working voltage}, already multiplied by $K$. If the working voltage changes, run it again. For the curve take about twenty points, from \SI{1}{\milli\second} or less to \SI{100}{\second} or more, with at least five points between 1 and \SI{10}{\milli\second}, where the curve bends.
+
+\subsection{Two ways to fit the melting}
+\label{sec:choice}
+
+A few cells cannot follow at the same time the curve, which is for constant currents, and the method of \step{6}, which is for short circuits. So \code{fuse\_fit} has two choices (Figure~\ref{fig:choices}):
+\begin{itemize}
+	\item \str{short}, the default, is for the \textbf{protection of semiconductors}. In a short circuit the block follows \step{6} within \SI{\vShortSc}{\percent} of the current. With a \emph{constant} current it follows the curve from \SI{40}{\milli\second} on; for shorter times it needs up to \SI{\vShortMax}{\percent} more current than the curve.
+	\item \str{curve} is to see if the fuse \textbf{survives a pulse}, for example the inrush current of a transformer. The block follows every point of the curve, but in a short circuit it melts too early, at a current \SIrange{\vCurveLo}{\vCurveHi}{\percent} lower. It would promise a protection that is not there: do not use it for \step{6}.
+\end{itemize}
+This line uses the second choice:
+\begin{lstlisting}
+p = fuse.fuse_fit(In, I2t_pre, K*I2t_tot, E, P, t, I, [], 'curve');
+\end{lstlisting}
+
+\begin{figure}[!htb]
+	\centering
+	\includegraphics{figures/fig_choices.pdf}
+	\caption{The two choices of \code{fuse\_fit}, for FX-1000: (a) against the time-current curve, (b) against the method of Step~6}
+	\label{fig:choices}
+\end{figure}
+
+\subsection{How to use it in your model}
+\label{sec:use}
+
+\begin{enumerate}
+	\item Get \code{pwr-control/library} and add the folder \path{library/foundation/semiconductors} to the MATLAB path.
+	\item Open \code{fuse\_lib} and drag the block into your model. The file was built with MATLAB R2026b. For another release build it again, from the same folder: \code{ssc\_build fuse}.
+	\item Put the block in series with the semiconductor or in the line. The direction does not matter.
+	\item Run \code{fuse\_fit} and write \code{p.In}, \code{p.R}, \code{p.a}, \code{p.tau} and \code{p.U\_arc} in the dialog of the block, or use this line, with the name of your model instead of \code{mdl}:
+\begin{lstlisting}
+set_param('mdl/Fuse', 'In', 'p.In', 'R', 'p.R', 'a', 'p.a', 'tau', 'p.tau', 'U_arc', 'p.U_arc')
+\end{lstlisting}
+	\item Check that the circuit has its real inductance. It is the $L$ of Equation~\ref{eq:arc}, and it decides how long the arc lasts.
+	\item Read the output \code{M} (Table~\ref{tab:outputs}) with a \emph{PS-Simulink Converter}. If you do not need it, leave it unconnected.
+	\item If the fuse is hot when the short circuit starts, write the load current in \code{I0}. To check the protection of the thyristor leave it at 0: a cold fuse melts later and lets through more $I^2t$.
+\end{enumerate}
+
+\begin{table}[!htb]
+	\centering
+	\caption{The output \code{M}}
+	\label{tab:outputs}
+	\renewcommand{\arraystretch}{1.45}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{\linewidth}{@{} l l X @{}}
+		\toprule
+		\textbf{Signal} & \textbf{Unit} & \textbf{Meaning} \\
+		\midrule
+		\code{M(1)} & -- & state: 0 intact, 1 arcing, 2 open \\
+		\code{M(2)} & \si{\ampere} & current from \code{p} to \code{n} \\
+		\code{M(3)} & \si{\volt} & voltage between \code{p} and \code{n} \\
+		\code{M(4)} & -- & heating $w$; the fuse melts at 1 \\
+		\code{M(5)} & \si{\ampere\squared\second} & $I^2t$ of the last half-wave of current: compare it with the limit of the thyristor \\
+		\code{M(6)} & \si{\ampere\squared\second} & arc part of the $I^2t$; \code{M(5)-M(6)} is the pre-arcing part \\
+		\code{M(7)} & \si{\joule} & energy of the arc \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\textbf{Solver.} With a variable step use \code{daessc} with a maximum step of about \SI{10}{\micro\second}. With a fixed step use the local solver of the block \emph{Solver Configuration} (backward Euler). Table~\ref{tab:steps} shows that the result does not change much up to \SI{50}{\micro\second}. The thyristors of your model may need a smaller step than the fuse.
+
+\begin{table}[!htb]
+	\centering
+	\caption{Effect of the step: FX-1000 in the largest short circuit, in Simscape}
+	\label{tab:steps}
+	\renewcommand{\arraystretch}{1.35}
+	\rowcolors{3}{tableShade}{white}
+	\begin{tabular}{@{} l r r r r @{}}
+		\toprule
+		\textbf{Step} & \textbf{Melting} & \textbf{End of the arc} & \textbf{Total $I^2t$} & \textbf{Difference} \\
+		& (\si{\milli\second}) & (\si{\milli\second}) & (\SI{e3}{\ampere\squared\second}) & (\si{\percent}) \\
+		\midrule
+		\rowsStep
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+% =============================================================
+\section{The example with the block}
+\label{sec:example}
+
+\subsection{Run it}
+
+The script \path{matlab/fuse_example.m} does everything: it calculates the short circuit by hand, finds the parameters, builds the model of Figure~\ref{fig:model}, runs it and compares the results. Add the folder of the block to the MATLAB path, go to the folder \path{matlab} of this guide and type \code{fuse\_example}. For your own project change the first two sections of the script, the circuit and the fuse.
+
+\begin{figure}[!htb]
+	\centering
+	\begin{circuitikz}[scale=0.92, transform shape, font=\small, >=Latex]
+		\ctikzset{bipoles/length=1.1cm}
+		\draw (0,0) to[sV, l=Source] (0,3) to[R, l=$R$] (3,3) to[L, l=$L$] (6,3);
+		\draw[fill=white] (6,2.55) rectangle (8.4,3.45);
+		\node at (7.2,3) {\code{fuse}};
+		\node[above left] at (6,3) {\code{p}};
+		\node[above right] at (8.4,3) {\code{n}};
+		\draw (8.4,3) -- (9.4,3) -- (9.4,0) -- (0,0);
+		\draw (0,0) node[ground] {};
+		\draw (-0.0,3) -- (-1.4,3);
+		\draw (-3.6,2.55) rectangle (-1.4,3.45);
+		\node[align=center, font=\footnotesize] at (-2.5,3) {Solver\\Configuration};
+		\fill (0,3) circle (2pt) (0,0) circle (2pt);
+		\draw[->] (7.2,3.45) -- (7.2,4.3) node[midway, left] {\code{M}} -- (8.6,4.3);
+		\draw (8.6,3.95) rectangle (10.2,4.65);
+		\node[font=\footnotesize] at (9.4,4.3) {PS $\rightarrow$ S};
+		\draw[->] (10.2,4.3) -- (11.0,4.3);
+		\draw (11.0,3.95) rectangle (13.3,4.65);
+		\node[font=\footnotesize] at (12.15,4.3) {To Workspace};
+	\end{circuitikz}
+	\caption{The model built by \code{fuse\_example}: the loop between two lines, with one fuse}
+	\label{fig:model}
+\end{figure}
+
+\noindent\begin{minipage}{\linewidth}
+This is what it prints. The $I^2t$ is in \SI{e3}{\ampere\squared\second}:
+\lstinputlisting[language={}, firstline=2, basicstyle=\ttfamily\footnotesize\setstretch{1.05}, columns=fixed]{matlab/fuse_example_output.txt}
+\end{minipage}
+
+\subsection{Read the result}
+
+Figure~\ref{fig:block} shows the largest short circuit. The melting is the same by hand and with the block. The total $I^2t$ is lower with the block, \num{\vBtot e3} instead of \kIt{\vHtot}, because its arc voltage is \SI{\vUarc}{\volt} and not \SI{\vUhand}{\volt}. With \SI{\vUarc}{\volt} the calculation by hand gives \kIt{\vHB}. The rule of \num{\vRule} is a safe first guess; the block uses the $I^2t$ of the datasheet.
+
+With the block the pulse ends after \SI{\vBtc}{\milli\second}. For this time Equation~\ref{eq:root} allows \kIt{\vBlim}, so the margin is \SI{\vBmargin}{\percent}. The conclusion does not change: FX-1000 protects the thyristor.
+
+\begin{figure}[!htb]
+	\centering
+	\includegraphics{figures/fig_block.pdf}
+	\caption{The largest short circuit with the block, in Simscape, and by hand}
+	\label{fig:block}
+\end{figure}
+
+\subsection{Things to try}
+
+Change one thing at a time in \code{fuse\_example}, run it again and compare with Table~\ref{tab:try}. The points of the curves of FX-900 and FX-1100 are in Appendix~\ref{app:points}.
+
+\begin{table}[!htb]
+	\centering
+	\caption{Things to try, with the total $I^2t$ of the block in \SI{e3}{\ampere\squared\second}}
+	\label{tab:try}
+	\renewcommand{\arraystretch}{1.45}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{\linewidth}{@{} >{\raggedright\arraybackslash}p{4.6cm} c X @{}}
+		\toprule
+		\textbf{Change} & \textbf{Total} & \textbf{What it teaches} \\
+		\midrule
+		Nothing: FX-1000 & \vBtot & the limit is \vBlim: the thyristor is protected \\
+		Fuse FX-1100 & \vBeleven & the limit is \vBelevenLim: one size more, and the thyristor is not protected \\
+		Fuse FX-900 & \vBnine & very good for the thyristor, but too small for the load (\step{2}) \\
+		\code{I0} = \SI{\vIline}{\ampere} in the block & \vHotTot & a hot fuse melts earlier, so the cold fuse is the worst case \\
+		\code{angle} = 30, 60, 90 & \vAthirty, \vAsixty, \vAninety & the worst instant is the zero of the voltage \\
+		\str{curve} in \code{fuse\_fit} & \vCrvTot & it melts too early and looks better than it is \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+The heating $w$ also tells something about the normal service. With \code{I0} = \SI{\vIline}{\ampere} the block starts from $w$ = \num{\vWone}. After \SI{\vTov}{\second} at \SI{\vIov}{\ampere} it is at \num{\vWtwo}. It never comes close to 1. This does not replace \step{3}: the block does not know that the element gets tired.
+
+% =============================================================
+\section{Limits and common mistakes}
+\label{sec:limits}
+
+\subsection{What the block does not do}
+
+\begin{itemize}
+	\item It does not warn you when a fuse is used outside its limits. Above the rated voltage, above the breaking capacity or in the dotted part of the curve a real fuse can fail; the block opens as if nothing were wrong.
+	\item It is for a.c. circuits. A d.c. circuit has no zero of the voltage that helps the fuse: use the d.c. data of the manufacturer.
+	\item The resistance is constant. In a real fuse it grows while the element heats up.
+	\item The arc voltage is constant. The $I^2t$ is right, but the shape of the voltage is not: for the peak use the datasheet.
+	\item It does not model the ageing with load cycles, nor the tolerance of the time-current curve.
+\end{itemize}
+
+\subsection{Common mistakes in the sizing}
+
+\begin{itemize}
+	\item To compare the thyristor with the pre-arcing $I^2t$. The thyristor carries the total.
+	\item To read the melting time on the curve at the prospective current (\step{6}).
+	\item To forget the tolerances: \plus{10} on the voltage and \SI{-10}{\percent} on $v\ped{cc}$ together raise the current by \SI{22}{\percent}.
+	\item To check only the largest short circuit. The smallest one must also melt the fuse in the solid part of the curve.
+	\item To count on two fuses in series. One of them can melt first and stay alone.
+	\item To replace a fuse with a larger one because it has more margin on the load. The thyristor loses its protection.
+\end{itemize}
+
+% =============================================================
+\section{Files}
+\label{sec:files}
+
+Table~\ref{tab:files} lists the files. The first group is in the folder \path{library/foundation/semiconductors} of \code{pwr-control/library}, the second one in the folder of this guide.
+
+\begin{table}[!htb]
+	\centering
+	\caption{Files}
+	\label{tab:files}
+	\renewcommand{\arraystretch}{1.45}
+	\rowcolors{2}{tableShade}{white}
+	\begin{tabularx}{\linewidth}{@{} l X @{}}
+		\toprule
+		\textbf{File} & \textbf{Contents} \\
+		\midrule
+		\path{fuse_lib.slx} & the library with the block \\
+		\path{+fuse/fuse.ssc} & source of the block, with a long description at the top \\
+		\path{+fuse/fuse_fit.m} & parameters from the datasheet; type \code{help fuse.fuse\_fit} \\
+		\path{+fuse/test_fuse.m} & test of the block in Simscape \\
+		\path{+fuse/check_fuse.py} & check of the equations and of the default parameters in Python \\
+		\midrule
+		\path{matlab/fuse_example.m} & the example of this guide \\
+		\path{matlab/*.txt} & what the example printed and calculated in MATLAB R2026b \\
+		\path{py/fuse_sizing.py} & numbers, tables and figures of this guide \\
+		\path{py/results.txt} & its results and its checks \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+The default parameters of the block are those of a real fuse, Eaton Bussmann 170M7532 (\SI{1800}{\ampere}, \SI{1250}{\volt}).
+
+Simscape Electrical has its own block \emph{Fuse} \cite{mathworks}. It opens the circuit without an arc, so it cannot tell how much $I^2t$ reaches the thyristor.
+
+% =============================================================
+\appendix
+\section{Points of the time-current curves}
+\label{app:points}
+
+Table~\ref{tab:points} has the points of three curves of Figure~\ref{fig:curves}, for \code{fuse\_fit} and for the things to try in Table~\ref{tab:try}.
+
+\begin{table}[H]
+	\centering\setstretch{1}
+	\caption{Points of three time-current curves: melting time and RMS current}
+	\label{tab:points}
+	\renewcommand{\arraystretch}{1.35}
+	\rowcolors{3}{tableShade}{white}
+	\begin{tabular}{@{} r r r r @{\hspace{1.6cm}} r r r r @{}}
+		\toprule
+		\textbf{Time} & \textbf{FX-900} & \textbf{FX-1000} & \textbf{FX-1100} & \textbf{Time} & \textbf{FX-900} & \textbf{FX-1000} & \textbf{FX-1100} \\
+		& (\si{\kilo\ampere}) & (\si{\kilo\ampere}) & (\si{\kilo\ampere}) & & (\si{\kilo\ampere}) & (\si{\kilo\ampere}) & (\si{\kilo\ampere}) \\
+		\midrule
+		\rowsPoints
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+% =============================================================
+\begin{thebibliography}{99}\raggedright
+	\bibitem{iec60269} IEC 60269-4:2024, \textit{Low-voltage fuses -- Part 4: Supplementary requirements for fuse-links for the protection of semiconductor devices}.
+	\bibitem{eaton} Eaton, \textit{Bussmann series high speed fuses: application guide}, BR132015EN. Derating of the rated current, overloads and cyclic loads: pp.~14--16; RMS value from the start of the fault: p.~9.
+	\bibitem{iec60076} IEC 60076-1, \textit{Power transformers -- Part 1: General}. Tolerance of the short-circuit impedance.
+	\bibitem{vishay} Vishay, \textit{VS-VSKT570-16PbF}, thyristor module, document 94683, \url{https://www.vishay.com/docs/94683/vs-vskt570-16pbf.pdf}. Rating $I^2\sqrt{t}$ for \SIrange{0.1}{10}{\milli\second}.
+	\bibitem{infineon} Infineon, \textit{Technical information: bipolar semiconductors}, AN2012-01. $I^2t$ below \SI{10}{\milli\second}: Sec.~3.1.16; choice of the fuses: Sec.~7.2.1.1.
+	\bibitem{library} \code{pwr-control/library}, \path{library/foundation/semiconductors/+fuse}, \url{https://github.com/pwr-control/library}.
+	\bibitem{mathworks} The MathWorks, \textit{Fuse} (Simscape Electrical block reference), \url{https://www.mathworks.com/help/sps/ref/fuse.html}.
+\end{thebibliography}
+
+\end{spacing}
+\end{document}

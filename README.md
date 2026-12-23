@@ -23,7 +23,7 @@ repositories.
 
 | Folder | Content |
 |---|---|
-| [`repos_doc`](repos_doc) | Reports documenting the models and studies of the other repositories: machines, converters, hydraulics, batteries, fuel cell, drives, single-phase inverters, PLLs, solid-state transformers and their CLLC-DCX stage, grid-forming and grid-following AFE blocks, parallel grid-forming modules (power sharing, earthing, common mode), power supplies, IGBT selection |
+| [`repos_doc`](repos_doc) | Reports documenting the models and studies of the other repositories: machines, converters, hydraulics, batteries, fuel cell, drives, single-phase inverters, PLLs, solid-state transformers and their CLLC-DCX stage, grid-forming and grid-following AFE blocks, parallel grid-forming modules (power sharing, earthing, common mode), power supplies, IGBT selection, sizing of fuses for semiconductors |
 | [`research`](research) | Shorter technical notes grouped by domain: electrical machines and transformers, electronics, mathematics, physics, power electronics, power semiconductor devices, power systems, signal processing, space vector modulation, varistors, system engineering |
 | `standards_analysis` | Notes on standards: IEC 60034-27-4 (insulation tests on rotating machines, Italian) and the nomenclature of line-commutated converter connections (DIN 41761, IEC 60146, ANSI/IEEE) |
 | `texbook` | Tooling that assembles the standalone notes into a single book (see its own README) |

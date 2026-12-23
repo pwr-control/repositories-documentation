@@ -1,0 +1,48 @@
+Example: 690 V, 1000 kVA, vcc 6 %, power factor of the short circuit 0.167
+Load: 816 A RMS in the line, rated current at least 961 A; overload 1225 A for 60 s, melting 2299 A
+Short circuit, nom: three-phase 13.95 kA, line to line 12.08 kA
+Short circuit, max: three-phase 17.04 kA, line to line 14.76 kA
+Short circuit, min: three-phase 9.91 kA, line to line 8.58 kA
+
+By hand, largest fault 759 V, 14.76 kA, arc 1386 V (I2t in 1000 A^2*s)
+  FX-630   datasheet    255 | melts 3.61 ms 11.4 kA, pre-arcing  103, arc  188, total  290, end 7.66 ms, limit 1120
+  FX-710   datasheet    360 | melts 3.92 ms 13.1 kA, pre-arcing  149, arc  277, total  426, end 8.13 ms, limit 1154
+  FX-800   datasheet    510 | melts 4.25 ms 15.0 kA, pre-arcing  215, arc  390, total  605, end 8.56 ms, limit 1185
+  FX-900   datasheet    720 | melts 4.62 ms 17.1 kA, pre-arcing  309, arc  528, total  837, end 8.97 ms, limit 1213
+  FX-1000  datasheet    975 | melts 4.97 ms 19.1 kA, pre-arcing  427, arc  671, total 1098, end 9.33 ms, limit 1236
+  FX-1100  datasheet   1312 | melts 5.35 ms 21.2 kA, pre-arcing  581, arc  824, total 1405, end 9.67 ms, limit 1259
+  FX-1250  datasheet   1875 | melts 5.89 ms 24.1 kA, pre-arcing  856, arc 1028, total 1883, end 10.11 ms, limit 1280
+  FX-1400  datasheet   2625 | melts 6.46 ms 26.9 kA, pre-arcing 1231, arc 1213, total 2444, end 10.54 ms, limit 1280
+  smallest fault 621 V, 8.58 kA: FX-1000 melts after 6.78 ms
+  the same in a spreadsheet, a row every 0.1 ms: melts 5.0 ms, total 1122
+  the curve read at 14.8 kA gives 1.2 ms: wrong, the current is not constant
+
+Checks of the sizing
+  only FX-1000 passes the load current, the overload, the datasheet and the calculation by hand    PASS
+  arc voltage 1630 V below V_RRM 2200 V, fuse for 1000 V on 759 V                                  PASS
+  the curves of the family do not cross and go down                                                PASS
+  two FX-630 in parallel, or one FX-710 for each thyristor, also fit                               PASS
+
+Block, exact solution of the circuit
+  FX-900   error of the fit 2.1 %, U_arc 1529 V | melts 4.610 ms 17.01 kA, pre-arcing 307, total 732, end 8.448 ms, arc 55.0 kJ, limit 1177
+  FX-1000  error of the fit 2.0 %, U_arc 1526 V | melts 4.967 ms 19.04 kA, pre-arcing 423, total 978, end 8.867 ms, arc 63.4 kJ, limit 1205
+  FX-1100  error of the fit 1.9 %, U_arc 1514 V | melts 5.343 ms 21.13 kA, pre-arcing 575, total 1278, end 9.283 ms, arc 71.2 kJ, limit 1233
+  a   = [0.0004957 0.003292 0.02012 0.009363 0.03144 0.08312 0.2444]
+  tau = [0.0002046 0.002133 0.02224 0.2318 2.417 25.19 262.7] s
+  smallest fault: melts after 6.72 ms; by hand with the arc voltage of the block: total 988
+  short circuit of the d.c. terminals, 17.04 kA in each line, arc 1309 V: largest I2t of a thyristor 948
+  hot fuse, I0 = 816 A: melts 4.61 ms, total 732; 'curve': U_arc 1343 V, melts 4.51 ms, total 798
+  start at 30, 60, 90 degrees: total 952, 834, 647
+  heating w: 0.261 at 816 A, 0.420 after 60 s at 1225 A
+  choice 'short': constant current -2.1 to +23.4 %, short circuits -1.1 to +2.2 %
+  choice 'curve': constant current -2.1 to +1.3 %, short circuits -14.1 to -8.9 %
+
+Checks of the block
+  waveforms of Simscape against the exact solution: current 0.001 kA, heating 7.0e-06, I2t 0.01    PASS
+  fuse_example.m in MATLAB prints the numbers of this script, within 0.5 of the last digit         PASS
+  fixed step up to 50 us in Simscape against the exact solution: 0.93 %                            PASS
+  variable step, 8 runs in Simscape against the exact solution: 0.00 %                             PASS
+  the block melts within 1 % of the time and of the current of the calculation by hand             PASS
+  the short circuit between two lines lets through more I2t than the one of the d.c. terminals     PASS
+
+ALL CHECKS PASSED

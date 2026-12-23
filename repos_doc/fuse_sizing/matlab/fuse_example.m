@@ -30,7 +30,7 @@ Ip   = sqrt(3)/2*I_tr*1.1/(0.9*vcc);                 % largest fault: +10 % volt
 Emin = 0.9*Un;                                       % lowest voltage [V]
 Ipmin = sqrt(3)/2*I_tr*0.9/(1.1*vcc + S/Sk_min);     % smallest fault: the opposite, and the network [A]
 
-%% 2. Fuse: values read from the datasheet (FX-1000: it does not exist, its data are invented)
+%% 2. Fuse: values read from the datasheet (FX-1000, a fuse with invented data)
 In      = 1000;          % rated current [A]
 I2t_pre = 210e3;         % pre-arcing I2t [A^2*s]
 I2t_tot = 1.3e6;         % total I2t at the rated voltage, 1000 V [A^2*s]
@@ -116,18 +116,18 @@ function build_model(mdl)
     new_system(mdl);
     lib = 'fl_lib/Electrical/Electrical ';
     source = add_block([lib 'Sources/AC Voltage Source'], [mdl '/Source'], 'amp', 'Epk', 'shift', 'angle', ...
-        'frequency', 'f', 'Position', [140 160 180 200]);
+        'frequency', 'f', 'Position', [140 165 180 205]);
     r = add_block([lib 'Elements/Resistor'], [mdl '/R'], 'R', 'R', 'Position', [230 80 270 100]);
     l = add_block([lib 'Elements/Inductor'], [mdl '/L'], 'l', 'L', 'Position', [320 80 360 100]);
     load_system('fuse_lib');
     b = find_system('fuse_lib', 'SearchDepth', 1, 'Type', 'block');
     x = add_block(b{1}, [mdl '/Fuse'], 'In', 'p.In', 'R', 'p.R', 'a', 'p.a', 'tau', 'p.tau', ...
-        'U_arc', 'p.U_arc', 'Position', [420 60 480 120]);
+        'U_arc', 'p.U_arc', 'Position', [420 40 500 140]);
     g = add_block([lib 'Elements/Electrical Reference'], [mdl '/Reference'], 'Position', [150 300 170 320]);
-    c = add_block('nesl_utility/Solver Configuration', [mdl '/Solver'], 'Position', [50 75 90 105]);
-    s = add_block('nesl_utility/PS-Simulink Converter', [mdl '/M_ps'], 'Position', [530 20 560 40]);
+    c = add_block('nesl_utility/Solver Configuration', [mdl '/Solver'], 'Position', [50 135 90 165]);
+    s = add_block('nesl_utility/PS-Simulink Converter', [mdl '/M_ps'], 'Position', [540 5 570 25]);
     add_block('simulink/Sinks/To Workspace', [mdl '/M'], 'VariableName', 'M', 'SaveFormat', 'Structure With Time', ...
-        'Position', [610 15 670 45]);
+        'Position', [620 0 680 30]);
     left  = @(q) subsref(get_param(q, 'PortHandles'), substruct('.', 'LConn'));
     right = @(q) subsref(get_param(q, 'PortHandles'), substruct('.', 'RConn'));
     [fp, fn, fM] = fuse_ports(x);
@@ -138,7 +138,7 @@ function build_model(mdl)
     connect(right(r), left(l));
     connect(right(l), fp);
     connect(right(source), ref(1));
-    connect(fn, right(source));
+    add_line(mdl, [get_param(fn, 'Position'); 520 90; 520 250; 160 250]);         % back to the source
     connect(sol(1), left(source));
     connect(fM, left(s));
     connect('M_ps/1', 'M/1');

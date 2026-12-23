@@ -1,0 +1,135 @@
+% written by py/fuse_sizing.py: do not change it by hand
+\newcommand{\vUn}{690}
+\newcommand{\vEmax}{759}
+\newcommand{\vEmin}{621}
+\newcommand{\vS}{1000}
+\newcommand{\vVcc}{6}
+\newcommand{\vItr}{837}
+\newcommand{\vXR}{5.9}
+\newcommand{\vSkMin}{100}
+\newcommand{\vId}{1000}
+\newcommand{\vIdOv}{1500}
+\newcommand{\vTov}{60}
+\newcommand{\vIline}{816}
+\newcommand{\vKt}{0.85}
+\newcommand{\vTamb}{50}
+\newcommand{\vInMin}{961}
+\newcommand{\vIov}{1225}
+\newcommand{\vIsixty}{2300}
+\newcommand{\vIovLim}{1380}
+\newcommand{\vIthy}{577}
+\newcommand{\vInMinThy}{679}
+\newcommand{\vIkThree}{17.0}
+\newcommand{\vIkMax}{14.8}
+\newcommand{\vIkMin}{8.6}
+\newcommand{\vTdc}{18.8}
+\newcommand{\vPhi}{80.4}
+\newcommand{\vL}{161}
+\newcommand{\vR}{8.6}
+\newcommand{\vItsm}{16}
+\newcommand{\vVrrm}{2200}
+\newcommand{\vLim}{1280}
+\newcommand{\vLimNine}{1214}
+\newcommand{\vK}{0.75}
+\newcommand{\vUpk}{1630}
+\newcommand{\vUhand}{1386}
+\newcommand{\vRule}{0.85}
+\newcommand{\vHtm}{4.97}
+\newcommand{\vHim}{19.1}
+\newcommand{\vHrms}{9.3}
+\newcommand{\vHpre}{427}
+\newcommand{\vHarc}{671}
+\newcommand{\vHtot}{1098}
+\newcommand{\vHtc}{9.33}
+\newcommand{\vHlim}{1236}
+\newcommand{\vHmargin}{11}
+\newcommand{\vWrong}{1.2}
+\newcommand{\vSheet}{1122}
+\newcommand{\vGtm}{6.8}
+\newcommand{\vDsTot}{975}
+\newcommand{\vDsPair}{1020}
+\newcommand{\vDsBig}{1875}
+\newcommand{\vDsThy}{360}
+\newcommand{\vLoss}{127}
+\newcommand{\rowsFamily}{%
+FX-630 & 55 & 340 & 255 & 145 \\
+FX-710 & 78 & 480 & 360 & 155 \\
+FX-800 & 110 & 680 & 510 & 165 \\
+FX-900 & 155 & 960 & 720 & 180 \\
+FX-1000 & 210 & 1300 & 975 & 190 \\
+FX-1100 & 280 & 1750 & 1313 & 205 \\
+FX-1250 & 400 & 2500 & 1875 & 225 \\
+FX-1400 & 560 & 3500 & 2625 & 245 \\%
+}
+\newcommand{\rowsFault}{%
+1.00 & melting & 1.0 & 0.5 & 15.9 & 0 \\
+2.00 & melting & 3.9 & 1.8 & 12.3 & 6 \\
+3.00 & melting & 8.3 & 3.8 & 10.8 & 44 \\
+4.00 & melting & 13.6 & 6.4 & 9.9 & 164 \\
+4.97 & melting & 19.1 & \textbf{9.3} & \textbf{9.3} & 427 \\
+5.00 & arc & 19.0 &  &  & 437 \\
+6.00 & arc & 16.1 &  &  & 746 \\
+7.00 & arc & 12.6 &  &  & 954 \\
+8.00 & arc & 8.2 &  &  & 1065 \\
+9.00 & arc & 2.3 &  &  & 1097 \\
+9.33 & arc & 0.0 &  &  & 1098 \\%
+}
+\newcommand{\rowsPoints}{%
+\SI{0.1}{\milli\second} & 39.5 & 46 & 53.1 & \SI{70}{\milli\second} & 5.38 & 6.15 & 6.98 \\
+\SI{0.3}{\milli\second} & 23.2 & 27 & 31.2 & \SI{100}{\milli\second} & 5.21 & 5.95 & 6.74 \\
+\SI{1}{\milli\second} & 13.7 & 15.9 & 18.4 & \SI{300}{\milli\second} & 4.66 & 5.3 & 5.97 \\
+\SI{2}{\milli\second} & 10.6 & 12.3 & 14.2 & \SI{1}{\second} & 4.02 & 4.55 & 5.1 \\
+\SI{3}{\milli\second} & 9.28 & 10.75 & 12.4 & \SI{3}{\second} & 3.42 & 3.85 & 4.3 \\
+\SI{5}{\milli\second} & 8 & 9.25 & 10.6 & \SI{10}{\second} & 2.81 & 3.15 & 3.5 \\
+\SI{7}{\milli\second} & 7.36 & 8.5 & 9.73 & \SI{30}{\second} & 2.33 & 2.6 & 2.87 \\
+\SI{10}{\milli\second} & 6.85 & 7.9 & 9.03 & \SI{100}{\second} & 1.89 & 2.1 & 2.31 \\
+\SI{20}{\milli\second} & 6.17 & 7.1 & 8.1 & \SI{300}{\second} & 1.62 & 1.8 & 1.98 \\
+\SI{40}{\milli\second} & 5.67 & 6.5 & 7.39 & \SI{1000}{\second} & 1.44 & 1.6 & 1.76 \\%
+}
+\newcommand{\rowsResult}{%
+2 & rated current at least \SI{961}{\ampere} & \textbf{no} & yes & yes \\
+3 & \SI{60}{\percent} of the melting current at \SI{60}{\second}, at least \SI{1225}{\ampere} & 1239: yes & 1380: yes & 1520: yes \\
+5 & total $I^2t$ of the datasheet at \SI{759}{\volt}, below 1280 & 720: yes & 975: yes & 1313: \textbf{no} \\
+6 & total $I^2t$ by hand & 837 & 1098 & 1405 \\
+6 & limit of the thyristor for this pulse & 1213: yes & 1236: yes & 1259: \textbf{no} \\%
+}
+\newcommand{\vBtm}{4.97}
+\newcommand{\vBim}{19.0}
+\newcommand{\vBpre}{423}
+\newcommand{\vBtot}{978}
+\newcommand{\vBarc}{555}
+\newcommand{\vBtc}{8.87}
+\newcommand{\vBlim}{1205}
+\newcommand{\vBmargin}{19}
+\newcommand{\vBE}{63}
+\newcommand{\vBmtm}{6.7}
+\newcommand{\vUarc}{1526}
+\newcommand{\vHB}{988}
+\newcommand{\vFit}{2.0}
+\newcommand{\vDCless}{3}
+\newcommand{\vBnine}{732}
+\newcommand{\vBnineLim}{1177}
+\newcommand{\vBeleven}{1278}
+\newcommand{\vBelevenLim}{1233}
+\newcommand{\vHotTm}{4.61}
+\newcommand{\vHotTot}{732}
+\newcommand{\vCrvTm}{4.51}
+\newcommand{\vCrvTot}{798}
+\newcommand{\vAthirty}{952}
+\newcommand{\vAsixty}{834}
+\newcommand{\vAninety}{647}
+\newcommand{\vWone}{0.26}
+\newcommand{\vWtwo}{0.42}
+\newcommand{\vTauOne}{0.2}
+\newcommand{\vTauN}{263}
+\newcommand{\vShortMax}{23}
+\newcommand{\vShortSc}{2}
+\newcommand{\vCurveLo}{9}
+\newcommand{\vCurveHi}{14}
+\newcommand{\rowsStep}{%
+variable step & 4.967 & 8.867 & 977.8 &  \\
+\SI{1}{\micro\second} & 4.967 & 8.868 & 977.6 & 0.0 \\
+\SI{10}{\micro\second} & 4.970 & 8.880 & 976.1 & 0.2 \\
+\SI{20}{\micro\second} & 4.980 & 8.900 & 979.3 & 0.2 \\
+\SI{50}{\micro\second} & 5.000 & 8.950 & 981.6 & 0.4 \\%
+}
