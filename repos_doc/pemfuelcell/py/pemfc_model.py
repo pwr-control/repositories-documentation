@@ -425,6 +425,22 @@ def main():
     lam_c = n*R*p['T']/(2*F)*kc*tau_c/(2*p['pO2'])
     put('vLamA', lam_a*1e3, '%.1f'); put('vLamC', lam_c*1e3, '%.1f')    # [mOhm]
 
+    # ---- the cases of the test bench of the block, with the digits of the comparison with Simscape
+    ramp_to, ramp_time = 650.0, 325.0
+    t_r = np.arange(0, ramp_time + 1e-9, 5e-3)
+    i_r = ramp_to/ramp_time*t_r
+    err = np.abs(simulate(p, t_r, i_r)[:, 0] - static(p, i_r)['u'])
+    err_a, err_b = err[(i_r >= 20) & (i_r <= 500)].max(), err[i_r >= 20].max()
+    say('ramp 0 -> %g A in %g s: voltage within %.4f V of the curve from 20 to 500 A, %.4f V up to %g A'
+        % (ramp_to, ramp_time, err_a, err_b, ramp_to))
+    say.check('on the ramp the voltage is on the steady-state curve within 0.1 V up to 500 A and 1 V beyond',
+              err_a < 0.1 and err_b < 1.0)
+    put('vTstRampA', err_a, '%.3f'); put('vTstRampB', err_b, '%.2f')
+    put('vTstUa', at(-0.01, 0), '%.2f'); put('vTstUb', at(1.5*edge, 0), '%.2f'); put('vTstUc', at(5e-3, 0), '%.2f')
+    put('vTstUmin', rec[k_min, 0], '%.2f'); put('vTstTmin', t[k_min], '%.3f'); put('vTstUend', s2['u'][0], '%.2f')
+    put('vTstDipA', dip_a, '%.4f'); put('vTstDipC', dip_c, '%.4f')
+    put('vTstUzero', static(p, [0.0])['u'][0], '%.2f'); put('vTstUrev', rev['u'][0], '%.2f')
+
     # ---- small-signal impedance
     f_chk, amp, i_chk = 2.0, 5.0, 300.0
     tt = np.arange(0, 6/f_chk + 1e-12, 1/(f_chk*4000))

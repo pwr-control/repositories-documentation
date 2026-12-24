@@ -867,7 +867,7 @@ so that $k_E=\Delta S/(2F)=\SI{\vKE}{\milli\volt\per\kelvin}$. The component com
 \begin{equation}\label{impl_act}
 	V_{act,cell} = A\,\operatorname{asinh}\Big(\frac{i_f+i_n}{2\,i_0}\Big)\qquad A=\frac{RT}{\alpha zF}
 \end{equation}
-For $i_f\gg i_0$ it is $A\log\big((i_f+i_n)/i_0\big)$, the Tafel equation with the same $A$ and $i_0$; for small currents it is a straight line through zero, and it is defined for a current of any sign. With $\alpha=1/2$ and $z=2$ the slope is $A=RT/F=\SI{\vAtheory}{\milli\volt}$ at \SI{\vTC}{\celsius}; in practice $A$ and $i_0$ are taken from the measured curve. The current $i_n$ is the internal current \cite{p2}: hydrogen that crosses the membrane reacts at the cathode without any current in the external circuit, as if a current of the order of \SI{1}{\milli\ampere\per\square\centi\meter} was always flowing. It is the reason why the voltage measured at no load is far below $E_{cell}$: in the example $E_{cell}=\SI{\vEwork}{\volt}$ and the voltage at no load is \SI{\vUcellZero}{\volt} per cell. All of the activation drop is across the double layer; the split in $V_{act1}$ and $V_{act2}$ of Eq.~\eqref{eq28} is not needed.
+For $i_f\gg i_0$ it is $A\log\big((i_f+i_n)/i_0\big)$, the Tafel equation with the same $A$ and $i_0$; for small currents it is a straight line through zero, and it is defined for a current of any sign. With $\alpha=1/2$ and $z=2$ the slope is $A=RT/F=\SI{\vAtheory}{\milli\volt}$ at \SI{\vTC}{\celsius}; in practice $A$ and $i_0$ are taken from the measured curve. The current $i_n$ is the internal current \cite{p2}: hydrogen that crosses the membrane reacts at the cathode without any current in the external circuit, as if a current of the order of \SI{1}{\milli\ampere\per\square\centi\meter} was always flowing. It is the reason why the voltage measured at no load is far below $E_{cell}$: in the example $E_{cell}=\SI{\vEwork}{\volt}$ and the voltage at no load is \SI{\vUcellZero}{\volt} per cell. All of the activation drop is across the double layer; the split in $V_{act1}$ and $V_{act2}$ of Eq.~\eqref{eq28} is not needed. One detail of the implementation: when its argument $x$ is negative the component computes $-A\operatorname{asinh}(-x)$, which is the same function. Computed as $\log\big(x+\sqrt{x^2+1}\big)$ on a large negative argument, it is the difference of two nearly equal numbers, and the digits lost there stop the solver at the first reverse current.
 
 \noindent\textbf{Concentration drop.} In Eq.~\eqref{eq33} the coefficient $RT/(zF)$, \SI{\vBtheory}{\milli\volt} for the oxygen at \SI{\vTC}{\celsius}, gives a drop smaller than the measured one, so that it is replaced by an empirical coefficient $B$ \cite{p2}. The argument of the logarithm is the concentration of the reactant at the catalyst over its value in the channel. The component refers it to the oxygen pressure of the gas balance:
 \begin{equation}\label{impl_conc}
@@ -910,6 +910,7 @@ This is a term of the same kind as Eq.~\eqref{eq23}: zero at steady state, activ
 
 \noindent\textbf{Initial state.} The simulation starts at steady state for the current that the circuit draws at $t=0$: pressures at their working values, flows equal to the consumption, double layer at rest ($i_f=i$). With an inductor at zero current on the terminals the stack starts at its no-load voltage.
 
+\newpage
 \subsection{Equations of the component}
 \begin{mybox}
 Stack of $N_{cells}$ equal cells in series at the constant temperature $T$; $i$ is the current of the stack, positive when it leaves the positive terminal, and $V_{out}$ its voltage.
@@ -1074,7 +1075,33 @@ The script \texttt{update\_pem\_fuel\_cell} builds the library of the block from
 	\item \textit{Step.} The step of Figure~\ref{fig_step}: the ohmic step at the edge, the double layer, the dips of the two pressures of Eq.~\eqref{impl_dip} and the return of voltage, pressures, hydrogen consumption and heat to their steady-state values.
 	\item \textit{Reverse current.} A current of \SI{-5}{\ampere} is forced into the stack: the simulation must go on, and the voltage must settle on the curve, \SI{\vUrev}{\volt} (\SI{\vUrevCell}{\volt} per cell), far above the no-load value. A stack takes almost no reverse current.
 \end{enumerate}
-%TESTRESULTS%
+The three cases have been run with MATLAB R2026b (Simscape 26.2), and they pass. Table~\ref{table_test} compares the block with the equations~\eqref{impl_all} integrated outside Simscape with the trapezoidal rule, as in the figures of this section: the voltages agree to the hundredth of a volt. In the first case the distance from the curve is the ramp itself, \SI{2}{\ampere\per\second}, which the gas supply and the double layer follow with their delays; below \SI{20}{\ampere} the ramp is faster than the double layer of an unloaded stack, and the comparison starts there. With a constant current applied from the first instant, voltage and pressures stay where they start: the simulation begins at steady state.
+\begin{center}
+\begin{minipage}{\textwidth}
+	\centering
+	\setlength{\extrarowheight}{2pt}
+	\begin{tabular}{p{16em} p{9.5em} p{9.5em}}
+		\hline
+		Quantity & Equations & Simscape block \\[4pt]
+		\hline
+		\textit{Polarization}: largest distance from the curve, from 20 to \SI{500}{\ampere} & \SI{\vTstRampA}{\volt} & \SI{0.047}{\volt} \\
+		the same up to \SI{650}{\ampere} & \SI{\vTstRampB}{\volt} & \SI{0.34}{\volt} \\
+		\textit{Step}: voltage before the step & \SI{\vTstUa}{\volt} & \SI{308.63}{\volt} \\
+		just after the edge & \SI{\vTstUb}{\volt} & \SI{292.36}{\volt} \\
+		\SI{5}{\milli\second} after the edge & \SI{\vTstUc}{\volt} & \SI{272.94}{\volt} \\
+		lowest voltage & \SI{\vTstUmin}{\volt} at \SI{\vTstTmin}{\second} & \SI{264.76}{\volt} at \SI{0.099}{\second} \\
+		at the end & \SI{\vTstUend}{\volt} & \SI{273.33}{\volt} \\
+		dip of the hydrogen pressure & \SI{\vTstDipA}{\bar} & \SI{0.1479}{\bar} \\
+		dip of the oxygen pressure & \SI{\vTstDipC}{\bar} & \SI{0.0680}{\bar} \\
+		\textit{Reverse current}: voltage at no load & \SI{\vTstUzero}{\volt} & \SI{391.23}{\volt} \\
+		at \SI{-5}{\ampere} & \SI{\vTstUrev}{\volt} & \SI{595.45}{\volt} \\[4pt]
+		\hline
+	\end{tabular}
+	\captionsetup{width=0.75\textwidth}
+	\captionof{table}{The three cases of the test bench: the equations integrated outside Simscape and the block in MATLAB R2026b.}
+	\label{table_test}
+\end{minipage}
+\end{center}
 
 \subsection{Limits of the model}
 \begin{itemize}

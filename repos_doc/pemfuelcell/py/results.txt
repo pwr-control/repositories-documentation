@@ -17,6 +17,8 @@ without recovery: hydrogen 0.2957 bar, oxygen 0.1848 bar below, for good (K*tau*
 [ok] the step starts and ends at steady state within 0.01 V
 [ok] the dips of the integration are those of the closed form within 0.5 %
 [ok] without recovery the pressures stay K*tau*step below their set values within 0.1 %
+ramp 0 -> 650 A in 325 s: voltage within 0.0468 V of the curve from 20 to 500 A, 0.3415 V up to 650 A
+[ok] on the ramp the voltage is on the steady-state curve within 0.1 V up to 500 A and 1 V beyond
 impedance at 300 A and 2 Hz: 0.2033 Ohm at -2.9 deg linearized, 0.2034 Ohm at -2.9 deg from a sine of 5 A integrated in time
 [ok] the linearized impedance is the one of the model integrated in time within 1 %
 [ok] the impedance goes from the slope of the curve at low frequency to the ohmic resistance
