@@ -1,0 +1,27 @@
+[ok] the parameters typed here are those of pem_fuel_cell_param_example.m
+[ok] the constants typed here are those of pem_fuel_cell_constants.m
+reversible voltage: 1.2289 V at 25 degC and 1 bar, 1.1908 V at 70.00 degC and 1 bar, 1.1879 V at 1.5 bar of hydrogen and 0.3 bar of oxygen; slope 0.846 mV/K; enthalpy over 2F 1.481 V
+steady state, i [A]: u [V], P [kW], heat [kW], hydrogen [g/s], efficiency (LHV), r_diff [Ohm]
+      0:  391.23    0.00    0.14  0.001 0.000 50.0999
+    100:  308.63   30.86   28.53  0.419 0.614  0.2237
+    300:  273.33   82.00   95.89  1.255 0.545  0.1600
+    400:  257.02  102.81  134.33  1.672 0.512  0.1700
+    600:  190.39  114.24  241.40  2.508 0.380  1.1000
+    640:  146.42   93.71  285.62  2.675 0.292  1.0987
+largest power 123.7 kW at 559 A
+[ok] the slope r_diff of the curve is the numerical one within 0.1 %
+reverse current -5 A: 595.5 V (1.489 V per cell)
+step 100 -> 300 A: 308.63 V before, 292.36 V after the edge, 272.94 V after 5 ms, lowest 264.76 V at 0.100 s, 273.33 V at the end (steady state 273.33 V)
+dips: hydrogen 0.1479 bar at 0.0695 s (closed form 0.1479 at 0.0693), oxygen 0.0680 bar at 0.1000 s (closed form 0.0680 at 0.1000)
+without recovery: hydrogen 0.2957 bar, oxygen 0.1848 bar below, for good (K*tau*step 0.2957, 0.1848)
+[ok] the step starts and ends at steady state within 0.01 V
+[ok] the dips of the integration are those of the closed form within 0.5 %
+[ok] without recovery the pressures stay K*tau*step below their set values within 0.1 %
+ramp 0 -> 650 A in 325 s: voltage within 0.0468 V of the curve from 20 to 500 A, 0.3415 V up to 650 A
+[ok] on the ramp the voltage is on the steady-state curve within 0.1 V up to 500 A and 1 V beyond
+impedance at 300 A and 2 Hz: 0.2033 Ohm at -2.9 deg linearized, 0.2034 Ohm at -2.9 deg from a sine of 5 A integrated in time
+[ok] the linearized impedance is the one of the model integrated in time within 1 %
+[ok] the impedance goes from the slope of the curve at low frequency to the ohmic resistance
+at 300 A: largest impedance 0.2050 Ohm at 1.63 Hz, 0.0801 Ohm at 5 kHz, corner of the double layer 133 Hz
+
+ALL CHECKS PASSED
