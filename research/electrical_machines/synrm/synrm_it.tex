@@ -252,7 +252,7 @@ Al costruttore conviene chiedere, oltre ai dati di targa: la tensione ai morsett
 \begin{itemize}[leftmargin=*]
 	\item \textbf{Motore misurato.} \SI{6.7}{kW}, \SI{370}{V}, \SI{15.5}{A}, \SI{105.8}{Hz}, 4 poli \cite{qu2012}; coefficienti del modello di saturazione pubblicati con il simulatore motulator \cite{motulator}. Alla corrente nominale e all'angolo MTPA il modello dà \SI{\val{trated}}{N.m} e \SI{\val{urated}}{V}, contro \SI{20.1}{N.m} e \SI{370}{V} di targa. Le perdite nel ferro sono trascurate. Script: \texttt{py/synrm\_measured.py}.
 	\item \textbf{Motore di esempio.} Inventato per questa nota: 4 poli, 36 cave, 3 barriere per polo, nessuna inclinazione. Campo magnetostatico bidimensionale con la saturazione del ferro. La coppia calcolata dalle forze nel traferro e quella calcolata dai flussi differiscono dello \SI{0.3}{\percent}; una griglia più fitta non cambia le cifre riportate. Script: \texttt{py/synrm\_fem.py}.
-	\item \textbf{Simulazione.} Simscape Electrical ha il blocco \emph{Synchronous Reluctance Machine}, con $L_d$ e $L_q$ costanti o in tabella \cite{mathworks}. I suoi valori predefiniti hanno $L_d < L_q$: gli assi del PMSM.
+	\item \textbf{Simulazione.} La libreria pwr-control ha il blocco Simscape \texttt{syn\_rm\_uvw} \cite{library}: tre fasi, le porte dei blocchi PMSM, la saturazione, e come valori predefiniti il motore misurato. Il blocco \emph{Synchronous Reluctance Machine} di Simscape Electrical ha $L_d$ e $L_q$ costanti o in tabella \cite{mathworks}; i suoi valori predefiniti hanno $L_d < L_q$: gli assi del PMSM.
 \end{itemize}
 
 \end{spacing}

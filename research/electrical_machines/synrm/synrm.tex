@@ -251,7 +251,7 @@ It is worth asking the manufacturer, besides the name plate data, for: the volta
 \begin{itemize}[leftmargin=*]
 	\item \textbf{Measured motor.} \SI{6.7}{kW}, \SI{370}{V}, \SI{15.5}{A}, \SI{105.8}{Hz}, 4 poles \cite{qu2012}; coefficients of the saturation model published with the simulator motulator \cite{motulator}. At the rated current and at the MTPA angle the model gives \SI{\val{trated}}{N.m} and \SI{\val{urated}}{V}, against \SI{20.1}{N.m} and \SI{370}{V} on the name plate. The iron losses are neglected. Script: \texttt{py/synrm\_measured.py}.
 	\item \textbf{Example motor.} Invented for this note: 4 poles, 36 slots, 3 barriers per pole, no skew. Two-dimensional magnetostatic field with the saturation of the iron. The torque calculated from the forces in the air gap and the one calculated from the flux linkages differ by \SI{0.3}{\percent}; a finer mesh does not change the figures given. Script: \texttt{py/synrm\_fem.py}.
-	\item \textbf{Simulation.} Simscape Electrical has the block \emph{Synchronous Reluctance Machine}, with $L_d$ and $L_q$ constant or in a table \cite{mathworks}. Its default values have $L_d < L_q$: the axes of the PMSM.
+	\item \textbf{Simulation.} The pwr-control library has the Simscape block \texttt{syn\_rm\_uvw} \cite{library}: three phases, the ports of the PMSM blocks, saturation, and the measured motor as default values. The block \emph{Synchronous Reluctance Machine} of Simscape Electrical has $L_d$ and $L_q$ constant or in a table \cite{mathworks}; its default values have $L_d < L_q$: the axes of the PMSM.
 \end{itemize}
 
 \end{spacing}
