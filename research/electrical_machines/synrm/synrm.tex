@@ -1,0 +1,264 @@
+% =============================================================
+%  The synchronous reluctance motor (SynRM): how it works, which voltage it induces, how it is controlled
+%  compared with a PMSM, how much current it asks from the inverter.
+%  English version of synrm_it.tex (same revision): a change in this text must also be made in the Italian one.
+%  pwr-control documentation - compile with pdflatex (three times) from this folder:
+%      pdflatex synrm.tex
+%  Numbers and curves are written into figures/ by the scripts:
+%      python3 py/synrm_measured.py      python3 py/synrm_fem.py
+%  The figures are in figures/ and are the same as those of the Italian version.
+% =============================================================
+\documentclass[11pt,a4paper]{scrartcl}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\input{../../../AAA_template_latex_settings/settings}
+\geometry{headheight=26pt, headsep=14pt}\setlength{\headwidth}{\textwidth}   % the logo needs 25pt (fancyhdr warning)
+\rhead{\includegraphics[height=0.75cm]{../../../AAA_template_latex_settings/pwr-control_logo_doc.png}}
+\rfoot{\small Rev.~\DocRevision}
+\hypersetup{urlcolor=black, pdftitle={The synchronous reluctance motor (SynRM)}, pdfauthor={pwr-control}}
+\newcolumntype{R}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\newcolumntype{L}{>{\RaggedRight\arraybackslash}X}
+\sisetup{per-mode=symbol}
+\setlength{\emergencystretch}{3em}
+\makeatletter\setlength{\@fptop}{0pt}\makeatother          % pages with tables only: aligned at the top
+\captionsetup{width=0.94\textwidth, font=small}
+\captionsetup[table]{position=top, skip=6pt}
+\newcommand{\EnIt}[2]{#1}
+\input{figures/style}
+
+% ---------------- document metadata (read by the title page) ----------------
+\newcommand{\DocCategory}{Technical Note}
+\newcommand{\DocField}{Electrical Machines and Drives}
+\newcommand{\DocTitle}{%
+	{\fontsize{20}{24}\selectfont\bfseries The synchronous reluctance motor (SynRM)} \\[16pt]
+	{\fontsize{16}{20}\selectfont\bfseries principle, induced voltage and control\\[4pt] compared with the PMSM}
+}
+\newcommand{\DocSubtitle}{%
+	How a synchronous motor without magnets works, what changes in the control compared with a PMSM and how much current it asks from the inverter.
+}
+\newcommand{\DocAuthor}{Davide Bagnara}
+\newcommand{\DocRevision}{00}
+\newcommand{\DocDate}{29 December 2026}
+\newcommand{\DocAbstract}{%
+	The synchronous reluctance motor (SynRM) has the stator of an induction motor and a rotor made only of laminations, with air barriers that let the flux pass easily in one direction and with difficulty in the other. The torque comes from this difference: it is the reluctance torque that a PMSM with interior magnets already has, without that of the magnets. Without current there is no induced voltage. The control is the vector control of the PMSM, with different current references, inductances that saturate and a minimum current to keep at all times to estimate the position without a sensor. The price is the power factor, about \num{0.7}: for the same power the inverter carries more current than with an induction motor. The numbers come from a measured motor of \SI{6.7}{kW}, from a finite element example and from catalogues; the scripts are in the folder of the note.
+}
+\newcommand{\RevisionHistory}{%
+	00 & 29 December 2026 & First issue. & \DocAuthor \\
+}
+\newcommand{\MetaLabelA}{Repository}
+\newcommand{\MetaValueAUrl}{https://github.com/pwr-control/repositories-documentation.git}
+\newcommand{\MetaValueALabel}{repositories-documentation.git}
+\newcommand{\MetaLabelB}{Tools}
+\newcommand{\MetaValueB}{Python (numpy, scipy, gmsh)}
+
+\begin{document}
+\input{../../../AAA_template_latex_settings/titlepage}
+\begin{spacing}{1.5}
+
+\section{In brief}
+
+\begin{itemize}[leftmargin=*]
+	\item \textbf{How does it work?} The stator is that of an induction motor. The rotor is a stack of laminations only, with air barriers: the flux passes easily along the iron ($d$ axis) and with difficulty across the barriers ($q$ axis). The rotor tends to bring the iron in line with the rotating field and follows it in synchronism, without magnets and without currents in the rotor.
+	\item \textbf{Is it a PMSM without magnets?} In the equations, yes: it is a PMSM with interior magnets and $\psi_m = 0$, left with the reluctance torque alone. In the construction, no: a PMSM with surface magnets, without its magnets, gives no torque. The barriers are needed, which make $L_d$ much larger than $L_q$.
+	\item \textbf{Are the back-EMFs sinusoidal?} Without current there are none. With current the induced voltage is a sine wave with the harmonics of the slots and of the barriers on top, as in a PMSM.
+	\item \textbf{Is it controlled like a PMSM?} Yes, with the same inverter and the same vector control. Three things change: the current references, because with $i_d = 0$ the torque is zero; the inductances, which saturate and have to be put in a map; the position estimate without a sensor, which needs a minimum current.
+\end{itemize}
+
+The price is the power factor, about \num{0.7}: the inverter must be chosen by the current of the motor, not by its power (Section~\ref{sec:pf}).
+
+\section{How it works}
+
+Figure~\ref{fig:rotors} puts the rotor of the SynRM next to those of the motors with magnets. In the PMSM with surface magnets (a) the flux meets almost the same reluctance in all directions and the torque comes only from the magnets. In the PMSM with interior magnets (b) the magnets, which for the flux are almost like air, make the two axes different and add a reluctance torque. The SynRM (d) takes this difference to the maximum and gives up the magnets. The assisted version (c) fills the barriers with weak magnets, usually ferrites. A complete treatment is in~\cite{pellegrino2016}.
+
+\begin{figure}[H]
+	\centering
+	\input{figures/rotors}
+	\caption{Rotor of four synchronous motors with 4 poles. Light grey: laminations; dark grey: magnets; white: air. The vertical axis is the easy path of the iron: by convention it is called $q$ in the PMSM and $d$ in the SynRM.}
+	\label{fig:rotors}
+\end{figure}
+
+Figure~\ref{fig:lines} shows the effect of the barriers in an example motor of the \SI{7.5}{kW} size. The same current produces on the $d$ axis a flux \num{\val{feratio}} times larger than on the $q$ axis. With the current on only one of the two axes the torque is zero. With the current between the two axes the flux stays close to the $d$ axis, no longer in line with the current: the torque comes from this angle.
+
+\begin{figure}[H]
+	\centering
+	\input{figures/flux_lines}
+	\caption{Flux lines with \SI{11}{A} peak on the $d$ axis (a) and on the $q$ axis (b), example motor, finite elements. The flux between two neighbouring lines is the same in both pictures.}
+	\label{fig:lines}
+\end{figure}
+
+The rotor has no cage. It therefore does not have the rotor losses that in an induction motor are 20 to \SI{35}{\percent} of the total, and it stays cooler \cite{abbreview}. For the same reason the motor does not start when connected to the mains: it always needs an inverter.
+
+\section{\texorpdfstring{The $dq$ model}{The dq model}}
+
+With the Park transformation in peak values, the $d$ axis along the iron, $\omega$ electrical angular frequency and $p$ pole pairs:
+\begin{equation}
+	\begin{aligned}
+		u_d &= R_s\, i_d + \frac{\mathrm{d}\psi_d}{\mathrm{d}t} - \omega\,\psi_q , &\qquad \psi_d &= L_d\, i_d , \\
+		u_q &= R_s\, i_q + \frac{\mathrm{d}\psi_q}{\mathrm{d}t} + \omega\,\psi_d , &\qquad \psi_q &= L_q\, i_q ,
+	\end{aligned}
+	\label{eq:model}
+\end{equation}
+\begin{equation}
+	T = \tfrac{3}{2}\, p\, (L_d - L_q)\, i_d\, i_q = \tfrac{3}{4}\, p\, (L_d - L_q)\, \hat I^2 \sin 2\gamma ,
+	\label{eq:torque}
+\end{equation}
+with $\hat I$ the amplitude of the current and $\gamma$ its angle from the $d$ axis. These are the equations of the PMSM \cite{pmsm} without the flux of the magnets. Mind the axes: in the PMSM $d$ is the axis of the magnet, which in motors with interior magnets is the one with the smaller inductance. To use the equations or the code of a PMSM, the reference frame is turned by \SI{90}{\degree} electrical:
+\begin{equation}
+	\theta\ped{PM} = \theta - \SI{90}{\degree} , \quad
+	i_{d,\mathrm{PM}} = -i_q , \quad i_{q,\mathrm{PM}} = i_d , \quad
+	L_{d,\mathrm{PM}} = L_q , \quad L_{q,\mathrm{PM}} = L_d , \quad \psi_m = 0 .
+	\label{eq:axes}
+\end{equation}
+The SynRM then becomes a PMSM with interior magnets that works with $i_{d,\mathrm{PM}} < 0$.
+
+The two inductances are not constant. Figure~\ref{fig:torque}, right, gives the flux linkages of a motor of \SI{6.7}{kW} measured in the laboratory \cite{qu2012,motulator}: $\psi_d$ saturates already below the rated current, and the current of one axis reduces the flux of the other (cross saturation).
+
+\begin{figure}[H]
+	\centering
+	\input{figures/torque_flux}
+	\caption{Measured motor of \SI{6.7}{kW}, $I\ped{N} = \SI{\val{ipeak}}{A}$ peak. Left: torque against the angle of the current; dashed, the angle of maximum torque per ampere (MTPA). Right: flux linkages of the two axes, with the other current at zero and at the rated value.}
+	\label{fig:torque}
+\end{figure}
+
+\section{Induced voltage}
+
+In steady state the flux induces a phase voltage of amplitude
+\begin{equation}
+	\hat e = \omega \sqrt{(L_d\, i_d)^2 + (L_q\, i_q)^2} ,
+	\label{eq:emf}
+\end{equation}
+which follows the current: with zero current the voltage is zero too, apart from the small residual magnetism of the laminations. A PMSM that turns always has $\omega\psi_m$ at its terminals.
+
+The fundamental dominates because the winding is distributed, as in an induction motor. In the example motor, at \SI{1500}{r/min} and with sinusoidal currents (Figure~\ref{fig:voltage}a), the line to line voltage has a fundamental of \SI{\val{fee}}{V} and a distortion of \SI{\val{fethd}}{\percent}. It comes mostly from the slots (17th harmonic at \SI{\val{feseven}}{\percent}): the same motor with ferrites in the barriers, without current, has a similar distortion, \SI{\val{fethdfer}}{\percent}. The example has no skewed slots; a skew of one slot pitch would bring that harmonic down to less than one tenth. Slots and barriers also give torque ripple, \SI{\val{feripple}}{\percent} peak to peak in the example; commercial motors reduce it with the position of the barrier ends \cite{vagati1997,bianchi2009}.
+
+\begin{figure}[H]
+	\centering
+	\input{figures/voltage}
+	\caption{Line to line voltage induced in the example motor at \SI{1500}{r/min}. (a)~With the rated current, \SI{\val{fei}}{A} rms at the angle of maximum torque. (b)~Without current: zero in the SynRM, \SI{\val{feopen}}{V} rms if the barriers are filled with ferrite.}
+	\label{fig:voltage}
+\end{figure}
+
+Three things follow for the inverter.
+\begin{itemize}[leftmargin=*]
+	\item \textbf{Trip at speed.} If the inverter switches off while the motor turns, only the energy of the field returns to the DC link, about \SI{\val{energy}}{J} in the motor of \SI{6.7}{kW}. After that there is neither voltage at the terminals nor braking torque, at any speed. A PMSM instead, if its back-EMF is higher than the DC link voltage, charges the DC link through the diodes \cite{jahns1999}.
+	\item \textbf{Capacitors at the terminals.} With a sine filter, the residual magnetism and the capacitors can make the turning motor self-excite, as in a reluctance generator \cite{rana2009}. It is a case to check.
+	\item \textbf{SynRM assisted by magnets.} The back-EMF returns: in the example it is \SI{\val{feopenpct}}{\percent} of the rated voltage, and it has to be checked at the maximum speed.
+\end{itemize}
+
+\section{Control}
+\label{sec:control}
+
+The scheme is that of the PMSM: Clarke and Park transformations, two current controllers with decoupling, space vector modulation \cite{betz1993}. What changes first is the angle of the current. With constant inductances~\eqref{eq:torque} gives the maximum torque per ampere at $\gamma = \SI{45}{\degree}$; the saturation of $L_d$ moves the angle towards the $q$ axis. In the measured motor (Figure~\ref{fig:torque}, left) it is \SI{\val{gammalow}}{\degree} at one tenth of the rated current, \SI{\val{gammahalf}}{\degree} at half, \SI{\val{gammarated}}{\degree} at the rated current. Staying at \SI{45}{\degree} at the rated current costs \SI{\val{lossrated}}{\percent} of the torque. Table~\ref{tab:control} lists what changes in the code.
+
+\begin{table}[!htbp]
+	\centering
+	\caption{From the control of a PMSM to that of a SynRM. The values without a reference are of the measured motor of \SI{6.7}{kW}.}
+	\label{tab:control}
+	\footnotesize
+	\begin{tabularx}{\linewidth}{@{} R{0.15\linewidth} R{0.27\linewidth} L @{}}
+		\toprule
+		\textbf{Block} & \textbf{PMSM} & \textbf{SynRM} \\
+		\midrule
+		Structure & Clarke, Park, two PI controllers, space vector modulation & The same. Axes: $d$ on the iron, or those of the PMSM with~\eqref{eq:axes}. \\
+		\addlinespace
+		Current \newline references & $i_d = 0$ or MTPA & MTPA from a map, with an angle that grows from \SI{\val{gammalow}}{\degree} to \SI{\val{gammarated}}{\degree}. \\
+		\addlinespace
+		From torque to current & almost linear & Quadratic at low current: half the current gives \SI{\val{thalf}}{\percent} of the torque, a quarter \SI{\val{tquarter}}{\percent}. \\
+		\addlinespace
+		Current \newline controllers & gains often fixed; decoupling $\omega L_q i_q$, $\omega (L_d i_d + \psi_m)$ & Gains that vary with the current: from one tenth of the rated current to the rated current the incremental inductance $d$ falls from \num{\val{lddlow}} to \SI{\val{lddrated}}{mH}, the $q$ one from \num{\val{lqqlow}} to \SI{\val{lqqrated}}{mH}. Decoupling with $\omega\psi_q$ and $\omega\psi_d$ taken from maps. \\
+		\addlinespace
+		Current \newline without load & can be zero & A minimum $i_d$ always present: it keeps the flux ready for the torque and allows the estimate. \\
+		\addlinespace
+		Field \newline weakening & negative $i_d$ against $\psi_m$, with the risk of overvoltage at a trip and of demagnetising the magnets & $i_d$ is reduced: neither of the two risks. \\
+		\addlinespace
+		Without sensor, medium and high speed & back-EMF model & The same model with the active flux $(L_d - L_q)\, i_d$ in place of $\psi_m$ \cite{boldea2008}. The flux depends on the current: a minimum $i_d$ is needed, between \num{0.2} and \SI{0.7}{\pu} depending on the method on a motor of \SI{185}{W} \cite{nikowitz2019}. \\
+		\addlinespace
+		Without sensor, at standstill & INFORM or injection, then detection of the polarity & INFORM or injection \cite{schroedl1994,hofer2016}, without polarity: with the frame turned by \SI{180}{\degree} the torque is the same. A minimum current is needed (\SI{0.1}{\pu} on \SI{20}{kW} \cite{hofer2016}, \SI{0.4}{\pu} on \SI{185}{W} \cite{nikowitz2019}). Cross saturation moves the estimated axis: \SI{\val{axiserr}}{\degree} at the rated current, to be corrected. Where no torque is needed at standstill it is enough to start with a frequency ramp at imposed current and then to change over to the model. \\
+		\addlinespace
+		Flying start & the back-EMF is read & There is nothing to read: the inverter must inject current to find speed and position \cite{lee2018}. \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+The minimum current has a reason in the construction. The iron ribs between the barriers and the air gap hold the rotor together, but they let the $q$ flux pass as long as they are not saturated. In the example motor the ratio between the fluxes of the two axes falls from \num{\val{feratio}} to \num{\val{feratiolow}} when the current goes from 11 to \SI{0.5}{A}: with little current saliency and position are lost.
+
+The flux maps are measured on the test bench or identified with the motor at standstill, without locking the rotor \cite{hinkkanen2017}. Without maps the motor runs, but with more current than necessary and with current loops whose bandwidth changes with the load.
+
+\section{Power factor and inverter current}
+\label{sec:pf}
+
+In the PMSM the flux is given by the magnets, in the SynRM by the current of the inverter. With $\xi = L_d/L_q$ and without losses, the maximum power factor \cite{matsuo1994} and the one at \SI{45}{\degree} are
+\begin{equation}
+	\cos\varphi\ped{max} = \frac{\xi - 1}{\xi + 1} , \qquad
+	\cos\varphi_{45} = \frac{\xi - 1}{\sqrt{2\,(\xi^2 + 1)}} < \num{0.71} .
+	\label{eq:pf}
+\end{equation}
+With $\xi = \num{\val{xirated}}$, the value of the measured motor at the rated current, they are \num{\val{pfmax}} and \num{\val{pfmtpa}}. The angle of \SI{\val{gammarated}}{\degree} and the resistance bring it to \num{\val{pfrated}}. Table~\ref{tab:catalogue} compares two catalogues of the same manufacturer: for the same power the SynRM has lower losses but takes 3 to \SI{20}{\percent} more current.
+
+\begin{table}[!htbp]
+	\centering
+	\caption{ABB motors with 4 poles, \SI{1500}{r/min}, \SI{400}{V} mains: SynRM of class IE5 \cite{abbsynrm} and induction motors of class IE4 \cite{abbim}. The $\cos\varphi$ of the SynRM is calculated from power, current and efficiency at \SI{400}{V}; if the terminal voltage is lower, the true one is higher (\SI{8}{\percent} at \SI{370}{V}).}
+	\label{tab:catalogue}
+	\footnotesize
+	\begin{tabular}{@{} S[table-format=2.0] S[table-format=2.1] S[table-format=2.1] S[table-format=1.2] S[table-format=2.1] S[table-format=2.1] S[table-format=1.2] c @{}}
+		\toprule
+		{Power} & \multicolumn{3}{c}{SynRM IE5} & \multicolumn{3}{c}{Induction IE4} & {More} \\
+		\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+		{[kW]} & {eff. [\%]} & {current [A]} & {$\cos\varphi$} & {eff. [\%]} & {current [A]} & {$\cos\varphi$} & {current} \\
+		\midrule
+		11 & 94.0 & 24.2 & 0.70 & 93.3 & 21.6 & 0.79 & \SI{12}{\percent} \\
+		15 & 94.9 & 31.3 & 0.73 & 93.9 & 30.3 & 0.76 & \SI{3}{\percent} \\
+		22 & 95.4 & 49.4 & 0.67 & 94.5 & 41.0 & 0.82 & \SI{20}{\percent} \\
+		30 & 95.9 & 65.0 & 0.69 & 94.9 & 59.8 & 0.76 & \SI{9}{\percent} \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\section{Comparison and choice}
+
+Table~\ref{tab:compare} compares the four motors.
+
+\begin{table}[!htbp]
+	\centering
+	\caption{Induction motor, PMSM and SynRM.}
+	\label{tab:compare}
+	\footnotesize
+	\begin{tabularx}{\linewidth}{@{} R{0.19\linewidth} L L L L @{}}
+		\toprule
+		& \textbf{Induction} & \textbf{PMSM} & \textbf{SynRM \newline with ferrites} & \textbf{SynRM} \\
+		\midrule
+		Rotor & cage & magnets, usually rare earths & barriers and ferrites & laminations only \\
+		\addlinespace
+		Voltage with the inverter off & dies out with the flux of the rotor & always, grows with the speed & always, lower & none \\
+		\addlinespace
+		Rotor losses & high & low & low & low \\
+		\addlinespace
+		Inverter current & medium & the lowest & low & the highest \\
+		\addlinespace
+		Demagnetisation & none & possible & possible, above all when cold & none \\
+		\addlinespace
+		Start from the mains & yes & no & no & no \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+The SynRM suits continuous duties, such as pumps, fans and compressors, when efficiency and safety with the inverter off matter and rare earths are to be avoided. Where weight, size or inverter current matter, a PMSM is better. The SynRM with ferrites lies in between: in the example, at the same current, the ferrites bring the torque from \num{\val{fet}} to \SI{\val{fetfer}}{N.m} and the power factor from \num{\val{fepf}} to \num{\val{fepffer}}, but they bring back the back-EMF.
+
+It is worth asking the manufacturer, besides the name plate data, for: the voltage at the terminals at rated power, the maps $\psi_d(i_d, i_q)$ and $\psi_q(i_d, i_q)$, the MTPA angle and the minimum current for the control without a sensor.
+
+\section{Origin of the numbers and simulation}
+
+\begin{itemize}[leftmargin=*]
+	\item \textbf{Measured motor.} \SI{6.7}{kW}, \SI{370}{V}, \SI{15.5}{A}, \SI{105.8}{Hz}, 4 poles \cite{qu2012}; coefficients of the saturation model published with the simulator motulator \cite{motulator}. At the rated current and at the MTPA angle the model gives \SI{\val{trated}}{N.m} and \SI{\val{urated}}{V}, against \SI{20.1}{N.m} and \SI{370}{V} on the name plate. The iron losses are neglected. Script: \texttt{py/synrm\_measured.py}.
+	\item \textbf{Example motor.} Invented for this note: 4 poles, 36 slots, 3 barriers per pole, no skew. Two-dimensional magnetostatic field with the saturation of the iron. The torque calculated from the forces in the air gap and the one calculated from the flux linkages differ by \SI{0.3}{\percent}; a finer mesh does not change the figures given. Script: \texttt{py/synrm\_fem.py}.
+	\item \textbf{Simulation.} The pwr-control library has the Simscape block \texttt{syn\_rm\_uvw} \cite{library}: three phases, the ports of the PMSM blocks, saturation, and the measured motor as default values. The block \emph{Synchronous Reluctance Machine} of Simscape Electrical has $L_d$ and $L_q$ constant or in a table \cite{mathworks}; its default values have $L_d < L_q$: the axes of the PMSM.
+\end{itemize}
+
+\end{spacing}
+
+\begin{thebibliography}{99}
+	\setlength{\itemsep}{1pt}\footnotesize
+	\input{synrm_references}
+\end{thebibliography}
+
+\end{document}

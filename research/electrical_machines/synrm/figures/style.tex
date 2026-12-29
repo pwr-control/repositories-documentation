@@ -1,0 +1,31 @@
+% Settings shared by synrm.tex (English) and synrm_it.tex (Italian): values, chart style, texts of the figures.
+%
+% \EnIt{English}{Italiano} is defined by each document and keeps its own language: every figure has one source.
+% Numbers computed by the scripts in py/ are in values_*.tex and are printed with \val{name}.
+\newcommand{\setval}[2]{\expandafter\def\csname synrm@#1\endcsname{#2}}
+\newcommand{\val}[1]{\ifcsname synrm@#1\endcsname\csname synrm@#1\endcsname\else??#1\fi}
+\input{figures/values_measured}
+\input{figures/values_fem}
+\newcommand{\ped}[1]{_{\mathrm{#1}}}
+\newcommand{\Psid}{\psi_d}
+\newcommand{\Psiq}{\psi_q}
+
+% Charts in the manner of the solid state physics papers of the 1980s and 90s: black only, closed frame, ticks inside
+% on the four sides, no grid, lines with open and filled symbols.
+\EnIt{}{\pgfkeys{/pgf/number format/.cd, use comma}}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{
+	frame/.style={
+		axis line style={black, semithick}, tick align=inside, xtick pos=both, ytick pos=both, tick style={black, thin},
+		major tick length=4.5pt, minor tick length=2.5pt,
+		tick label style={font=\footnotesize, /pgf/number format/1000 sep={}}, label style={font=\small},
+		legend style={draw=none, fill=none, font=\footnotesize}, legend cell align=left},
+	ln/.style={black, line width=0.7pt},
+	lnd/.style={black, line width=0.7pt, densely dashed},
+	symf/.style={mark options={solid, black, fill=black, line width=0.6pt}},
+	symo/.style={mark options={solid, black, fill=white, line width=0.6pt}},
+	circf/.style={mark=*, mark size=1.9pt, symf},         circo/.style={mark=*, mark size=1.9pt, symo},
+	sqf/.style={mark=square*, mark size=1.7pt, symf},     sqo/.style={mark=square*, mark size=1.7pt, symo},
+	trif/.style={mark=triangle*, mark size=2.4pt, symf},  trio/.style={mark=triangle*, mark size=2.4pt, symo},
+	diaf/.style={mark=diamond*, mark size=2.5pt, symf},   diao/.style={mark=diamond*, mark size=2.5pt, symo},
+	every/.style 2 args={mark repeat=#1, mark phase=#2}}

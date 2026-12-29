@@ -1,0 +1,20 @@
+% Line to line induced voltage at 1500 r/min: voltage.dat, written by py/synrm_fem.py
+\begin{tikzpicture}
+	\begin{groupplot}[group style={group size=1 by 2, vertical sep=0.35cm, xlabels at=edge bottom, xticklabels at=edge bottom},
+		frame, width=0.9\linewidth, height=5.2cm, xmin=0, xmax=360, xtick={0,60,...,360}, minor x tick num=1,
+		ymin=-800, ymax=800, ytick={-600,-300,0,300,600}, minor y tick num=2,
+		xlabel={\EnIt{electrical angle}{angolo elettrico} [\si{\degree}]}, ylabel={$e_{ab}$ [\si{\volt}]}]
+		\nextgroupplot[legend style={at={(0.985,0.96)}, anchor=north east}]
+		\addplot[ln, circf, every={30}{16}] table[x=deg, y=syn] {figures/voltage.dat};
+		\addlegendentry{SynRM, \SI{\val{fei}}{A}}
+		\addplot[lnd] table[x=deg, y=syn1] {figures/voltage.dat};
+		\addlegendentry{\EnIt{fundamental}{fondamentale}}
+		\node[anchor=south west, font=\footnotesize] at (axis cs:4,-760) {\textbf{(a)}~\EnIt{with rated current}{con la corrente nominale}};
+		\nextgroupplot[legend style={at={(0.985,0.96)}, anchor=north east}]
+		\addplot[ln, sqo, every={30}{16}] table[x=deg, y=ferrite] {figures/voltage.dat};
+		\addlegendentry{\EnIt{with ferrites in the barriers}{con ferriti nelle barriere}}
+		\addplot[ln, circo, mark repeat=1, samples at={15,45,...,345}] {0};
+		\addlegendentry{SynRM}
+		\node[anchor=south west, font=\footnotesize] at (axis cs:4,-760) {\textbf{(b)}~\EnIt{without current}{senza corrente}};
+	\end{groupplot}
+\end{tikzpicture}
