@@ -1,0 +1,10 @@
+% Flux lines computed by py/synrm_fem.py: the pictures are flux_lines_d.pdf and flux_lines_q.pdf, the axes are drawn here.
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[length=1.8mm]}]
+	\foreach \x/\f/\t in {0/d/{\textbf{(a)}~$i_d=\SI{11}{A}$, $i_q=0$}, 7.9/q/{\textbf{(b)}~$i_d=0$, $i_q=\SI{11}{A}$}} {
+		\begin{scope}[shift={(\x,0)}]
+			\node[inner sep=0pt] at (0,0) {\includegraphics[width=6.6cm]{figures/flux_lines_\f.pdf}};
+			\draw[->, thin] (90:3.32) -- (90:3.85) node[right] {$d$};
+			\draw[->, thin] (135:3.32) -- (135:3.85) node[left] {$q$};
+			\node at (0,-3.65) {\t};
+		\end{scope}}
+\end{tikzpicture}

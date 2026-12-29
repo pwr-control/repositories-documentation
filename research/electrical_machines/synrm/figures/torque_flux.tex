@@ -1,0 +1,20 @@
+% Measured motor of 6.7 kW: torque against the current angle and flux linkages against the current
+% (torque_angle.dat, mtpa.dat, flux.dat, written by py/synrm_measured.py)
+\begin{tikzpicture}
+	\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.7cm}, frame, width=0.505\linewidth, height=7.2cm]
+		\nextgroupplot[xmin=0, xmax=90, xtick={0,15,...,90}, minor x tick num=2, ymin=0, ymax=40, ytick={0,10,...,40}, minor y tick num=1,
+			xlabel={\EnIt{current angle}{angolo della corrente} $\gamma$ [\si{\degree}]}, ylabel={\EnIt{torque}{coppia} [\si{\newton\metre}]}, every axis plot/.append style={smooth}]
+		\foreach \c/\s in {t150/sqo, t100/circf, t050/trio}
+			\edef\temp{\noexpand\addplot[ln, \s, every={2}{1}] table[x=g, y=\c] {figures/torque_angle.dat};}\temp;
+		\addplot[lnd] table[x=g, y=t] {figures/mtpa.dat};
+		\node[font=\footnotesize, anchor=south] at (axis cs:55,35) {$\num{1.5}\,I\ped{N}$};
+		\node[font=\footnotesize, anchor=south] at (axis cs:52.5,20.8) {$I\ped{N}$};
+		\node[font=\footnotesize, anchor=south] at (axis cs:44,7.7) {$\num{0.5}\,I\ped{N}$};
+		\nextgroupplot[xmin=0, xmax=22, xtick={0,5,10,15,20}, minor x tick num=4, ymin=0, ymax=0.8, ytick={0,0.2,0.4,0.6,0.8}, minor y tick num=1,
+			xlabel={$i_d$, $i_q$ [\si{\ampere}]}, ylabel={$\psi_d$, $\psi_q$ [\si{\volt\second}]}, legend style={at={(0.03,0.985)}, anchor=north west, font=\scriptsize}, legend columns=2, transpose legend]
+		\addplot[ln, circf, every={3}{1}] table[x=i, y=d0] {figures/flux.dat}; \addlegendentry{$\psi_d$, $i_q=0$}
+		\addplot[ln, circo, every={3}{2}] table[x=i, y=dn] {figures/flux.dat}; \addlegendentry{$\psi_d$, $i_q=I\ped{N}$}
+		\addplot[ln, sqf, every={3}{1}] table[x=i, y=q0] {figures/flux.dat}; \addlegendentry{$\psi_q$, $i_d=0$}
+		\addplot[ln, sqo, every={3}{2}] table[x=i, y=qn] {figures/flux.dat}; \addlegendentry{$\psi_q$, $i_d=I\ped{N}$}
+	\end{groupplot}
+\end{tikzpicture}

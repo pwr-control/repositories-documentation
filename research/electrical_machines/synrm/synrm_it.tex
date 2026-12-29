@@ -1,0 +1,265 @@
+% =============================================================
+%  Il motore sincrono a riluttanza (SynRM): come funziona, che tensione induce, come si controlla
+%  rispetto a un PMSM, quanta corrente chiede all'inverter.
+%  Versione italiana di synrm.tex (stessa revisione): una modifica a questo testo va fatta anche in quello inglese.
+%  pwr-control documentation - compilare con pdflatex (tre volte) da questa cartella:
+%      pdflatex synrm_it.tex
+%  Numeri e curve sono scritti in figures/ dagli script:
+%      python3 py/synrm_measured.py      python3 py/synrm_fem.py
+%  Le figure sono in figures/ e sono le stesse della versione inglese.
+% =============================================================
+\documentclass[11pt,a4paper]{scrartcl}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\PassOptionsToPackage{main=italian}{babel}   % settings.tex carica babel con [british]: l'italiano diventa la lingua principale
+\input{../../../AAA_template_latex_settings/settings}
+\geometry{headheight=26pt, headsep=14pt}\setlength{\headwidth}{\textwidth}   % il logo richiede 25pt (avviso di fancyhdr)
+\rhead{\includegraphics[height=0.75cm]{../../../AAA_template_latex_settings/pwr-control_logo_doc.png}}
+\rfoot{\small Rev.~\DocRevision}
+\hypersetup{urlcolor=black, pdftitle={Il motore sincrono a riluttanza (SynRM)}, pdfauthor={pwr-control}}
+\newcolumntype{R}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\newcolumntype{L}{>{\RaggedRight\arraybackslash}X}
+\sisetup{per-mode=symbol, output-decimal-marker={,}}
+\setlength{\emergencystretch}{3em}
+\makeatletter\setlength{\@fptop}{0pt}\makeatother          % pagine di sole tabelle: allineate in alto
+\captionsetup{width=0.94\textwidth, font=small}
+\captionsetup[table]{position=top, skip=6pt}
+\newcommand{\EnIt}[2]{#2}
+\input{figures/style}
+
+% ---------------- metadati del documento (letti dal frontespizio) ----------------
+\newcommand{\DocCategory}{Nota tecnica}
+\newcommand{\DocField}{Macchine elettriche e azionamenti}
+\newcommand{\DocTitle}{%
+	{\fontsize{20}{24}\selectfont\bfseries Il motore sincrono a riluttanza (SynRM)} \\[16pt]
+	{\fontsize{16}{20}\selectfont\bfseries principio, tensione indotta e controllo\\[4pt] a confronto con il PMSM}
+}
+\newcommand{\DocSubtitle}{%
+	Come funziona un motore sincrono senza magneti, che cosa cambia nel controllo rispetto a un PMSM e quanta corrente chiede all'inverter.
+}
+\newcommand{\DocAuthor}{Davide Bagnara}
+\newcommand{\DocRevision}{00}
+\newcommand{\DocDate}{29 dicembre 2026}
+\newcommand{\DocAbstract}{%
+	Il motore sincrono a riluttanza (SynRM) ha lo statore di un motore asincrono e un rotore di soli lamierini, con barriere d'aria che lasciano passare bene il flusso in una direzione e male nell'altra. La coppia nasce da questa differenza: è la coppia di riluttanza che un PMSM a magneti interni ha già, senza quella dei magneti. Senza corrente non c'è tensione indotta. Il controllo è quello vettoriale del PMSM, con riferimenti di corrente diversi, induttanze che saturano e una corrente minima da tenere sempre per stimare la posizione senza sensore. Il prezzo è il fattore di potenza, circa \num{0.7}: a pari potenza l'inverter porta più corrente che con un motore asincrono. I numeri vengono da un motore misurato da \SI{6.7}{kW}, da un esempio agli elementi finiti e da cataloghi; gli script sono nella cartella della nota.
+}
+\newcommand{\RevisionHistory}{%
+	00 & 29 dicembre 2026 & Prima emissione. & \DocAuthor \\
+}
+\newcommand{\MetaLabelA}{Repository}
+\newcommand{\MetaValueAUrl}{https://github.com/pwr-control/repositories-documentation.git}
+\newcommand{\MetaValueALabel}{repositories-documentation.git}
+\newcommand{\MetaLabelB}{Strumenti}
+\newcommand{\MetaValueB}{Python (numpy, scipy, gmsh)}
+
+\begin{document}
+\input{../../../AAA_template_latex_settings/titlepage}
+\begin{spacing}{1.5}
+
+\section{In breve}
+
+\begin{itemize}[leftmargin=*]
+	\item \textbf{Come funziona?} Lo statore è quello di un motore asincrono. Il rotore è un pacco di soli lamierini con barriere d'aria: il flusso passa bene lungo il ferro (asse $d$) e male attraverso le barriere (asse $q$). Il rotore tende a mettere il ferro in linea con il campo rotante e lo segue in sincronismo, senza magneti e senza correnti nel rotore.
+	\item \textbf{È un PMSM senza magneti?} Nelle equazioni sì: è un PMSM a magneti interni con $\psi_m = 0$, a cui resta la sola coppia di riluttanza. Nella costruzione no: un PMSM a magneti superficiali, senza i magneti, non dà coppia. Servono le barriere, che rendono $L_d$ molto più grande di $L_q$.
+	\item \textbf{Le back-EMF sono sinusoidali?} Senza corrente non ci sono. Con la corrente la tensione indotta è una sinusoide con sopra le armoniche delle cave e delle barriere, come in un PMSM.
+	\item \textbf{Si controlla come un PMSM?} Sì, con lo stesso inverter e lo stesso controllo vettoriale. Cambiano tre cose: i riferimenti di corrente, perché con $i_d = 0$ la coppia è zero; le induttanze, che saturano e vanno messe in una mappa; la stima della posizione senza sensore, che ha bisogno di una corrente minima.
+\end{itemize}
+
+Il prezzo è il fattore di potenza, circa \num{0.7}: l'inverter va scelto sulla corrente del motore e non sulla sua potenza (Sezione~\ref{sec:pf}).
+
+\section{Come funziona}
+
+La Figura~\ref{fig:rotors} mette il rotore del SynRM accanto a quelli dei motori a magneti. Nel PMSM a magneti superficiali (a) il flusso incontra quasi la stessa riluttanza in tutte le direzioni e la coppia viene solo dai magneti. Nel PMSM a magneti interni (b) i magneti, che per il flusso valgono quasi come aria, rendono diversi i due assi e aggiungono una coppia di riluttanza. Il SynRM (d) porta questa differenza al massimo e rinuncia ai magneti. La versione assistita (c) riempie le barriere con magneti deboli, di solito ferriti. Una trattazione completa è in~\cite{pellegrino2016}.
+
+\begin{figure}[H]
+	\centering
+	\input{figures/rotors}
+	\caption{Rotore di quattro motori sincroni a 4 poli. Grigio chiaro: lamierini; grigio scuro: magneti; bianco: aria. L'asse verticale è la via facile del ferro: per convenzione si chiama $q$ nel PMSM e $d$ nel SynRM.}
+	\label{fig:rotors}
+\end{figure}
+
+La Figura~\ref{fig:lines} mostra l'effetto delle barriere in un motore di esempio di taglia \SI{7.5}{kW}. La stessa corrente produce sull'asse $d$ un flusso \num{\val{feratio}} volte più grande che sull'asse $q$. Con la corrente su uno solo dei due assi la coppia è zero. Con la corrente tra i due assi il flusso resta vicino all'asse $d$ e non è più in linea con la corrente: da questo angolo nasce la coppia.
+
+\begin{figure}[H]
+	\centering
+	\input{figures/flux_lines}
+	\caption{Linee di flusso con \SI{11}{A} di picco sull'asse $d$ (a) e sull'asse $q$ (b), motore di esempio, elementi finiti. Tra due linee vicine passa lo stesso flusso in entrambe le figure.}
+	\label{fig:lines}
+\end{figure}
+
+Il rotore non ha gabbia. Non ha quindi le perdite nel rotore che in un motore asincrono sono dal 20 al \SI{35}{\percent} del totale, e resta più freddo \cite{abbreview}. Per la stessa ragione il motore non parte collegato alla rete: serve sempre un inverter.
+
+\section{\texorpdfstring{Modello $dq$}{Modello dq}}
+
+Con la trasformata di Park in valori di picco, l'asse $d$ lungo il ferro, $\omega$ pulsazione elettrica e $p$ coppie polari:
+\begin{equation}
+	\begin{aligned}
+		u_d &= R_s\, i_d + \frac{\mathrm{d}\psi_d}{\mathrm{d}t} - \omega\,\psi_q , &\qquad \psi_d &= L_d\, i_d , \\
+		u_q &= R_s\, i_q + \frac{\mathrm{d}\psi_q}{\mathrm{d}t} + \omega\,\psi_d , &\qquad \psi_q &= L_q\, i_q ,
+	\end{aligned}
+	\label{eq:model}
+\end{equation}
+\begin{equation}
+	T = \tfrac{3}{2}\, p\, (L_d - L_q)\, i_d\, i_q = \tfrac{3}{4}\, p\, (L_d - L_q)\, \hat I^2 \sin 2\gamma ,
+	\label{eq:torque}
+\end{equation}
+con $\hat I$ ampiezza della corrente e $\gamma$ il suo angolo dall'asse $d$. Sono le equazioni del PMSM \cite{pmsm} senza il flusso dei magneti. Attenzione agli assi: nel PMSM $d$ è l'asse del magnete, che nei motori a magneti interni è quello con l'induttanza più piccola. Per usare le equazioni o il codice di un PMSM si ruota il riferimento di \SI{90}{\degree} elettrici:
+\begin{equation}
+	\theta\ped{PM} = \theta - \SI{90}{\degree} , \quad
+	i_{d,\mathrm{PM}} = -i_q , \quad i_{q,\mathrm{PM}} = i_d , \quad
+	L_{d,\mathrm{PM}} = L_q , \quad L_{q,\mathrm{PM}} = L_d , \quad \psi_m = 0 .
+	\label{eq:axes}
+\end{equation}
+Il SynRM diventa così un PMSM a magneti interni che lavora con $i_{d,\mathrm{PM}} < 0$.
+
+Le due induttanze non sono costanti. La Figura~\ref{fig:torque}, a destra, riporta i flussi di un motore da \SI{6.7}{kW} misurato in laboratorio \cite{qu2012,motulator}: $\psi_d$ satura già sotto la corrente nominale, e la corrente di un asse riduce il flusso dell'altro (saturazione incrociata).
+
+\begin{figure}[H]
+	\centering
+	\input{figures/torque_flux}
+	\caption{Motore misurato da \SI{6.7}{kW}, $I\ped{N} = \SI{\val{ipeak}}{A}$ di picco. A sinistra: coppia in funzione dell'angolo della corrente; tratteggiato, l'angolo di massima coppia per ampere (MTPA). A destra: flussi concatenati dei due assi, con l'altra corrente a zero e alla nominale.}
+	\label{fig:torque}
+\end{figure}
+
+\section{Tensione indotta}
+
+A regime il flusso induce una tensione di fase di ampiezza
+\begin{equation}
+	\hat e = \omega \sqrt{(L_d\, i_d)^2 + (L_q\, i_q)^2} ,
+	\label{eq:emf}
+\end{equation}
+che segue la corrente: se la corrente è zero, è zero anche la tensione, a parte il piccolo contributo del magnetismo residuo dei lamierini. Un PMSM che gira ha invece sempre $\omega\psi_m$ ai morsetti.
+
+La fondamentale domina perché l'avvolgimento è distribuito, come in un motore asincrono. Nel motore di esempio, a \SI{1500}{giri/min} e con correnti sinusoidali (Figura~\ref{fig:voltage}a), la tensione concatenata ha una fondamentale di \SI{\val{fee}}{V} e una distorsione del \SI{\val{fethd}}{\percent}. Viene soprattutto dalle cave (17\textordfeminine{} armonica al \SI{\val{feseven}}{\percent}): lo stesso motore con ferriti nelle barriere, a vuoto, ha una distorsione simile, del \SI{\val{fethdfer}}{\percent}. L'esempio non ha cave inclinate; un'inclinazione di un passo di cava ridurrebbe quell'armonica a meno di un decimo. Cave e barriere danno anche ondulazione di coppia, \SI{\val{feripple}}{\percent} da picco a picco nell'esempio; nei motori in commercio la si riduce con la posizione delle estremità delle barriere \cite{vagati1997,bianchi2009}.
+
+\begin{figure}[H]
+	\centering
+	\input{figures/voltage}
+	\caption{Tensione concatenata indotta nel motore di esempio a \SI{1500}{giri/min}. (a)~Con la corrente nominale, \SI{\val{fei}}{A} efficaci all'angolo di massima coppia. (b)~Senza corrente: zero nel SynRM, \SI{\val{feopen}}{V} efficaci se le barriere sono riempite di ferrite.}
+	\label{fig:voltage}
+\end{figure}
+
+Per l'inverter ne seguono tre cose.
+\begin{itemize}[leftmargin=*]
+	\item \textbf{Blocco in velocità.} Se l'inverter si spegne con il motore in rotazione, nel bus DC torna solo l'energia del campo, circa \SI{\val{energy}}{J} nel motore da \SI{6.7}{kW}. Poi non restano né tensione ai morsetti né coppia frenante, a qualunque velocità. Un PMSM invece, se la back-EMF supera il bus DC, lo carica attraverso i diodi \cite{jahns1999}.
+	\item \textbf{Condensatori ai morsetti.} Con un filtro sinusoidale, il magnetismo residuo e i condensatori possono autoeccitare il motore in rotazione, come in un generatore a riluttanza \cite{rana2009}. È un caso da verificare.
+	\item \textbf{SynRM assistito da magneti.} La back-EMF torna: nell'esempio è il \SI{\val{feopenpct}}{\percent} della tensione nominale, e va verificata alla velocità massima.
+\end{itemize}
+
+\section{Controllo}
+\label{sec:control}
+
+Lo schema è quello del PMSM: trasformate di Clarke e Park, due regolatori di corrente con disaccoppiamento, modulazione vettoriale \cite{betz1993}. Cambia prima di tutto l'angolo della corrente. Con induttanze costanti la~\eqref{eq:torque} dà la massima coppia per ampere a $\gamma = \SI{45}{\degree}$; la saturazione di $L_d$ sposta l'angolo verso l'asse $q$. Nel motore misurato (Figura~\ref{fig:torque}, a sinistra) vale \SI{\val{gammalow}}{\degree} a un decimo della corrente nominale, \SI{\val{gammahalf}}{\degree} a metà, \SI{\val{gammarated}}{\degree} alla nominale. Restare a \SI{45}{\degree} alla corrente nominale costa l'\SI{\val{lossrated}}{\percent} della coppia. La Tabella~\ref{tab:control} elenca che cosa cambia nel codice.
+
+\begin{table}[!htbp]
+	\centering
+	\caption{Dal controllo di un PMSM a quello di un SynRM. I valori senza citazione sono del motore misurato da \SI{6.7}{kW}.}
+	\label{tab:control}
+	\footnotesize
+	\begin{tabularx}{\linewidth}{@{} R{0.15\linewidth} R{0.27\linewidth} L @{}}
+		\toprule
+		\textbf{Blocco} & \textbf{PMSM} & \textbf{SynRM} \\
+		\midrule
+		Struttura & Clarke, Park, due PI, modulazione vettoriale & Uguale. Assi: $d$ sul ferro, oppure quelli del PMSM con la~\eqref{eq:axes}. \\
+		\addlinespace
+		Riferimenti di corrente & $i_d = 0$ o MTPA & MTPA da una mappa, con l'angolo che cresce da \SI{\val{gammalow}}{\degree} a \SI{\val{gammarated}}{\degree}. \\
+		\addlinespace
+		Da coppia a corrente & quasi lineare & Quadratica a bassa corrente: metà della corrente dà il \SI{\val{thalf}}{\percent} della coppia, un quarto il \SI{\val{tquarter}}{\percent}. \\
+		\addlinespace
+		Regolatori di corrente & guadagni spesso fissi; disaccoppiamento $\omega L_q i_q$, $\omega (L_d i_d + \psi_m)$ & Guadagni variabili con la corrente: da un decimo della nominale alla nominale l'induttanza incrementale $d$ scende da \num{\val{lddlow}} a \SI{\val{lddrated}}{mH}, quella $q$ da \num{\val{lqqlow}} a \SI{\val{lqqrated}}{mH}. Disaccoppiamento con $\omega\psi_q$ e $\omega\psi_d$ presi da mappe. \\
+		\addlinespace
+		Corrente \newline a vuoto & può essere zero & Una $i_d$ minima sempre presente: tiene pronto il flusso per la coppia e permette la stima. \\
+		\addlinespace
+		Deflussaggio & $i_d$ negativa contro $\psi_m$, con il rischio di sovratensione al blocco e di smagnetizzare i magneti & Si riduce $i_d$: nessuno dei due rischi. \\
+		\addlinespace
+		Senza sensore, velocità media e alta & modello della back-EMF & Lo stesso modello con il flusso attivo $(L_d - L_q)\, i_d$ al posto di $\psi_m$ \cite{boldea2008}. Il flusso dipende dalla corrente: serve una $i_d$ minima, tra \num{0.2} e \SI{0.7}{\pu} secondo il metodo su un motore da \SI{185}{W} \cite{nikowitz2019}. \\
+		\addlinespace
+		Senza sensore, da fermo & INFORM o iniezione, poi riconoscimento della polarità & INFORM o iniezione \cite{schroedl1994,hofer2016}, senza polarità: con il riferimento girato di \SI{180}{\degree} la coppia è la stessa. Serve una corrente minima (\SI{0.1}{\pu} su \SI{20}{kW} \cite{hofer2016}, \SI{0.4}{\pu} su \SI{185}{W} \cite{nikowitz2019}). La saturazione incrociata sposta l'asse stimato: \SI{\val{axiserr}}{\degree} alla corrente nominale, da correggere. Dove non serve coppia da fermo basta partire con una rampa di frequenza a corrente imposta e passare poi al modello. \\
+		\addlinespace
+		Ripresa al volo & si legge la back-EMF & Non c'è niente da leggere: l'inverter deve iniettare corrente per trovare velocità e posizione \cite{lee2018}. \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+La corrente minima ha una ragione costruttiva. I ponticelli di ferro tra le barriere e il traferro tengono insieme il rotore, ma lasciano passare il flusso $q$ finché non sono saturi. Nel motore di esempio il rapporto tra i flussi dei due assi scende da \num{\val{feratio}} a \num{\val{feratiolow}} quando la corrente passa da 11 a \SI{0.5}{A}: con poca corrente la salienza si perde, e con essa la posizione.
+
+Le mappe dei flussi si misurano al banco o si identificano con il motore fermo, senza bloccare il rotore \cite{hinkkanen2017}. Senza mappe il motore gira, ma con più corrente del necessario e con anelli di corrente la cui banda cambia con il carico.
+
+\section{Fattore di potenza e corrente dell'inverter}
+\label{sec:pf}
+
+Nel PMSM il flusso lo danno i magneti, nel SynRM lo dà la corrente dell'inverter. Con $\xi = L_d/L_q$ e senza perdite, il fattore di potenza massimo \cite{matsuo1994} e quello a \SI{45}{\degree} sono
+\begin{equation}
+	\cos\varphi\ped{max} = \frac{\xi - 1}{\xi + 1} , \qquad
+	\cos\varphi_{45} = \frac{\xi - 1}{\sqrt{2\,(\xi^2 + 1)}} < \num{0.71} .
+	\label{eq:pf}
+\end{equation}
+Con $\xi = \num{\val{xirated}}$, il valore del motore misurato alla corrente nominale, si ha \num{\val{pfmax}} e \num{\val{pfmtpa}}. L'angolo di \SI{\val{gammarated}}{\degree} e la resistenza lo portano a \num{\val{pfrated}}. La Tabella~\ref{tab:catalogue} confronta due cataloghi dello stesso costruttore: a pari potenza il SynRM perde meno ma assorbe dal 3 al \SI{20}{\percent} di corrente in più.
+
+\begin{table}[!htbp]
+	\centering
+	\caption{Motori ABB a 4 poli, \SI{1500}{giri/min}, rete a \SI{400}{V}: SynRM di classe IE5 \cite{abbsynrm} e asincroni di classe IE4 \cite{abbim}. Il $\cos\varphi$ del SynRM è calcolato da potenza, corrente e rendimento a \SI{400}{V}; se la tensione ai morsetti è più bassa, quello vero è più alto (\SI{8}{\percent} a \SI{370}{V}).}
+	\label{tab:catalogue}
+	\footnotesize
+	\begin{tabular}{@{} S[table-format=2.0] S[table-format=2.1] S[table-format=2.1] S[table-format=1.2] S[table-format=2.1] S[table-format=2.1] S[table-format=1.2] c @{}}
+		\toprule
+		{Potenza} & \multicolumn{3}{c}{SynRM IE5} & \multicolumn{3}{c}{Asincrono IE4} & {Corrente} \\
+		\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+		{[kW]} & {rend. [\%]} & {corrente [A]} & {$\cos\varphi$} & {rend. [\%]} & {corrente [A]} & {$\cos\varphi$} & {in più} \\
+		\midrule
+		11 & 94.0 & 24.2 & 0.70 & 93.3 & 21.6 & 0.79 & \SI{12}{\percent} \\
+		15 & 94.9 & 31.3 & 0.73 & 93.9 & 30.3 & 0.76 & \SI{3}{\percent} \\
+		22 & 95.4 & 49.4 & 0.67 & 94.5 & 41.0 & 0.82 & \SI{20}{\percent} \\
+		30 & 95.9 & 65.0 & 0.69 & 94.9 & 59.8 & 0.76 & \SI{9}{\percent} \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\section{Confronto e scelta}
+
+La Tabella~\ref{tab:compare} mette a confronto i quattro motori.
+
+\begin{table}[!htbp]
+	\centering
+	\caption{Motore asincrono, PMSM e SynRM.}
+	\label{tab:compare}
+	\footnotesize
+	\begin{tabularx}{\linewidth}{@{} R{0.19\linewidth} L L L L @{}}
+		\toprule
+		& \textbf{Asincrono} & \textbf{PMSM} & \textbf{SynRM \newline con ferriti} & \textbf{SynRM} \\
+		\midrule
+		Rotore & gabbia & magneti, di solito terre rare & barriere e ferriti & solo lamierini \\
+		\addlinespace
+		Tensione a inverter spento & si spegne con il flusso del rotore & sempre, cresce con la velocità & sempre, più bassa & nessuna \\
+		\addlinespace
+		Perdite nel rotore & alte & basse & basse & basse \\
+		\addlinespace
+		Corrente dell'inverter & media & la più bassa & bassa & la più alta \\
+		\addlinespace
+		Smagnetizzazione & nessuna & possibile & possibile, soprattutto a freddo & nessuna \\
+		\addlinespace
+		Avviamento da rete & sì & no & no & no \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Il SynRM conviene nei servizi continui, come pompe, ventilatori e compressori, quando contano il rendimento e la sicurezza a inverter spento e si vogliono evitare le terre rare. Dove contano peso, ingombro o corrente dell'inverter è meglio un PMSM. Il SynRM con ferriti sta in mezzo: nell'esempio, a pari corrente, le ferriti portano la coppia da \num{\val{fet}} a \SI{\val{fetfer}}{N.m} e il fattore di potenza da \num{\val{fepf}} a \num{\val{fepffer}}, ma riportano la back-EMF.
+
+Al costruttore conviene chiedere, oltre ai dati di targa: la tensione ai morsetti alla potenza nominale, le mappe $\psi_d(i_d, i_q)$ e $\psi_q(i_d, i_q)$, l'angolo MTPA e la corrente minima per il controllo senza sensore.
+
+\section{Origine dei numeri e simulazione}
+
+\begin{itemize}[leftmargin=*]
+	\item \textbf{Motore misurato.} \SI{6.7}{kW}, \SI{370}{V}, \SI{15.5}{A}, \SI{105.8}{Hz}, 4 poli \cite{qu2012}; coefficienti del modello di saturazione pubblicati con il simulatore motulator \cite{motulator}. Alla corrente nominale e all'angolo MTPA il modello dà \SI{\val{trated}}{N.m} e \SI{\val{urated}}{V}, contro \SI{20.1}{N.m} e \SI{370}{V} di targa. Le perdite nel ferro sono trascurate. Script: \texttt{py/synrm\_measured.py}.
+	\item \textbf{Motore di esempio.} Inventato per questa nota: 4 poli, 36 cave, 3 barriere per polo, nessuna inclinazione. Campo magnetostatico bidimensionale con la saturazione del ferro. La coppia calcolata dalle forze nel traferro e quella calcolata dai flussi differiscono dello \SI{0.3}{\percent}; una griglia più fitta non cambia le cifre riportate. Script: \texttt{py/synrm\_fem.py}.
+	\item \textbf{Simulazione.} Simscape Electrical ha il blocco \emph{Synchronous Reluctance Machine}, con $L_d$ e $L_q$ costanti o in tabella \cite{mathworks}. I suoi valori predefiniti hanno $L_d < L_q$: gli assi del PMSM.
+\end{itemize}
+
+\end{spacing}
+
+\begin{thebibliography}{99}
+	\setlength{\itemsep}{1pt}\footnotesize
+	\input{synrm_references}
+\end{thebibliography}
+
+\end{document}

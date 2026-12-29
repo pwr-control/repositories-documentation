@@ -1,0 +1,49 @@
+% Four rotors with four poles. The vertical axis is the easy path of the iron: q axis of a PMSM, d axis of a SynRM.
+% Lengths in units of the rotor radius; the flux barriers are those of the finite element example (py/synrm_fem.py).
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[length=1.8mm]}, x=1.42cm, y=1.42cm]
+	\newcommand{\iron}{black!14}
+	\newcommand{\magnet}{black!62}
+	\pgfmathsetmacro{\cc}{sqrt(2)}
+	\pgfmathsetmacro{\rib}{0.98}
+	% barrier: axis angle, inner radius, outer radius, fill
+	\newcommand{\barrier}[4]{%
+		\pgfmathsetmacro{\bo}{acos((\cc*\cc+#3*#3-\rib*\rib)/(2*\cc*#3))}%
+		\pgfmathsetmacro{\bi}{acos((\cc*\cc+#2*#2-\rib*\rib)/(2*\cc*#2))}%
+		\draw[very thin, fill=#4] ($(#1:\cc)+({#1+180-\bo}:#3)$) arc[start angle={#1+180-\bo}, end angle={#1+180+\bo}, radius=#3]
+			-- ($(#1:\cc)+({#1+180+\bi}:#2)$) arc[start angle={#1+180+\bi}, end angle={#1+180-\bi}, radius=#2] -- cycle;}
+	% body with shaft, axes: name and angle
+	\newcommand{\body}[1]{\draw[thin, fill=\iron] (0,0) circle[radius=#1];}
+	\newcommand{\shaft}{\draw[thin, fill=white] (0,0) circle[radius=0.33];}
+	\newcommand{\axisarrow}[2]{\draw[->, thin] (#1:0.36) -- (#1:1.30); \node at (#1:1.43) {$#2$};}
+	\newcommand{\below}[3]{\node[align=center, anchor=north, font=\footnotesize\setstretch{1}] at (0,-1.12) {\textbf{(#1)}~#2\\#3};}
+	\begin{scope}[shift={(0,0)}]
+		\body{0.87}\shaft
+		\foreach \a in {45,135,225,315}
+			\draw[very thin, fill=\magnet] (\a-36:1) arc[start angle=\a-36, end angle=\a+36, radius=1] -- (\a+36:0.87)
+				arc[start angle=\a+36, end angle=\a-36, radius=0.87] -- cycle;
+		\axisarrow{45}{d}\axisarrow{90}{q}
+		\below{a}{\EnIt{PMSM, surface}{PMSM, magneti}}{\EnIt{magnets}{superficiali}}
+	\end{scope}
+	\begin{scope}[shift={(2.92,0)}]
+		\body{1}\shaft
+		\foreach \a in {45,135,225,315} {\begin{scope}[rotate=\a]
+			\draw[very thin, fill=white] (0.62,0.50) -- (0.76,0.50) -- (0.80,0.565) -- (0.74,0.565) -- cycle;
+			\draw[very thin, fill=white] (0.62,-0.50) -- (0.76,-0.50) -- (0.80,-0.565) -- (0.74,-0.565) -- cycle;
+			\draw[very thin, fill=\magnet] (0.62,-0.50) rectangle (0.76,0.50);
+		\end{scope}}
+		\axisarrow{45}{d}\axisarrow{90}{q}
+		\below{b}{\EnIt{PMSM, interior}{PMSM, magneti}}{\EnIt{magnets}{interni}}
+	\end{scope}
+	\begin{scope}[shift={(5.84,0)}]
+		\body{1}\shaft
+		\foreach \a in {45,135,225,315} {\barrier{\a}{0.4608}{0.5243}{\magnet}\barrier{\a}{0.6245}{0.7197}{\magnet}\barrier{\a}{0.8285}{0.9476}{\magnet}}
+		\axisarrow{45}{d}\axisarrow{90}{q}
+		\below{c}{\EnIt{PM-assisted}{SynRM assistito}}{\EnIt{SynRM}{da magneti}}
+	\end{scope}
+	\begin{scope}[shift={(8.76,0)}]
+		\body{1}\shaft
+		\foreach \a in {45,135,225,315} {\barrier{\a}{0.4608}{0.5243}{white}\barrier{\a}{0.6245}{0.7197}{white}\barrier{\a}{0.8285}{0.9476}{white}}
+		\axisarrow{90}{d}\axisarrow{135}{q}
+		\below{d}{SynRM}{}
+	\end{scope}
+\end{tikzpicture}

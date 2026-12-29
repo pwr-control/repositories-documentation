@@ -265,6 +265,13 @@ Magnetics and thermal:
 
 - `pmsm` — *Torque ripple and cogging torque in PMSM* and its propagation through a back-to-back
   drive into interharmonic grid emission.
+- `synrm` — *The synchronous reluctance motor (SynRM): principle, induced voltage and control compared with the
+  PMSM* (EN and IT versions, `synrm.tex` and `synrm_it.tex`): how a rotor of laminations and air barriers gives
+  torque, $dq$ model and change of axes to reuse PMSM equations and code, induced voltage with and without
+  current, what changes in the vector control (MTPA angle, saturation, minimum current, sensorless operation,
+  flying start), power factor and inverter current against induction motors from catalogue data, comparison with
+  induction motor, PMSM and PM-assisted SynRM; `py/synrm_measured.py` (measured 6.7 kW motor) and
+  `py/synrm_fem.py` (2-D finite element example) reproduce the numbers and the figures.
 - `dy11_fault_analysis` — Dy11 secondary voltages under a single-phase sag on the primary.
 - `parallel_transformers` — passive current sharing in parallel-connected medium-frequency
   transformers under parametric mismatch.
