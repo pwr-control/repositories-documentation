@@ -157,6 +157,18 @@ Converters and control:
   an active load, sensitivity table) and a review of the library EKF (`ekf_im_setup`,
   `inv_im_param.slx`: mechanical row 632 times too high, bilinear terms counted twice, voltage
   scale, output inductor missing); `im_foc_ekf_analysis.py` reproduces every number and figure.
+- `im_sensorless_fan` — *Controllo sensorless di un motore asincrono per un ventilatore* (IT, preliminary):
+  what the repositories have for an induction motor without speed sensor and a proposal for a fan. Why the
+  linear Kalman filter that `im_inv_sensorless_ctrl_model` had until October 2025 cannot estimate the speed
+  (the rated speed is fixed in its matrix; confirmed by running the model) and why the present flux observer
+  `obs_td` does not follow the reference, with the four corrections; the PMSM observer `bemf_obsv` of the
+  library used unchanged on an induction motor (leakage inductance instead of the synchronous one, amplitude
+  of the current model instead of the magnet flux, slip), its angle error against wrong parameters and the
+  choice of its gain; start sequence that finds a fan already turning (catch, DC braking, imposed current,
+  closed loop) and where the catch fails; simulations of a 22 kW drive with saturation, dead time, breakaway
+  torque, wind, mains dips and 200 random drives of each kind, against the EKF of the library; steps of the
+  implementation and open points. The scripts in `py/` reproduce every number and figure; `c/im_obsv.c` is
+  the function around `bemf_obsv`, checked against the simulation.
 - `fcs_mpc_ttype_psm` — *Finite-set predictive current control of a T-type wind-generator inverter:
   analysis and fixes of the model `mpc_ttype_psm`*: one of the six 267 kW systems of the 1.6 MW /
   17.8 rpm PM wind generator of modelization-and-control on a three-level T-type bridge with split DC
