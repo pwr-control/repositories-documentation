@@ -69,7 +69,7 @@
 	\item \textbf{Che cosa stima il flusso?} L'osservatore \code{bemf\_obsv} della libreria, che è già in C e già usato per i PMSM. Il codice resta uguale: cambiano i parametri e si aggiunge una funzione di poche decine di righe.
 	\item \textbf{Come parte?} Prima ascolta: tiene una corrente continua per 0,1--\SI{0.3}{s} e dalla tensione che serve capisce se il ventilatore gira, a che velocità e in che verso. Se gira in avanti prosegue da lì; se è fermo o gira al contrario lo frena, lo avvia con una corrente imposta e chiude l'anello al \SI{10}{\percent} della velocità.
 	\item \textbf{E il filtro di Kalman?} Quello di \code{im\_inv\_sensorless\_ctrl\_model} non era finito: nella sua matrice la velocità è fissa. L'EKF della libreria funziona, ma con gli stessi dati non è più preciso di \code{bemf\_obsv} e costa circa venti volte di più.
-	\item \textbf{Quanto è provato?} Solo in simulazione. Il modello Simulink \code{inv\_im\_sensorless} ha il raddrizzatore, l'inverter a commutazione e lo stesso codice C che andrà nel microcontrollore. Lo stesso codice, fuori da MATLAB, avvia al primo tentativo \val{rndFirst} azionamenti su \val{rndAll} con motore, ventilatore, vento, rete e sensori estratti a caso.
+	\item \textbf{Quanto è provato?} Solo in simulazione. Nel modello Simulink \code{inv\_im\_sensorless}, con raddrizzatore, inverter a commutazione e lo stesso codice C che andrà nel microcontrollore, i sei casi provati arrivano tutti in velocità. Lo stesso codice, fuori da MATLAB, avvia al primo tentativo \val{rndFirst} azionamenti su \val{rndAll} con motore, ventilatore, vento, rete e sensori estratti a caso.
 \end{itemize}
 
 \section{Che cosa c'è già}
@@ -585,9 +585,71 @@ A \SI{5}{Hz} le barre del rotore non hanno quasi effetto pelle; misurata a \SI{5
 \subsection{Il modello Simulink}
 \label{sec:simulink}
 
-Il modello \code{inv\_im\_sensorless}~\cite{pwrmodel} ha la rete a \SI{400}{V}, un ponte a diodi, \SI{1}{mF} di condensatore, l'inverter a commutazione con \SI{3}{\micro s} di tempo morto, il motore \code{im\_uvw\_2} e il ventilatore \code{propeller} della libreria. Il controllo è un solo blocco C~Caller. Il motore è l'ABB IE3 della Tabella~\ref{tab:motors}, e il controllo ne conosce solo la targa.
+Il modello \code{inv\_im\_sensorless}~\cite{pwrmodel} ha la rete a \SI{400}{V}, un ponte a diodi, \SI{1}{mF} di condensatore, l'inverter a commutazione con \SI{3}{\micro s} di tempo morto, il motore \code{im\_uvw\_2} e il ventilatore \code{propeller} della libreria. Il controllo è un solo blocco C~Caller. Il motore è l'ABB IE3 della Tabella~\ref{tab:motors}, e il controllo ne conosce solo la targa. La Figura~\ref{fig:rest} mostra l'avvio da fermo, la Figura~\ref{fig:hard} i due casi più difficili, la Tabella~\ref{tab:simulink} i sei casi del modello.
 
-Il modello ha sei casi: avvio da fermo, riconoscimento del motore, vento contrario, ventilatore già in corsa, rete assente per \SI{1}{s}, riduzione di velocità. La loro simulazione è in corso e i risultati entreranno in questa sezione.
+\begin{figure}[!htbp]
+	\centering
+	\begin{tikzpicture}
+		\begin{groupplot}[group style={group size=1 by 3, vertical sep=0.45cm, xticklabels at=edge bottom, xlabels at=edge bottom},
+			frame, width=0.86\linewidth, height=4.5cm, xmin=0, xmax=15, xtick={0,2,...,14}, xlabel={tempo [s]},
+			ylabel style={at={(axis description cs:-0.085,0.5)}, anchor=south}, unbounded coords=jump]
+			\nextgroupplot[ymin=-50, ymax=1750, ylabel={velocità [giri/min]}, legend pos=south east]
+			\addplot[ln] table[x=t, y=n] {figures/sim_rest.dat};
+			\addplot[only marks, circo, every={16}{7}] table[x=t, y=n_hat] {figures/sim_rest.dat};
+			\legend{vera, stimata}
+			\foreach \x in {\val{simRestBrake1},\val{simRestImposed1},\val{simRestClosed1}} {\edef\temp{\noexpand\draw[thin, densely dotted] (axis cs:\x,-50) -- (axis cs:\x,1750);}\temp}
+			\node[font=\scriptsize] at (axis cs:1.30,1580) {frenatura};
+			\node[font=\scriptsize, align=center] at (axis cs:2.82,1380) {corr.\\ imp.};
+			\node[font=\scriptsize] at (axis cs:4.9,1580) {anello chiuso};
+			\nextgroupplot[ymin=0, ymax=3, ytick={0,1,2,3}, ylabel={[pu]}, legend pos=north east, legend columns=2]
+			\addplot[ln, sqf, every={16}{4}] table[x=t, y=i] {figures/sim_rest.dat};
+			\addplot[ln, trio, every={16}{12}] table[x=t, y=psi] {figures/sim_rest.dat};
+			\legend{corrente, flusso del rotore}
+			\nextgroupplot[ymin=-15, ymax=15, ytick={-10,0,10}, ylabel={errore d'angolo [\si{\degree}]}]
+			\addplot[ln, circf, every={16}{8}] table[x=t, y=dang] {figures/sim_rest.dat};
+		\end{groupplot}
+	\end{tikzpicture}
+	\caption{Modello Simulink: avvio da fermo fino a \SI{1475}{giri/min}, con i soli dati di targa. L'ascolto dura i primi \SI{0.3}{s}. Il motore della libreria non satura: per questo durante la frenatura il flusso sale tanto; in un motore vero si ferma poco sopra \SI{1}{\pu}. Con la corrente imposta l'errore d'angolo esce dalla scala: l'osservatore si sta agganciando e non comanda ancora.}
+	\label{fig:rest}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\begin{tikzpicture}
+		\begin{groupplot}[group style={group size=2 by 2, horizontal sep=1.8cm, vertical sep=0.45cm, xticklabels at=edge bottom, xlabels at=edge bottom},
+			frame, width=0.485\linewidth, height=4.9cm, xlabel={tempo [s]}, unbounded coords=jump]
+			\nextgroupplot[xmin=0, xmax=18, xtick={0,4,...,16}, ymin=-450, ymax=1750, ylabel={velocità [giri/min]}, legend pos=south east]
+			\addplot[ln] table[x=t, y=n] {figures/sim_wind.dat};
+			\addplot[only marks, circo, every={20}{9}] table[x=t, y=n_hat] {figures/sim_wind.dat};
+			\legend{vera, stimata}
+			\nextgroupplot[xmin=0, xmax=10, xtick={0,2,...,10}, ymin=0, ymax=1750, legend pos=south east]
+			\addplot[ln] table[x=t, y=n] {figures/sim_dip.dat};
+			\addplot[only marks, circo, every={12}{5}] table[x=t, y=n_hat] {figures/sim_dip.dat};
+			\legend{vera, stimata}
+			\nextgroupplot[xmin=0, xmax=18, xtick={0,4,...,16}, ymin=0, ymax=1.45, ylabel={corrente [pu]}]
+			\addplot[ln, sqf, every={20}{4}] table[x=t, y=i] {figures/sim_wind.dat};
+			\nextgroupplot[xmin=0, xmax=10, xtick={0,2,...,10}, ymin=0, ymax=800, ylabel={condensatore [V]}]
+			\addplot[ln, trio, every={12}{4}] table[x=t, y=udc] {figures/sim_dip.dat};
+		\end{groupplot}
+	\end{tikzpicture}
+	\caption{Modello Simulink. A sinistra il vento fa girare il ventilatore all'indietro a \SI{300}{giri/min}; il controllo lo frena e lo avvia. A destra la rete manca da 3 a \SI{4}{s} con il ventilatore in velocità: il controllo si spegne, aspetta, ritrova la velocità e riparte.}
+	\label{fig:hard}
+\end{figure}
+
+\begin{table}[!htbp]
+	\centering
+	\caption{I sei casi del modello Simulink: anello chiuso definitivo, velocità finale ed errore della stima, errore d'angolo massimo dopo il primo secondo in anello chiuso, corrente massima, campo della tensione del condensatore.}
+	\label{tab:simulink}
+	\footnotesize
+	\setlength{\tabcolsep}{4.5pt}
+	\begin{tabular}{@{} l c c c c c c @{}}
+		\toprule
+		\textbf{Caso} & chiuso a [s] & giri/min & errore & angolo [\si{\degree}] & $I_{max}$ [pu] & $U_{dc}$ [V] \\
+		\midrule
+		\rows{table_simulink}
+		\bottomrule
+	\end{tabular}
+\end{table}
 
 \subsection{Sei motori, con e senza riconoscimento}
 
