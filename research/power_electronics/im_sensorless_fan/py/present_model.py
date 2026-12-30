@@ -8,8 +8,10 @@ computed it. The corrections of the observer can be switched on one at a time.
 
     python3 present_model.py [--figures ../figures]
 
-simulink_present_model.dat has the two runs of the real Simulink model: a = as it is, b = exact step, voltage in per unit
-and inductor in the observer (t, reference, speed, estimated and real flux, angle error, current, voltage, torque in Nm).
+Four runs of the real Simulink model, a row every 0.1 s: t, reference, speed w, estimated and real flux fe and f, angle
+error ang and its smallest and largest value in the last 0.1 s lo and hi, current, voltage, torque in Nm.
+    simulink_present_model.dat      _a = as it is, _b = inductor, voltage in per unit and exact step in the observer
+    simulink_present_model_3s.dat   _c = as _b, with the voltage one sample older; _d = as _a, with the inductor alone
 """
 import argparse
 import pathlib
@@ -27,6 +29,7 @@ TAU_M = 0.03943830309                                                    # s, in
 FLUX_0 = 0.9723049366                                                    # initial value of the observer
 UNIT = 750/np.sqrt(3)/UB                                                 # one unit of the control voltage, in per unit
 C_OBS = 0.25                                                             # gain of the observer
+C_DAMP = 0.1                                                             # imaginary part that damps it, with the sign of the speed
 DELAY = 1.25
 
 
@@ -45,13 +48,12 @@ def deriv(i, psi, w, u, load):
 
 
 @njit(cache=True)
-def simulate(t_end, inductor, pu, exact, older, delay):
+def simulate(t_end, inductor, pu, exact, older, damped, delay):
     """Columns: time, reference, speed, estimated flux, real flux, angle error in degrees."""
     sg, rs = (SIGMA_T, RS_T) if inductor else (SIGMA, RS)
     be = LM/(sg*LR)
     ga = rs/sg + be*ALPHA*LM
     unit = UNIT if pu else 1.0
-    k1 = 1 + C_OBS*be
     n = int(t_end/TS)
     out = np.empty((n, 6))
     i, psi, w, w_meas = 0j, 0j, 0.0, 0.0
@@ -60,7 +62,8 @@ def simulate(t_end, inductor, pu, exact, older, delay):
     a10 = np.exp(-2*np.pi*10*TS)
     for k in range(n):
         t = k*TS
-        flux = C_OBS*i + xi
+        cg = complex(C_OBS, C_DAMP*clip(w_meas/0.1, -1.0, 1.0) if damped else 0.0)
+        flux = cg*i + xi
         turn = np.exp(1j*np.arctan2(seen.imag, seen.real))
         idq = i*turn.conjugate()
         # references: ramp with two filters of 10 Hz, speed and flux regulators
@@ -85,8 +88,8 @@ def simulate(t_end, inductor, pu, exact, older, delay):
         v = turn*u_now
         v, u_now = complex(clip(v.real, -1, 1), clip(v.imag, -1, 1)), u
         # observer from this sample to the next: xi' = p xi + q
-        p = complex(-ALPHA*k1, w_meas*k1)*WB
-        q = WB*((ALPHA*LM + C_OBS*ga - ALPHA*C_OBS*k1 + 1j*w_meas*C_OBS*k1)*i - C_OBS/sg*unit*(h1 if older else v))
+        p = WB*complex(-ALPHA, w_meas)*(1 + cg*be)
+        q = WB*(ALPHA*LM + cg*ga)*i + p*cg*i - WB*cg/sg*unit*(h1 if older else v)
         xi += (p*xi + q)*(TS if not exact else (np.exp(p*TS) - 1)/p)
         seen = flux
         out[k] = (t, r2, w, abs(flux), abs(psi), np.degrees(np.angle(flux*psi.conjugate())))
@@ -108,9 +111,8 @@ def simulate(t_end, inductor, pu, exact, older, delay):
     return out
 
 
-CASES = (('nessuna', ''), ('tensione in pu', 'V'), ('passo esatto', 'P'), ('tensione in pu, passo esatto', 'VP'),
-         ('induttore', 'L'), ('induttore, tensione in pu', 'LV'), ('induttore, passo esatto', 'LP'),
-         ('induttore, tensione in pu, passo esatto', 'LVP'), ('le tre e la tensione di un campione prima', 'LVPD'))
+CASES = (('nessuna', '', 'a'), ('induttore (1)', 'L', 'd'), ('tensione in pu (2)', 'V', ''), ('passo esatto (3)', 'P', ''),
+         ('1 e 2', 'LV', ''), ('1 e 3', 'LP', ''), ('1, 2 e 3', 'LVP', 'b'), ('1, 2, 3 e 4', 'LVPD', 'c'), ('tutte e cinque', 'LVPDG', ''))
 
 
 def window(o, t):
@@ -138,19 +140,34 @@ if __name__ == '__main__':
     est, meas = np.exp(np.log(growth).sum()), np.exp(np.interp([1.45, 1.6], d['t'], np.log(d['fe_a'])) @ [-1, 1])
     print('forward Euler: unstable above %.3f pu; growth of the estimate from 1.45 to 1.60 s: %.0f, in Simulink %.0f' % (limit, est, meas))
 
-    o = simulate(1.7, True, True, True, False, DELAY)
+    o = simulate(1.7, True, True, True, False, False, DELAY)
     print('replica against Simulink with the three corrections: t, speed, angle error')
     for r in d[d['t'] > 0.55]:
         print('  %.1f s  %.3f %.3f   %.1f..%.1f  %.1f' % (r['t'], np.interp(r['t'], o[:, 0], o[:, 2]), r['w_b'], *window(o, r['t'])[:2], r['ang_b']))
 
+    long = np.genfromtxt(pathlib.Path(__file__).parent/'simulink_present_model_3s.dat', delimiter=',', names=True)
+    runs = {'a': d, 'b': d, 'c': long, 'd': long}
     lines = []
-    for name, sw in CASES:
-        o = simulate(6.0, 'L' in sw, 'V' in sw, 'P' in sw, 'D' in sw, DELAY)
+    for name, sw, run in CASES:
+        o = simulate(6.0, *(x in sw for x in 'LVPDG'), DELAY)
         c = [cell(*window(o, t)) for t in (1.6, 6.0)]
-        print('  %-45s' % name, ' | '.join('%.1f s: %.1f..%.1f deg, speed %.2f' % (t, *window(o, t)) for t in (1.2, 1.6, 3.0, 6.0)))
-        lines.append('%s & %s & %s \\\\' % (name, *(x.replace('.', '{,}') for x in c)))
+        for t in (1.6, 3.0):                                                    # the same from the real model
+            r = runs[run][np.abs(runs[run]['t'] - t) < 0.01] if run else []
+            c.append('' if not len(r) else 'non segue' if run == 'a' else cell(r['lo_' + run][0], r['hi_' + run][0], r['w_' + run][0]))
+        print('  %-20s' % name, ' | '.join('%.1f s: %.1f..%.1f deg, speed %.2f' % (t, *window(o, t)) for t in (1.2, 1.6, 3.0, 6.0)), c[2:])
+        lines.append('%s & %s \\\\' % (name, ' & '.join(x.replace('.', '{,}') for x in c)))
     (arg.figures/'table_present.tex').write_text('% written by py/present_model.py\n' + '\n'.join(lines) + '\n')
-    np.savetxt(arg.figures/'present.dat', np.c_[d['t'], d['ref'], d['w_a'], d['w_b'], d['ang_b']], fmt='%.5g', header='t ref wa wb ab', comments='')
-    (arg.figures/'values_present.tex').write_text('% written by py/present_model.py\n' + ''.join(
-        '\\setval{%s}{%s}\n' % kv for kv in (('prUnit', '%.3f' % UNIT), ('prLimit', '%.2f' % limit), ('prGrowth', '%.0f' % meas),
-                                              ('prGrowthCalc', '%.0f' % est), ('prMin', '%.2f' % d['w_a'].min()))))
+
+    swing = {k: (runs[k]['hi_' + k] - runs[k]['lo_' + k])/2 for k in 'bcd'}
+    short = lambda x: np.r_[x, np.full(len(long) - len(d), np.nan)]             # runs a and b stop earlier
+    np.savetxt(arg.figures/'present.dat', np.c_[long['t'], long['ref'], short(d['w_a']), long['w_c'], short(swing['b']), swing['c'], swing['d']],
+               fmt='%.5g', header='t ref wa wc sb sc sd', comments='')
+    k = 1 + C_OBS*LM/(SIGMA_T*LR)                                               # pole of the observer at 1 pu, with the inductor
+    after = long['t'] > 1.15
+    values = dict(prUnit='%.3f' % UNIT, prLimit='%.2f' % limit, prGrowth='%.0f' % meas, prGrowthCalc='%.0f' % est, prMin='%.2f' % d['w_a'].min(),
+                  prPole='%.0f' % (k*50), prSwing='%.0f' % (k*50 - 50), prTau='%.2f' % (1/(ALPHA*k*WB)),
+                  prTauDamped='%.0f' % (1e3/(ALPHA*k + C_DAMP*LM/(SIGMA_T*LR))/WB),
+                  prRatio='%.0f' % (100*(long['fe_d']/long['f_d'])[after].mean()),
+                  prLow='%.1f' % (swing['c'][long['t'] > 1.55].min() + 1e-9), prHigh='%.0f' % swing['c'][long['t'] > 1.55].max())
+    (arg.figures/'values_present.tex').write_text('% written by py/present_model.py\n' + ''.join('\\setval{%s}{%s}\n' % kv for kv in values.items()))
+    print(values)

@@ -160,8 +160,9 @@ Converters and control:
 - `im_sensorless_fan` — *Controllo sensorless di un motore asincrono per un ventilatore* (IT, preliminary):
   what the repositories have for an induction motor without speed sensor and a proposal for a fan. Why the
   linear Kalman filter that `im_inv_sensorless_ctrl_model` had until October 2025 cannot estimate the speed
-  (the rated speed is fixed in its matrix; confirmed by running the model) and why the present flux observer
-  `obs_td` does not follow the reference, with the four corrections; the PMSM observer `bemf_obsv` of the
+  (the rated speed is fixed in its matrix) and why the present model with the flux observer `obs_td` does not
+  follow the reference, with its five faults and what corrects them, both confirmed by running the model (the
+  fifth correction only in a simplified copy); the PMSM observer `bemf_obsv` of the
   library used unchanged on an induction motor (leakage inductance instead of the synchronous one, amplitude
   of the current model instead of the magnet flux, slip), its angle error against wrong parameters and the
   choice of its gain; start sequence that finds a fan already turning (catch, DC braking, imposed current,

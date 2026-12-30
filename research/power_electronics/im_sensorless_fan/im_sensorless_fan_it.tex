@@ -159,39 +159,51 @@ Cambiare le covarianze non serve. Per stimare la velocità con un filtro di Kalm
 \subsection{Il modello di oggi}
 \label{sec:present}
 
-Oggi \code{im\_inv\_sensorless\_ctrl\_model} stima il flusso con un osservatore di ordine ridotto (\code{obs\_td}) che riceve la velocità dell'encoder. Nella simulazione del modello così com'è il motore non segue il riferimento: arriva a un terzo della velocità, poi inverte (Figura~\ref{fig:present}). Le cause sono nell'osservatore:
-\begin{itemize}[leftmargin=*]
-	\item manca l'induttore d'uscita da \SI{80}{\micro\henry}, che aggiunge il \SI{40}{\percent} all'induttanza di dispersione: è l'errore che pesa di più;
-	\item la tensione è in unità del controllo, e una unità vale \SI{\val{prUnit}}{\pu};
-	\item il passo di Eulero in avanti rende l'osservatore instabile oltre \SI{\val{prLimit}}{\pu}: in Simulink, fra \num{1.45} e \SI{1.60}{s}, il flusso stimato cresce di \num{\val{prGrowth}} volte; il calcolo dà \num{\val{prGrowthCalc}};
-	\item la tensione è quella appena calcolata, che al motore arriva più di un campione dopo.
-\end{itemize}
+Oggi \code{im\_inv\_sensorless\_ctrl\_model} stima il flusso con un osservatore di ordine ridotto (\code{obs\_td}) che riceve la velocità dell'encoder. Nella simulazione del modello così com'è il motore non segue il riferimento: arriva a un terzo della velocità, poi inverte (Figura~\ref{fig:present}). L'osservatore ha cinque difetti:
+\begin{enumerate}[leftmargin=*]
+	\item manca l'induttore d'uscita da \SI{80}{\micro\henry}, che aggiunge il \SI{40}{\percent} all'induttanza di dispersione. È il difetto che fa perdere il motore: corretto solo questo, il motore segue il riferimento;
+	\item la tensione è in unità del controllo, e una unità vale \SI{\val{prUnit}}{\pu}: finché resta così il flusso stimato è il \SI{\val{prRatio}}{\percent} di quello vero e il motore lavora con troppo flusso;
+	\item il passo è di Eulero in avanti, e l'osservatore da solo è instabile oltre \SI{\val{prLimit}}{\pu}: in Simulink, perso il motore, il flusso stimato cresce di \num{\val{prGrowth}} volte in \SI{0.15}{s}, e il calcolo dà \num{\val{prGrowthCalc}};
+	\item la tensione è quella appena calcolata, che al motore arriva più di un campione dopo;
+	\item il guadagno è un numero reale, \num{0.25}: alza la frequenza propria dell'osservatore ma non lo smorza. Un errore gira a \SI{\val{prPole}}{Hz}, cioè \SI{\val{prSwing}}{Hz} visti dal flusso, e si spegne con una costante di tempo di \SI{\val{prTau}}{s}.
+\end{enumerate}
 
 \begin{figure}[!htbp]
 	\centering
 	\begin{tikzpicture}
-		\begin{axis}[frame, width=0.80\linewidth, height=6.6cm, xmin=0.2, xmax=1.65, ymin=-1.6, ymax=1.4, xlabel={tempo [s]}, ylabel={velocità [pu]},
-			legend pos=south west]
+		\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.9cm}, frame, width=0.485\linewidth, height=6.6cm,
+			xmin=0, xmax=3.1, xtick={0,1,2,3}, xlabel={tempo [s]}, unbounded coords=jump]
+			\nextgroupplot[ymin=-1.6, ymax=1.4, ylabel={velocità [pu]}, legend style={at={(0.97,0.06)}, anchor=south east}]
 			\addplot[lnd] table[x=t, y=ref] {figures/present.dat};
 			\addplot[ln, circf] table[x=t, y=wa] {figures/present.dat};
-			\addplot[ln, sqo] table[x=t, y=wb] {figures/present.dat};
-			\legend{riferimento, com'è, {passo, tensione e induttore corretti}}
-		\end{axis}
+			\addplot[ln, sqo, every={2}{1}] table[x=t, y=wc] {figures/present.dat};
+			\legend{riferimento, com'è, corretti 1--4}
+			\nextgroupplot[ymode=log, ymin=0.1, ymax=100, ylabel={oscillazione dell'angolo [\si{\degree}]}, legend pos=north east,
+				ytick={0.1,1,10,100}, yticklabels={{0,1},1,10,100}]
+			\addplot[ln, trif, restrict x to domain=0.75:3] table[x=t, y=sb] {figures/present.dat};
+			\addplot[ln, sqo, restrict x to domain=0.75:3] table[x=t, y=sc] {figures/present.dat};
+			\addplot[ln, diaf, restrict x to domain=0.75:3] table[x=t, y=sd] {figures/present.dat};
+			\legend{corretti 1--3, corretti 1--4, corretto solo 1}
+		\end{groupplot}
 	\end{tikzpicture}
-	\caption{Velocità del motore nel modello \code{im\_inv\_sensorless\_ctrl\_model}: due simulazioni in MATLAB R2026b. Gradino di carico a \SI{1}{s}.}
+	\caption{Il modello \code{im\_inv\_sensorless\_ctrl\_model} in MATLAB R2026b, gradino di carico a \SI{1}{s}. A sinistra la velocità del motore, a destra l'ampiezza dell'oscillazione dell'errore d'angolo in ogni decimo di secondo.}
 	\label{fig:present}
 \end{figure}
 
-La Tabella~\ref{tab:present} viene da una copia semplificata del modello, che riproduce le due simulazioni. Con le prime tre correzioni il motore segue il riferimento, ma da \SI{1.2}{s} cresce un'oscillazione di circa \SI{70}{Hz} sull'angolo e sulla coppia, che si vede anche in Simulink. Sparisce quando l'osservatore riceve la tensione di un campione prima: questa quarta correzione è provata solo nella copia.
+Con i primi tre difetti corretti il motore segue il riferimento con il flusso giusto, ma da \SI{1.2}{s} cresce un'oscillazione di circa \SI{70}{Hz} sull'angolo e sulla coppia: è quella del quinto difetto. Con la tensione di un campione prima non cresce più, ma non si spegne: fra \num{1.6} e \SI{3}{s} va da \SI{\val{prLow}}{\degree} a \SI{\val{prHigh}}{\degree}.
+
+La Tabella~\ref{tab:present} confronta queste simulazioni con una copia semplificata del modello, che serve a provare le altre combinazioni. Nella copia l'oscillazione sparisce quando il guadagno ha anche una parte immaginaria, $\num{0.25} + \jj\,\num{0.1}$ con il segno della velocità, cioè un termine incrociato fra i due assi: la costante di tempo scende a \SI{\val{prTauDamped}}{ms}. Questa quinta correzione è provata solo nella copia.
 
 \begin{table}[!htbp]
 	\centering
-	\caption{Correzioni dell'osservatore \code{obs\_td}: errore d'angolo del flusso in gradi (minimo e massimo in \SI{0.1}{s}) in una copia semplificata del modello.}
+	\caption{Correzioni dell'osservatore \code{obs\_td}, con i numeri dell'elenco: errore d'angolo del flusso in gradi, minimo e massimo in \SI{0.1}{s}.}
 	\label{tab:present}
 	\footnotesize
-	\begin{tabular}{@{} l l l @{}}
+	\begin{tabular}{@{} l l l l l @{}}
 		\toprule
-		\textbf{Correzioni} & \textbf{a \SI{1.6}{s}} & \textbf{a \SI{6}{s}} \\
+		& \multicolumn{2}{c}{copia semplificata} & \multicolumn{2}{c}{modello Simulink} \\
+		\cmidrule(lr){2-3} \cmidrule(l){4-5}
+		\textbf{Correzioni} & a \SI{1.6}{s} & a \SI{6}{s} & a \SI{1.6}{s} & a \SI{3}{s} \\
 		\midrule
 		\rows{table_present}
 		\bottomrule
@@ -674,7 +686,7 @@ Due controlli dicono presto quale parametro è sbagliato. Da fermo, con corrente
 	\item \textbf{Ventilatore vero.} Inerzia e coppia di spunto: decidono le correnti e i tempi della sequenza.
 	\item \textbf{Vento.} Fino a che velocità il ventilatore può girare da solo, e in che verso. La frenatura in corrente continua a \SI{1.2}{\pu} riesce a fermare il ventilatore contro un vento che da solo lo farebbe girare fino a \SI{\val{tWind}}{giri/min}.
 	\item \textbf{Velocità minima.} Se basta il 15--\SI{20}{\percent} della nominale, il metodo ha margine. Sotto il \SI{10}{\percent} va studiata un'altra soluzione.
-	\item \textbf{Modello di oggi.} Se \code{im\_inv\_sensorless\_ctrl\_model} deve restare un riferimento con encoder, le quattro correzioni della Sezione~\ref{sec:present} vanno riportate nel modello.
+	\item \textbf{Modello di oggi.} Se \code{im\_inv\_sensorless\_ctrl\_model} deve restare un riferimento con encoder, le cinque correzioni della Sezione~\ref{sec:present} vanno riportate nel modello; la quinta va prima provata in Simulink.
 \end{itemize}
 
 \appendix
