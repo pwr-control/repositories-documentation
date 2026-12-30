@@ -1,10 +1,10 @@
 % =============================================================
-%  Controllo sensorless di un motore asincrono per ventilatore: documento preliminare.
+%  Controllo sensorless di un motore asincrono standard per ventilatore: documento preliminare.
 %  pwr-control documentation - compilare con pdflatex (tre volte) da questa cartella:
 %      pdflatex im_sensorless_fan_it.tex
 %  Numeri e curve sono scritti in figures/ dagli script:
-%      python3 py/im_fan_cases.py      python3 py/old_kalman.py      python3 py/present_model.py
-%  Il codice dell'appendice (c/im_obsv.c) è confrontato con la simulazione da py/check_drive.py.
+%      python3 py/drive_cases.py      python3 py/old_kalman.py      python3 py/present_model.py
+%  Il controllo descritto qui è il codice C del modello inv_im_sensorless di modelization-and-control.
 % =============================================================
 \documentclass[11pt,a4paper]{scrartcl}
 \usepackage[T1]{fontenc}
@@ -39,22 +39,23 @@
 	{\fontsize{16}{20}\selectfont\bfseries per un ventilatore}
 }
 \newcommand{\DocSubtitle}{%
-	Che cosa c'è già nei repository, che cosa si propone di usare e come arrivare alla prova al banco.
+	Che cosa c'è già nei repository, come funziona il controllo proposto e che cosa manca per la prova al banco.
 }
 \newcommand{\DocAuthor}{Davide Bagnara}
-\newcommand{\DocRevision}{00}
+\newcommand{\DocRevision}{01}
 \newcommand{\DocDate}{30 dicembre 2026}
 \newcommand{\DocAbstract}{%
-	La nota prepara il controllo vettoriale senza sensore di velocità di un motore asincrono che muove un ventilatore. Prima verifica il materiale che c'è: il filtro di Kalman del modello \code{im\_inv\_sensorless\_ctrl\_model} non può stimare la velocità, perché nella sua matrice la velocità è fissa, e il modello di oggi usa l'encoder. Poi propone di usare, senza modificarlo, l'osservatore \code{bemf\_obsv} della libreria, scritto per i PMSM: l'induttanza di dispersione prende il posto di quella sincrona e il flusso del rotore prende il posto di quello dei magneti. Una sequenza di avvio riconosce se il ventilatore sta già girando. In simulazione, con un motore da \SI{22}{kW} e parametri sbagliati fino al \SI{30}{\percent}, l'azionamento parte in tutti i casi provati. Restano da fare il modello Simulink con l'inverter a commutazione e le prove al banco.
+	La nota descrive il controllo vettoriale senza sensore di velocità di un ventilatore mosso da un motore asincrono standard da \SI{22}{kW}, di qualunque costruttore. Il controllo parte dai soli dati di targa e, a richiesta, misura da sé il motore. Il flusso è stimato con l'osservatore \code{bemf\_obsv} della libreria, scritto per i PMSM e usato senza modifiche. Prima di ogni avvio una corrente continua, tenuta per qualche decimo di secondo, dice se il ventilatore gira, a che velocità e in che verso, e se il motore è collegato come vuole la targa. Il codice è in C, uguale per il modello Simulink \code{inv\_im\_sensorless} e per il microcontrollore. In simulazione, con sei motori di catalogo e \val{rndAll} azionamenti a caso, ogni avvio riesce al primo tentativo. Restano da fare le prove al banco.
 }
 \newcommand{\RevisionHistory}{%
 	00 & 30 dicembre 2026 & Prima stesura, preliminare. & \DocAuthor \\
+	01 & 30 dicembre 2026 & Sei motori di catalogo al posto di uno; nuovo avvio; riconoscimento del motore; modello Simulink. & \DocAuthor \\
 }
 \newcommand{\MetaLabelA}{Repository}
 \newcommand{\MetaValueAUrl}{https://github.com/pwr-control/repositories-documentation.git}
 \newcommand{\MetaValueALabel}{repositories-documentation.git}
 \newcommand{\MetaLabelB}{Strumenti}
-\newcommand{\MetaValueB}{Python (numpy, scipy, numba), C, MATLAB/Simulink R2026b}
+\newcommand{\MetaValueB}{C, MATLAB/Simulink R2026b, Python (numpy, scipy, numba)}
 
 \begin{document}
 \input{../../../AAA_template_latex_settings/titlepage}
@@ -64,10 +65,11 @@
 
 \begin{itemize}[leftmargin=*]
 	\item \textbf{Si può fare?} Sì. Un ventilatore è il carico più facile per un asincrono senza sensore: la coppia cresce con il quadrato della velocità, quindi dove la stima è debole, cioè a bassa velocità, serve poca coppia.
-	\item \textbf{Perché il filtro di Kalman del modello non funziona?} Perché non è fatto per stimare la velocità: nella matrice c'è la velocità nominale, fissa. Appena il motore gira a un'altra velocità anche il flusso stimato è sbagliato. Una simulazione del modello lo conferma. Il modello di oggi non lo usa più: stima il flusso con la velocità dell'encoder.
-	\item \textbf{Che cosa si propone?} L'osservatore \code{bemf\_obsv} della libreria, che è già in C e già usato per i PMSM. Il codice resta uguale: cambiano i parametri e si aggiunge una funzione di poche decine di righe.
-	\item \textbf{Come parte?} Prima cerca il flusso con la corrente, in meno di \SI{0.2}{s}, e così capisce se il ventilatore gira. Se gira in avanti prosegue da lì; se è fermo o gira al contrario lo frena, lo avvia con una corrente imposta e passa all'osservatore al \SI{10}{\percent} della velocità.
-	\item \textbf{Quanto è provato?} Solo in simulazione, con un inverter mediato e un motore da \SI{22}{kW} di catalogo. Su \val{rndN} azionamenti a caso per ogni tipo di avvio partono tutti, anche con parametri lontani da quelli veri; pochi hanno bisogno di un secondo tentativo.
+	\item \textbf{Con quale motore?} Con un motore standard di qualunque marca. I motori di catalogo da \SI{22}{kW} sono molto diversi fra loro: la resistenza di rotore cambia di un fattore \num{\val{moRrRatio}}. Il controllo quindi non ha parametri fissi: li ricava dalla targa, a ogni avvio misura la resistenza di statore e l'induttanza di dispersione e, a richiesta, misura anche il resto in \SI{11}{s} a motore fermo. Se il motore è collegato a stella invece che a triangolo, o se manca un filo, se ne accorge prima di partire. In simulazione le stesse regolazioni avviano anche motori da 4 a \SI{30}{kW}, da 2 a 8 poli.
+	\item \textbf{Che cosa stima il flusso?} L'osservatore \code{bemf\_obsv} della libreria, che è già in C e già usato per i PMSM. Il codice resta uguale: cambiano i parametri e si aggiunge una funzione di poche decine di righe.
+	\item \textbf{Come parte?} Prima ascolta: tiene una corrente continua per 0,1--\SI{0.3}{s} e dalla tensione che serve capisce se il ventilatore gira, a che velocità e in che verso. Se gira in avanti prosegue da lì; se è fermo o gira al contrario lo frena, lo avvia con una corrente imposta e chiude l'anello al \SI{10}{\percent} della velocità.
+	\item \textbf{E il filtro di Kalman?} Quello di \code{im\_inv\_sensorless\_ctrl\_model} non era finito: nella sua matrice la velocità è fissa. L'EKF della libreria funziona, ma con gli stessi dati non è più preciso di \code{bemf\_obsv} e costa circa venti volte di più.
+	\item \textbf{Quanto è provato?} Solo in simulazione. Il modello Simulink \code{inv\_im\_sensorless} ha il raddrizzatore, l'inverter a commutazione e lo stesso codice C che andrà nel microcontrollore. Lo stesso codice, fuori da MATLAB, avvia al primo tentativo \val{rndFirst} azionamenti su \val{rndAll} con motore, ventilatore, vento, rete e sensori estratti a caso.
 \end{itemize}
 
 \section{Che cosa c'è già}
@@ -84,7 +86,7 @@ La Tabella~\ref{tab:existing} raccoglie il materiale sui motori asincroni senza 
 		\toprule
 		\textbf{Dove} & \textbf{Che cosa stima} & \textbf{Stato} \\
 		\midrule
-		\code{im\_inv\_sensorless\_ctrl\_model}, fino a ottobre 2025 (commit 9755ab1e) & flusso, con un filtro di Kalman lineare & Non può stimare la velocità (Sezione~\ref{sec:kalman}). Collegato solo agli oscilloscopi del modello. \\
+		\code{im\_inv\_sensorless\_ctrl\_model}, fino a ottobre 2025 (commit 9755ab1e) & flusso, con un filtro di Kalman lineare & Non finito: la velocità non è fra gli stati (Sezione~\ref{sec:kalman}). Collegato solo agli oscilloscopi del modello. \\
 		\addlinespace
 		\code{im\_inv\_sensorless\_ctrl\_model}, oggi (branch \code{dev}, commit dbe9c59) & flusso, con l'osservatore \code{obs\_td} e l'encoder & Non è senza sensore e, così com'è, non segue il riferimento (Sezione~\ref{sec:present}). \\
 		\addlinespace
@@ -98,7 +100,7 @@ La Tabella~\ref{tab:existing} raccoglie il materiale sui motori asincroni senza 
 \subsection{Il filtro di Kalman}
 \label{sec:kalman}
 
-Il blocco \code{im\_full\_state\_kalman\_estimator} ha come stati la corrente di statore e il flusso del rotore. Le matrici sono calcolate una volta sola, nello script di inizializzazione, con la velocità nominale. La velocità quindi non è né stimata né letta: il filtro la suppone sempre uguale alla nominale. È questo il difetto che lo rende inutilizzabile. Ci sono poi quattro errori di scala o di modello, che si possono togliere uno alla volta:
+Il blocco \code{im\_full\_state\_kalman\_estimator} ha come stati la corrente di statore e il flusso del rotore. Le matrici sono calcolate una volta sola, nello script di inizializzazione, con la velocità nominale: la velocità non è né stimata né letta. Per finire il lavoro bisogna metterla fra gli stati, e il filtro diventa quello esteso di~\cite{kim1994}, cioè l'EKF che la libreria ha già. Chi volesse riprendere il blocco troverebbe anche quattro errori di scala o di modello:
 \begin{enumerate}[leftmargin=*]
 	\item i termini senza velocità non sono moltiplicati per $\wb$, quindi pesano \num{214} volte meno del dovuto;
 	\item la tensione entra in unità del controllo e non in per unit: una unità vale \SI{\val{kfUnit}}{\pu};
@@ -106,37 +108,12 @@ Il blocco \code{im\_full\_state\_kalman\_estimator} ha come stati la corrente di
 	\item il passo è di Eulero e usa il campione di tensione sbagliato.
 \end{enumerate}
 
-La Tabella~\ref{tab:kalman} mostra che cosa resta dopo ogni correzione. Alla velocità nominale basta la prima. A metà velocità, invece, anche con tutti e quattro gli errori corretti il flusso stimato è il \SI{6}{\percent} di quello vero: torna giusto solo se si dà al filtro la velocità vera, cioè con l'encoder.
-
-\begin{table}[!htbp]
-	\centering
-	\caption{Flusso del rotore stimato dal filtro di Kalman, diviso per quello vero: ampiezza e angolo, a regime, a metà della coppia nominale.}
-	\label{tab:kalman}
-	\footnotesize
-	\begin{tabular}{@{} l c c c c c c @{}}
-		\toprule
-		& \multicolumn{2}{c}{velocità \SI{1}{\pu}} & \multicolumn{2}{c}{\SI{0.5}{\pu}} & \multicolumn{2}{c}{\SI{0.2}{\pu}} \\
-		\cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(l){6-7}
-		\textbf{Correzioni, una sull'altra} & amp. & angolo & amp. & angolo & amp. & angolo \\
-		\midrule
-		nessuna & \num{\val{kfRComeraA}} & \SI{\val{kfAComeraA}}{\degree} & \num{\val{kfRComeraB}} & \SI{\val{kfAComeraB}}{\degree} & \num{\val{kfRComeraC}} & \SI{\val{kfAComeraC}}{\degree} \\
-		$\wb$ in tutti i termini & \num{\val{kfRTempoA}} & \SI{\val{kfATempoA}}{\degree} & \num{\val{kfRTempoB}} & \SI{\val{kfATempoB}}{\degree} & \num{\val{kfRTempoC}} & \SI{\val{kfATempoC}}{\degree} \\
-		tensione in per unit & \num{\val{kfRTensioneA}} & \SI{\val{kfATensioneA}}{\degree} & \num{\val{kfRTensioneB}} & \SI{\val{kfATensioneB}}{\degree} & \num{\val{kfRTensioneC}} & \SI{\val{kfATensioneC}}{\degree} \\
-		induttore d'uscita & \num{\val{kfRInduttanzaA}} & \SI{\val{kfAInduttanzaA}}{\degree} & \num{\val{kfRInduttanzaB}} & \SI{\val{kfAInduttanzaB}}{\degree} & \num{\val{kfRInduttanzaC}} & \SI{\val{kfAInduttanzaC}}{\degree} \\
-		passo esatto & \num{\val{kfRPassoA}} & \SI{\val{kfAPassoA}}{\degree} & \num{\val{kfRPassoB}} & \SI{\val{kfAPassoB}}{\degree} & \num{\val{kfRPassoC}} & \SI{\val{kfAPassoC}}{\degree} \\
-		velocità vera nella matrice & \num{\val{kfRVeraA}} & \SI{\val{kfAVeraA}}{\degree} & \num{\val{kfRVeraB}} & \SI{\val{kfAVeraB}}{\degree} & \num{\val{kfRVeraC}} & \SI{\val{kfAVeraC}}{\degree} \\
-		\bottomrule
-	\end{tabular}
-\end{table}
-
-Il difetto si vede male perché la corrente stimata è sempre giusta. Con le covarianze scelte il guadagno del filtro sulla corrente è \num{\val{kfGain}}: la stima copia la misura, qualunque cosa faccia il modello. Inoltre l'oscilloscopio confronta il flusso stimato del rotore con quello di statore.
-
-Lo stesso si vede nel modello vero. Il blocco era commentato: riattivato in una copia del modello ed eseguito in MATLAB, dà un flusso fra lo \num{0.4} e l'\SI{1.6}{\percent} di quello vero, con un angolo sbagliato di \SIrange{40}{69}{\degree}, come il calcolo (Figura~\ref{fig:kalman}).
+Corretti tutti e quattro, il flusso è giusto alla velocità nominale, ma a metà velocità è ancora il \SI{6}{\percent} di quello vero (Figura~\ref{fig:kalman}). Dagli oscilloscopi si vede male, perché la corrente stimata è sempre giusta: con le covarianze scelte il guadagno del filtro sulla corrente è \num{\val{kfGain}}, cioè la stima copia la misura. Il blocco, riattivato in una copia del modello ed eseguito in MATLAB, dà un flusso fra lo \num{0.4} e l'\SI{1.6}{\percent} di quello vero, con un angolo sbagliato di \SIrange{40}{69}{\degree}, come il calcolo.
 
 \begin{figure}[!htbp]
 	\centering
 	\begin{tikzpicture}
-		\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.9cm}, frame, width=0.485\linewidth, height=6.4cm,
+		\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.8cm}, frame, width=0.485\linewidth, height=6.4cm,
 			xmin=0, xmax=1.05, xtick={0,0.2,...,1}, xlabel={velocità [pu]}]
 			\nextgroupplot[ymode=log, ymin=1e-4, ymax=3, ylabel={ampiezza stimata / vera}, legend pos=south east, legend style={font=\scriptsize},
 				ytick={1e-4,1e-3,1e-2,1e-1,1}, yticklabels={{0,0001},{0,001},{0,01},{0,1},1}]
@@ -154,7 +131,6 @@ Lo stesso si vede nel modello vero. Il blocco era commentato: riattivato in una 
 	\label{fig:kalman}
 \end{figure}
 
-Cambiare le covarianze non serve. Per stimare la velocità con un filtro di Kalman bisogna metterla fra gli stati, e il filtro diventa quello esteso di~\cite{kim1994}: è l'EKF che la libreria ha già.
 
 \subsection{Il modello di oggi}
 \label{sec:present}
@@ -223,13 +199,13 @@ La Tabella~\ref{tab:present} confronta queste simulazioni con una copia semplifi
 \begin{figure}[!htbp]
 	\centering
 	\begin{tikzpicture}
-		\begin{axis}[frame, width=0.80\linewidth, height=6.8cm, xmin=0, xmax=1, ymin=0, ymax=220, xlabel={velocità [pu]}, ylabel={coppia [N\,m]},
+		\begin{axis}[frame, width=0.80\linewidth, height=6.8cm, xmin=0, xmax=1, ymin=0, ymax=230, xlabel={velocità [pu]}, ylabel={coppia [N\,m]},
 			xtick={0,0.2,...,1}]
 			\addplot[ln, trio, every={5}{3}] table[x=w, y=limit] {figures/torque.dat};
 			\addplot[ln, sqo, every={5}{2}] table[x=w, y=brake] {figures/torque.dat};
 			\addplot[ln, circf, every={5}{1}] table[x=w, y=fan] {figures/torque.dat};
 			\draw[black, line width=1.6pt] (axis cs:0,\val{tImposed}) -- (axis cs:0.1,\val{tImposed});
-			\node[font=\footnotesize, anchor=south west] at (axis cs:0.45,197) {limite in anello chiuso};
+			\node[font=\footnotesize, anchor=north west] at (axis cs:0.45,198) {limite in anello chiuso};
 			\node[font=\footnotesize, anchor=west] at (axis cs:0.115,\val{tImposed}) {avvio a corrente imposta, massimo};
 			\node[font=\footnotesize, anchor=west] at (axis cs:0.085,66) {frenatura in corrente continua};
 			\node[font=\footnotesize, anchor=south east] at (axis cs:0.86,103) {ventilatore};
@@ -239,37 +215,53 @@ La Tabella~\ref{tab:present} confronta queste simulazioni con una copia semplifi
 	\label{fig:torque}
 \end{figure}
 
-\section{Motore e dati}
+
+\section{Un motore standard}
 \label{sec:motor}
 
-Il motore di esempio è quello usato nella libreria per provare il blocco \code{propeller}: \SI{22}{kW}, \SI{400}{V}, \SI{40.9}{A}, \SI{50}{Hz}, 4 poli, con costanti che riproducono il punto nominale di un ABB M3BP~180MLB~4. La Tabella~\ref{tab:motor} dà i valori in per unit, con valori di picco come basi.
+\subsection{Sei motori di catalogo}
+
+La Tabella~\ref{tab:motors} mostra quanto possono essere diversi sei motori della stessa taglia: \SI{22}{kW}, 4 poli, \SI{50}{Hz}~\cite{abbie2,abbie3,wegie2,wegie3,wegie4,cantoni}. I parametri vengono da un circuito equivalente che riproduce velocità, rendimento e fattore di potenza del catalogo a pieno carico, a tre quarti e a metà. La dispersione è il valore che quei dati fissano peggio.
 
 \begin{table}[!htbp]
 	\centering
-	\caption{Dati del motore, dell'inverter e del ventilatore usati nella nota.}
-	\label{tab:motor}
+	\caption{Motori da \SI{22}{kW}, 4 poli. A sinistra i cataloghi, letti il 30 dicembre 2026; $I_0/I_N$ è misurata dal costruttore, oppure ($\approx$) stimata dal fattore di potenza a carico ridotto, con un errore fino a \num{0.05}. A destra i parametri in per unit.}
+	\label{tab:motors}
 	\footnotesize
-	\begin{tabularx}{\linewidth}{@{} R{0.20\linewidth} L @{}}
+	\setlength{\tabcolsep}{4.2pt}
+	\begin{tabular}{@{} l c c c c c c c c c c @{}}
 		\toprule
-		Basi & $U_b = \SI{\val{dUb}}{V}$, $I_b = \SI{\val{dIb}}{A}$, $\wb = 2\pi \cdot \SI{50}{Hz}$, coppia $T_b = \SI{\val{dTb}}{N.m}$ \\
-		\addlinespace
-		Motore & $R_s = \num{\val{dRs}}$, $R_r = \num{\val{dRr}}$, $L_m = \num{\val{dLm}}$, induttanza di dispersione vista dallo statore $\Ls = \sigma L_s = \num{\val{dLs}}$, $k_r = L_m/L_r = \num{\val{dKr}}$, $\alpha = R_r/L_r = \num{\val{dAlpha}}$, costante di tempo del rotore $\tau_r = 1/(\alpha\wb) = \SI{\val{dTaur}}{s}$ \\
-		\addlinespace
-		Inverter & \SI{540}{V} in continua, controllo ogni $t_s = \SI{125}{\micro s}$, modulazione a \SI{4}{kHz}, tempo morto \SI{2}{\micro s}: errore di tensione per fase $U_e = \SI{\val{dVerr}}{V}$, cioè \SI{\val{dVpu}}{\pu} \\
-		\addlinespace
-		Ventilatore & $J = \SI{2.2}{kg.m^2}$ con il motore, spunto \SI{7}{N.m}, \SI{140}{N.m} a \SI{1500}{giri/min}. Inerzia e spunto sono ipotesi: quelli veri vanno misurati \\
+		\textbf{Motore} & giri/min & $I_N$ [A] & $\cos\varphi$ & $I_0/I_N$ & $I_{avv}/I_N$ & $R_s$ & $L_\sigma$ & $R_R$ & $L_M$ & $\tau_r$ [s] \\
+		\midrule
+		\rows{table_motors}
 		\bottomrule
-	\end{tabularx}
+	\end{tabular}
 \end{table}
 
-Nel riferimento allineato al flusso del rotore $\psi$, con il tempo in secondi e il resto in per unit, bastano quattro equazioni:
-\begin{align}
-	\frac{1}{\wb}\frac{\dd \underline{\psi}_s}{\dd t} &= \underline{u} - R_s\,\underline{i}, & \underline{h} &= k_r\,\underline{\psi}_r = \underline{\psi}_s - \Ls\,\underline{i}, \label{eq:stator}\\
-	\tau_r\,\frac{\dd \psi}{\dd t} &= L_m\, i_d - \psi, & \omega_{s} &= \omega + \alpha L_m\,\frac{i_q}{\psi}, \label{eq:rotor}
-\end{align}
-dove $\omega_s$ è la velocità del flusso, $\omega$ quella elettrica del rotore e la coppia vale $k_r\,\psi\, i_q$.
+La corrente a vuoto va da \num{\val{moIoLow}} a \num{\val{moIoHigh}} volte la nominale: un terzo, il valore tipico delle taglie da qualche centinaio di kilowatt, qui è il limite basso. La corrente di spunto va da \num{\val{moIsLow}} a \num{\val{moIsHigh}} volte la nominale e lo scorrimento da \num{\val{moSlipLow}} a \SI{\val{moSlipHigh}}{\percent}. La resistenza di rotore cambia di un fattore \num{\val{moRrRatio}}: con i parametri di un motore, lo scorrimento stimato di un altro può uscire doppio, o la metà, di quello vero.
 
-La~\eqref{eq:stator} è quella di un PMSM con induttanza $\Ls$ e flusso dei magneti $\underline{h}$. Le differenze sono due: l'ampiezza di $\underline{h}$ non è una costante del motore ma la crea la corrente $i_d$, con il ritardo $\tau_r$; e il flusso non gira con il rotore ma con lo scorrimento in più. Questa parentela è nota~\cite{harnefors2003} ed è la ragione per cui un osservatore per PMSM si può riusare.
+\subsection{Dalla targa ai parametri}
+\label{sec:plate}
+
+Per questo il controllo parte dai sei numeri della targa: potenza, tensione, corrente, frequenza, velocità e fattore di potenza (\code{im\_motor.c}). In per unit la corrente nominale è $\underline{i}_N = \cos\varphi - \jj\sin\varphi$, il rendimento $\eta$ e lo scorrimento $s_N$ si ricavano dalla targa, e
+\begin{equation}
+	R_s = \tfrac12(1-\eta)\cos\varphi, \qquad \underline{\psi}_N = \frac{1 - R_s\,\underline{i}_N}{\jj} - \Ls\,\underline{i}_N, \qquad L_M = \frac{\psi_N}{i_{dN}}, \qquad R_R = s_N\,\frac{\psi_N}{i_{qN}},
+	\label{eq:plate}
+\end{equation}
+dove $i_{dN}$ e $i_{qN}$ sono le componenti di $\underline{i}_N$ lungo il flusso e in quadratura. Due cose sulla targa non ci sono e hanno un valore tipico: metà delle perdite sta nello statore, e $\Ls = \SI{0.20}{\pu}$. Sui sei motori $R_R$ esce giusta entro il \SI{\val{chRrLow}}{\percent} e $L_M$ fra $-\val{chLmLow}$ e $+\SI{\val{chLmHigh}}{\percent}$. Il valore tipico di $\Ls$ sbaglia fra $-\val{tyLsLow}$ e $+\SI{\val{tyLsHigh}}{\percent}$, ma serve solo se il primo avvio è con il ventilatore già in corsa: a rotore fermo $\Ls$ è misurata, come $R_s$, a ogni avvio (Sezione~\ref{sec:connection}).
+
+Il motore degli esempi che seguono è l'ABB IE3: basi \SI{\val{dUb}}{V} e \SI{\val{dIb}}{A} di picco, $\wb = 2\pi\cdot\SI{50}{Hz}$, \SI{\val{dTb}}{N.m}. L'inverter ha \SI{540}{V} in continua, modulazione a \SI{4}{kHz}, controllo ogni $t_s = \SI{125}{\micro s}$ e tempo morto di \SI{3}{\micro s}, che toglie a ogni fase circa \SI{6}{V}, cioè \SI{\val{dVpu}}{\pu}. Il ventilatore ha un'inerzia di \SI{2}{kg.m^2}, uno spunto di \SI{7}{N.m} e assorbe \SI{140}{N.m} a \SI{1500}{giri/min}.
+
+\subsection{Le equazioni}
+
+Nel circuito a $\Gamma$ inversa tutta la dispersione sta nello statore. Con $\underline{\psi}$ flusso del rotore visto dallo statore, il tempo in secondi e il resto in per unit, bastano quattro equazioni:
+\begin{align}
+	\frac{1}{\wb}\frac{\dd \underline{\psi}_s}{\dd t} &= \underline{u} - R_s\,\underline{i}, & \underline{\psi} &= \underline{\psi}_s - \Ls\,\underline{i}, \label{eq:stator}\\
+	\frac{1}{\wb}\frac{\dd \psi}{\dd t} &= R_R\left[i_d - i_\mu(\psi)\right], & \omega_{s} &= \omega + R_R\,\frac{i_q}{\psi}, \label{eq:rotor}
+\end{align}
+dove $\omega_s$ è la velocità del flusso, $\omega$ quella elettrica del rotore e la coppia vale $\psi\, i_q$. La corrente magnetizzante $i_\mu(\psi)$ vale $\psi/L_M$ fino a $\psi = \num{0.9}$; oltre il ferro satura e il flusso cresce solo di \num{0.35} per ogni unità di corrente.
+
+La~\eqref{eq:stator} è quella di un PMSM con induttanza $\Ls$ e flusso dei magneti $\underline{\psi}$. Le differenze sono due: l'ampiezza di $\underline{\psi}$ non è una costante del motore ma la crea la corrente $i_d$, con un ritardo $\tau_r = L_M/(R_R\wb)$ di qualche decimo di secondo; e il flusso non gira con il rotore ma con lo scorrimento in più. Questa parentela è nota~\cite{harnefors2003} ed è la ragione per cui un osservatore per PMSM si può riusare.
 
 \section{Scelta del metodo}
 \label{sec:method}
@@ -287,7 +279,7 @@ La Tabella~\ref{tab:methods} confronta i metodi che hanno senso per un ventilato
 		\midrule
 		V/f in anello aperto & Il più semplice; nessuna stima. & Non controlla la coppia, e la corrente si limita in modo indiretto. Per riprendere un ventilatore in moto serve comunque una stima della velocità. \\
 		\addlinespace
-		EKF a sei stati \cite{kim1994,pwrekf} & C'è già in MATLAB; angolo un po' più preciso. & Circa mille moltiplicazioni per passo; chiede covarianze e inerzia. \\
+		EKF a sei stati \cite{kim1994,pwrekf} & C'è già in MATLAB. & Circa mille moltiplicazioni per passo; chiede covarianze e inerzia. \\
 		\addlinespace
 		Modello di tensione con correzione sull'ampiezza: \code{bemf\_obsv} \cite{hu1998,harnefors2003} & Il codice C c'è già; circa 45 moltiplicazioni; pochi parametri, nessuna inerzia. & A bassa velocità dipende da $R_s$ e dal tempo morto. \\
 		\addlinespace
@@ -296,7 +288,23 @@ La Tabella~\ref{tab:methods} confronta i metodi che hanno senso per un ventilato
 	\end{tabularx}
 \end{table}
 
-In simulazione l'EKF parte altrettanto bene da fermo e sbaglia un po' meno l'angolo, ma costa molto di più e non dà niente che un ventilatore chieda. L'EKF resta utile come riferimento nel modello Simulink. Il V/f resta una buona prima prova al banco, perché serve a misurare il motore (Sezione~\ref{sec:steps}).
+L'EKF della libreria è l'alternativa più vicina. La Tabella~\ref{tab:kalmancmp} mette i due osservatori sugli stessi campioni di tensione e di corrente, durante l'avvio da fermo fino a velocità piena, con gli stessi parametri: quelli che il controllo si procura partendo dalla sola targa. Sbagliano allo stesso modo, perché l'errore viene dai parametri e non dal metodo. L'EKF ha anche avuto l'inerzia giusta; con metà o il doppio dell'inerzia arriva a \SI{\val{ekAngleJ}}{\degree}. Resta utile come riferimento.
+
+\begin{table}[!htbp]
+	\centering
+	\caption{I due osservatori con i soli dati di targa: errore d'angolo massimo dopo il primo secondo in anello chiuso ed errore di velocità a \SI{1475}{giri/min}.}
+	\label{tab:kalmancmp}
+	\footnotesize
+	\begin{tabular}{@{} l c c c c @{}}
+		\toprule
+		& \multicolumn{2}{c}{\code{bemf\_obsv}} & \multicolumn{2}{c}{EKF della libreria} \\
+		\cmidrule(lr){2-3} \cmidrule(l){4-5}
+		\textbf{Motore} & angolo [\si{\degree}] & velocità [giri/min] & angolo [\si{\degree}] & velocità [giri/min] \\
+		\midrule
+		\rows{table_kalman}
+		\bottomrule
+	\end{tabular}
+\end{table}
 
 Tutti questi metodi perdono il flusso quando la frequenza di statore è quasi zero~\cite{holtz2002}. Un ventilatore ci passa soltanto all'avvio, e lì la corrente è imposta.
 
@@ -307,17 +315,17 @@ Tutti questi metodi perdono il flusso quando la frequenza di statore è quasi ze
 
 Nel riferimento fisso, con $\hat\theta$ angolo stimato del flusso e $g$ guadagno della correzione, \code{bemf\_obsv} calcola
 \begin{align}
-	\frac{1}{\wb}\frac{\dd \hat{\underline{\psi}}_s}{\dd t} &= \underline{u} - \hat R_s\,\underline{i} + g\left(\hat k_r\,\psi_i\,\ee^{\jj\hat\theta} - \hat{\underline{h}}\right), & \hat{\underline{h}} &= \hat{\underline{\psi}}_s - \hat L_\sigma\,\underline{i}, \label{eq:obs}\\
-	\frac{\dd\hat\theta}{\dd t} &= \wb\,\hat\omega_s + 2 d\,\omega_n\,\varepsilon, & \wb\,\frac{\dd\hat\omega_s}{\dd t} &= \omega_n^2\,\varepsilon, \qquad \varepsilon = \arg\hat{\underline{h}} - \hat\theta. \label{eq:pll}
+	\frac{1}{\wb}\frac{\dd \hat{\underline{\psi}}_s}{\dd t} &= \underline{u} - \hat R_s\,\underline{i} + g\left(\psi_i\,\ee^{\jj\hat\theta} - \hat{\underline{\psi}}\right), & \hat{\underline{\psi}} &= \hat{\underline{\psi}}_s - \hat L_\sigma\,\underline{i}, \label{eq:obs}\\
+	\frac{\dd\hat\theta}{\dd t} &= \wb\,\hat\omega_s + 2 d\,\omega_n\,\varepsilon, & \wb\,\frac{\dd\hat\omega_s}{\dd t} &= \omega_n^2\,\varepsilon, \qquad \varepsilon = \arg\hat{\underline{\psi}} - \hat\theta. \label{eq:pll}
 \end{align}
-La prima riga è il modello di tensione: l'integrale della tensione, tenuto al suo posto da una correzione che porta l'ampiezza di $\hat{\underline{h}}$ verso quella attesa~\cite{hu1998}. La seconda è il PLL che ne ricava angolo e velocità.
+La prima riga è il modello di tensione: l'integrale della tensione, tenuto al suo posto da una correzione che porta l'ampiezza di $\hat{\underline{\psi}}$ verso quella attesa~\cite{hu1998}. La seconda è il PLL che ne ricava angolo e velocità.
 
-Per un PMSM l'ampiezza attesa è $\psi_m$, costante. Qui è $\hat k_r\,\psi_i$, dove $\psi_i$ viene dal modello di corrente. Si aggiunge poi la velocità del rotore:
+Per un PMSM l'ampiezza attesa è il flusso dei magneti, costante. Qui è $\psi_i$, che viene dal modello di corrente. Si aggiunge poi la velocità del rotore:
 \begin{equation}
-	\tau_r\,\frac{\dd\psi_i}{\dd t} = \hat L_m\, i_d - \psi_i, \qquad \hat\psi = |\hat{\underline{h}}|/\hat k_r, \qquad \hat\omega = \hat\omega_s - \hat\alpha \hat L_m\,\frac{i_q}{\hat\psi}.
+	\frac{1}{\wb}\frac{\dd\psi_i}{\dd t} = \hat R_R\left[i_d - \hat\imath_\mu(\psi_i)\right], \qquad \hat\omega = \hat\omega_s - \hat R_R\,\frac{i_q}{|\hat{\underline{\psi}}|}.
 	\label{eq:added}
 \end{equation}
-Il modello di corrente dà solo l'ampiezza. L'angolo viene dalla tensione: un errore su $R_r$ non lo sposta, a differenza del controllo indiretto con l'encoder. La Figura~\ref{fig:observer} mostra che cosa resta uguale e che cosa si aggiunge.
+Il modello di corrente dà solo l'ampiezza. L'angolo viene dalla tensione: un errore su $R_R$ non lo sposta, a differenza del controllo indiretto con l'encoder. La saturazione invece conta: durante l'avvio la corrente è quasi tutta magnetizzante, e un modello lineare darebbe da \num{1.6} a \SI{2}{\pu} di flusso dove il motore ne ha \num{1.1}; a bassa frequenza la correzione sposterebbe l'angolo di decine di gradi. La Figura~\ref{fig:observer} mostra che cosa resta uguale e che cosa si aggiunge.
 
 \begin{figure}[!htbp]
 	\centering
@@ -325,16 +333,16 @@ Il modello di corrente dà solo l'ampiezza. L'angolo viene dalla tensione: un er
 		box/.style={draw, align=center, inner sep=5pt, minimum height=1.05cm}]
 		\node[box, line width=1.3pt, minimum width=4.6cm, minimum height=2.7cm] (obs) at (0,0) {\textbf{\code{bemf\_obsv}, invariato}\\[3pt] modello di tensione~\eqref{eq:obs}\\[1pt] PLL~\eqref{eq:pll}};
 		\node[box] (lim) at (4.1,-0.85) {limite\\ $\pm\SI{1.2}{\pu}$};
-		\node[box] (park) at (-3.5,-3.4) {$\ee^{-\jj\hat\theta}$};
-		\node[box] (cur) at (0,-3.4) {modello di corrente\\ $\tau_r\,\dot\psi_i = \hat L_m i_d - \psi_i$};
-		\node[box] (slip) at (4.1,-3.4) {scorrimento\\ $\hat\alpha\hat L_m\, i_q/\hat\psi$};
+		\node[box] (park) at (-3.9,-3.4) {$\ee^{-\jj\hat\theta}$};
+		\node[box] (cur) at (0,-3.4) {modello di corrente\\ $\dot\psi_i = \wb\hat R_R\,[i_d - \hat\imath_\mu(\psi_i)]$};
+		\node[box] (slip) at (4.3,-3.4) {scorrimento\\ $\hat R_R\, i_q/\hat\psi$};
 		\node[draw, circle, inner sep=1.5pt] (sum) at (6.1,-0.85) {};
 		\draw[->] (-5.6,0.6) node[left] {$\underline{u}$} -- (-2.3,0.6);
 		\draw[->] (-5.6,-0.6) node[left] {$\underline{i}$} -- (-2.3,-0.6);
-		\fill (-4.9,-0.6) circle (1.2pt);
-		\draw[->] (-4.9,-0.6) |- (park.west);
+		\fill (-5.1,-0.6) circle (1.2pt);
+		\draw[->] (-5.1,-0.6) |- (park.west);
 		\draw[->] (park) -- node[above] {$i_d$} (cur);
-		\draw[->] (cur) -- node[right, align=left] {$\hat k_r\,\psi_i$ al posto di $\psi_m$} (obs);
+		\draw[->] (cur) -- node[right, align=left] {$\psi_i$ al posto del\\ flusso dei magneti} (obs);
 		\draw[->] (park.south) -- ++(0,-0.5) -| node[pos=0.25, below] {$i_q$} (slip.south);
 		\draw[->] (2.3,-0.85) -- node[above] {$\hat\omega_s$} (lim);
 		\draw[->] (lim) -- node[above, pos=0.55] {$+$} (sum);
@@ -343,24 +351,24 @@ Il modello di corrente dà solo l'ampiezza. L'angolo viene dalla tensione: un er
 		\draw[->] (2.3,0.15) -- (6.9,0.15) node[right] {$\hat\psi$};
 		\draw[->] (2.3,0.95) -- (6.9,0.95) node[right] {$\hat\theta$};
 	\end{tikzpicture}
-	\caption{L'osservatore per il motore asincrono: il blocco della libreria e ciò che gli si mette attorno. $\hat\theta$ serve anche a ruotare la corrente e $\hat\psi$ a calcolare lo scorrimento.}
+	\caption{L'osservatore per il motore asincrono: il blocco della libreria e ciò che gli si mette attorno (\code{im\_obsv.c}). $\hat\theta$ serve anche a ruotare la corrente e $\hat\psi$, l'ampiezza di $\hat{\underline{\psi}}$, a calcolare lo scorrimento.}
 	\label{fig:observer}
 \end{figure}
 
 \begin{table}[!htbp]
 	\centering
-	\caption{Parametri di \code{bemf\_obsv}: valore per il motore asincrono e per l'esempio da \SI{22}{kW}.}
+	\caption{Parametri di \code{bemf\_obsv}: valore per il motore asincrono e per l'esempio, con i soli dati di targa.}
 	\label{tab:mapping}
 	\footnotesize
 	\begin{tabularx}{\linewidth}{@{} R{0.36\linewidth} L R{0.20\linewidth} @{}}
 		\toprule
 		\textbf{Parametro} & \textbf{Motore asincrono} & \textbf{Esempio} \\
 		\midrule
-		\code{motorc\_ls\_norm} & $\hat L_\sigma = \sigma L_s$, più l'eventuale induttore d'uscita & \num{\val{dLs}} \\
+		\code{motorc\_ls\_norm} & $\hat L_\sigma$ con l'eventuale induttore d'uscita, misurata all'avvio a rotore fermo & \num{\val{stLs}} \\
 		\addlinespace
-		\code{motorc\_rs\_norm} & $\hat R_s$ con la resistenza dell'inverter & \num{\val{dRk}} \\
+		\code{motorc\_rs\_norm} & $\hat R_s$ con la resistenza dell'inverter, misurata all'avvio & \num{\val{dRs}} \\
 		\addlinespace
-		\code{motorc\_psi\_m\_norm} & $\hat k_r\,\psi_i$, scritto a ogni passo & variabile \\
+		\code{motorc\_psi\_m\_norm} & $\psi_i$, scritto a ogni passo & variabile \\
 		\addlinespace
 		\code{bemf\_obsv\_fb\_p\_1}, \code{\_2} & $g$, uguale a tutte le velocità & \num{0.05} \\
 		\addlinespace
@@ -389,82 +397,67 @@ Tre punti decidono se funziona:
 
 A regime, se i parametri del controllo sono $\hat R_s = R_s + \delta R$ e $\hat L_\sigma = \Ls + \delta L$ e la tensione usata dall'osservatore sbaglia di $\delta\underline{u}$, dalla~\eqref{eq:obs} si ricava
 \begin{equation}
-	\delta\theta \simeq \frac{\delta R\, i_d - \delta u_d - g\,\Delta}{\omega_s\, h} - \frac{\delta L\, i_q}{h}, \qquad \Delta = \hat k_r\,\psi_i - |\hat{\underline{h}}|.
+	\delta\theta \simeq \frac{\delta R\, i_d - \delta u_d - g\,\Delta}{\omega_s\, \psi} - \frac{\delta L\, i_q}{\psi}, \qquad \Delta = \psi_i - |\hat{\underline{\psi}}|.
 	\label{eq:error}
 \end{equation}
-Resistenza, tensione e correzione pesano come $1/\omega_s$: per questo la stima è debole a bassa velocità. $\Delta$ non è zero quando $\hat L_m$ è sbagliata, e il suo effetto cresce con $g$. La dispersione, invece, pesa allo stesso modo a tutte le velocità.
+Resistenza, tensione e correzione pesano come $1/\omega_s$: per questo la stima è debole a bassa velocità. $\Delta$ non è zero quando $\hat L_M$ è sbagliata, e il suo effetto cresce con $g$; se $g$ è troppo piccolo, invece, gli offset di corrente fanno oscillare l'angolo. La dispersione pesa allo stesso modo a tutte le velocità, in proporzione alla coppia.
 
-La Figura~\ref{fig:errors} dà gli stessi errori nella simulazione completa. Al \SI{5}{\percent} della velocità l'errore arriva a \SI{\val{errLow}}{\degree}, al \SI{15}{\percent} non supera \SI{\val{errMid}}{\degree}, alla velocità nominale \SI{\val{errTop}}{\degree}. Conviene quindi non lavorare in modo continuo sotto il 10--\SI{15}{\percent} della velocità, dove un ventilatore comunque non muove aria.
+La Figura~\ref{fig:errors} dà gli stessi errori nella simulazione completa. Al \SI{10}{\percent} della velocità, la più bassa ammessa, l'errore arriva a \SI{\val{errLow}}{\degree}; al \SI{20}{\percent} non supera \SI{\val{errMid}}{\degree}, alla velocità nominale \SI{\val{errTop}}{\degree}. Il caso più importante è il motore che si scalda: $R_s$ è misurata all'avvio, a motore freddo, e a \SI{120}{\degreeCelsius} è salita del \SI{39}{\percent}. Con tutti e sei i motori, da freddi a caldi e poi a \SI{150}{giri/min}, l'angolo sbaglia al massimo di \SI{\val{waAngle}}{\degree} e il controllo tiene.
 
 \begin{figure}[!htbp]
 	\centering
 	\begin{tikzpicture}
-		\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.6cm}, frame, width=0.50\linewidth, height=7.0cm,
-			xmin=0, xmax=1.02, xtick={0,0.2,...,1}, ymin=-14, ymax=14, ytick={-12,-8,...,12}, xlabel={velocità [pu]}, legend pos=north east]
+		\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.6cm}, frame, width=0.50\linewidth, height=6.6cm,
+			xmin=0, xmax=1.02, xtick={0,0.2,...,1}, ymin=-6, ymax=14, ytick={-4,0,4,8,12}, xlabel={velocità [pu]}, legend pos=north east]
 			\nextgroupplot[ylabel={errore d'angolo [\si{\degree}]}]
-			\addplot[ln, circf] table[x=w, y=Rm] {figures/errors.dat};
-			\addplot[ln, circo] table[x=w, y=Rp] {figures/errors.dat};
+			\addplot[ln, circf] table[x=w, y=H] {figures/errors.dat};
 			\addplot[ln, trif] table[x=w, y=Dm] {figures/errors.dat};
 			\addplot[ln, trio] table[x=w, y=Dp] {figures/errors.dat};
-			\legend{$\hat R_s$ $-30$\,\%, $\hat R_s$ $+30$\,\%, tempo morto comp. al 50\,\%, tempo morto comp. al 120\,\%}
+			\legend{motore a \SI{120}{\degreeCelsius}, tempo morto comp. al 50\,\%, tempo morto comp. al 120\,\%}
 			\nextgroupplot
 			\addplot[ln, sqf] table[x=w, y=Mm] {figures/errors.dat};
 			\addplot[ln, sqo] table[x=w, y=Mp] {figures/errors.dat};
 			\addplot[ln, diaf] table[x=w, y=Sm] {figures/errors.dat};
 			\addplot[ln, diao] table[x=w, y=Sp] {figures/errors.dat};
-			\legend{$\hat L_m$ $-20$\,\%, $\hat L_m$ $+20$\,\%, $\hat L_\sigma$ $-20$\,\%, $\hat L_\sigma$ $+20$\,\%}
+			\legend{$\hat L_M$ $-20$\,\%, $\hat L_M$ $+20$\,\%, $\hat L_\sigma$ $-20$\,\%, $\hat L_\sigma$ $+20$\,\%}
 		\end{groupplot}
 	\end{tikzpicture}
-	\caption{Errore medio d'angolo del flusso, a regime sulla curva del ventilatore, con un parametro sbagliato alla volta.}
+	\caption{Errore medio d'angolo del flusso, a regime sulla curva del ventilatore, con un parametro sbagliato alla volta. $\hat R_s$ è quella misurata all'avvio a \SI{20}{\degreeCelsius}.}
 	\label{fig:errors}
 \end{figure}
-
-Il guadagno $g$ è un compromesso. Se è piccolo gli offset di corrente fanno oscillare l'angolo; se è grande l'errore su $L_m$ passa nell'angolo (Tabella~\ref{tab:gain}). Con $g = \num{0.05}$ i due effetti si somigliano.
-
-\begin{table}[!htbp]
-	\centering
-	\caption{Effetto del guadagno $g$ al \SI{15}{\percent} della velocità: errore d'angolo in gradi e avvii riusciti al primo tentativo con parametri a caso. Dove c'è un trattino l'angolo non è stabile.}
-	\label{tab:gain}
-	\footnotesize
-	\begin{tabular}{@{} c c c c c c @{}}
-		\toprule
-		$g$ & $\hat L_m$ $-20$\,\% & $\hat L_m$ $+20$\,\% & tempo morto comp. al 50\,\% & ondulazione, offset \SI{1}{A} & avvii \\
-		\midrule
-		\rows{table_gain}
-		\bottomrule
-	\end{tabular}
-\end{table}
 
 \subsection{Tensione e resistenza}
 \label{sec:voltage}
 
-L'osservatore non misura la tensione: usa quella chiesta all'inverter. Il tempo morto e la caduta dei semiconduttori la riducono di un'onda quadra $U_e$ in fase con la corrente, che va aggiunta al comando~\cite{pwrdeadtime,holtz2002b}. Quello che resta non compensato si comporta come una $\hat R_s$ troppo piccola. La resistenza vera cambia del \SI{39}{\percent} fra 20 e \SI{120}{\degreeCelsius}, ma si può misurare di nuovo a ogni frenatura in corrente continua, dal rapporto fra tensione e corrente.
+L'osservatore non misura la tensione: usa quella chiesta all'inverter. Il tempo morto e la caduta dei semiconduttori la riducono di un'onda quadra $U_e$ in fase con la corrente, che va aggiunta al comando~\cite{pwrdeadtime,holtz2002b}. Quello che resta non compensato si comporta come una $\hat R_s$ troppo piccola, ma finisce anche nella misura di $R_s$ fatta all'avvio con la corrente continua, che quindi ne corregge una parte.
 
 \section{Regolatori e limiti}
 \label{sec:control}
 
-Il controllo è un normale orientamento di campo~\cite{pwrekf}. Questi sono i punti particolari, con i valori usati in simulazione nella Tabella~\ref{tab:settings}:
+Il controllo è un normale orientamento di campo~\cite{pwrekf}. Questi sono i punti particolari; i valori, uguali per tutti i motori perché in per unit, sono nella Tabella~\ref{tab:settings}:
 \begin{itemize}[leftmargin=*]
-	\item \textbf{Corrente.} Due PI nel riferimento di $\hat\theta$, banda \SI{200}{Hz}, con disaccoppiamento $\jj\hat\omega_s(\hat L_\sigma\,\underline{i} + \hat k_r\hat\psi)$.
-	\item \textbf{Flusso.} Un PI su $\hat\psi$ dà $i_d$. Con \SI{540}{V} l'inverter arriva a \SI{\val{dUmax}}{\pu}, meno della tensione nominale: un integratore sulla tensione riduce il flusso, che alla velocità nominale si ferma a \SI{\val{nomPsi}}{\pu}.
+	\item \textbf{Corrente.} Due PI nel riferimento di $\hat\theta$, banda \SI{200}{Hz}, con disaccoppiamento $\jj\hat\omega_s(\hat L_\sigma\,\underline{i} + \hat\psi)$. Il guadagno segue $\hat L_\sigma$.
+	\item \textbf{Flusso.} Un PI su $\hat\psi$ dà $i_d$. Con \SI{540}{V} l'inverter arriva a \SI{\val{dUmax}}{\pu}, meno della tensione nominale: un integratore sulla tensione riduce il flusso quanto serve.
 	\item \textbf{Velocità.} Un PI dà $i_q$. La rampa si ferma quando la corrente è al limite e riparte da sola.
 	\item \textbf{Potenza che torna indietro.} $i_q$ negativa è limitata in modo che la potenza verso il condensatore resti sotto le perdite dell'inverter. Se il ventilatore deve rallentare, il controllo lo lascia rallentare da solo.
-	\item \textbf{Sorveglianza.} Se $\hat\omega$ scende sotto \SI{0.05}{\pu} o il flusso sotto metà del riferimento per \SI{0.3}{s}, l'inverter si ferma e riparte dalla prima fase.
+	\item \textbf{Sorveglianza.} Se $\hat\omega$ scende sotto \SI{0.05}{\pu} o il flusso sotto metà del riferimento per \SI{0.3}{s}, oppure se il condensatore si scarica, l'inverter si spegne e riparte da capo.
 \end{itemize}
 
 \begin{table}[!htbp]
 	\centering
-	\caption{Valori usati in simulazione.}
+	\caption{Regolatori e limiti. I valori in ampere e in watt sono del motore di esempio.}
 	\label{tab:settings}
 	\footnotesize
 	\begin{tabularx}{\linewidth}{@{} R{0.30\linewidth} L @{}}
 		\toprule
 		PI di corrente & $k_p = \num{\val{dKp}}$, $k_i = \SI{\val{dKi}}{\per\second}$ \\
-		PI di flusso & riferimento \SI{0.93}{\pu}, $k_p = 1$, $k_i = \SI{5}{\per\second}$ \\
+		PI di flusso & riferimento \SI{0.90}{\pu}, $k_p = 1$, $k_i = \SI{5}{\per\second}$ \\
 		PI di velocità & $k_p = 6$, $k_i = \SI{6}{\per\second}$, rampa \SI{0.1}{\pu\per\second} \\
 		Corrente massima & \SI{1.3}{\pu} = \SI{\val{dImax}}{A} di picco \\
-		Aggancio e frenatura & \SI{1.2}{\pu} = \SI{\val{dIc}}{A} di picco \\
-		Avvio a corrente imposta & \SI{0.8}{\pu} = \SI{\val{dIif}}{A} di picco, fino a \SI{0.1}{\pu} di velocità in \SI{1}{s} \\
+		Ascolto & \SI{0.8}{\pu} = \SI{\val{dIlisten}}{A} di picco \\
+		Frenatura, ripresa in corsa & \SI{1.2}{\pu} = \SI{\val{dIbrake}}{A} di picco \\
+		Avvio a corrente imposta & \SI{1.0}{\pu} = \SI{\val{dIstart}}{A} di picco, fino a \SI{0.1}{\pu} di velocità in \SI{1}{s} \\
+		Dispersione ammessa all'avvio & da \num{0.125} a \SI{0.375}{\pu} (Sezione~\ref{sec:connection}) \\
 		Potenza verso il condensatore & al massimo \SI{0.005}{\pu} = \SI{\val{dPmin}}{W} \\
 		\bottomrule
 	\end{tabularx}
@@ -478,234 +471,230 @@ La sequenza è sempre la stessa, perché all'accensione non si sa se il ventilat
 \begin{figure}[!htbp]
 	\centering
 	\begin{tikzpicture}[>={Stealth[length=5pt]}, font=\footnotesize, line width=0.6pt,
-		st/.style={draw, rounded corners=3pt, align=center, inner sep=5pt, minimum width=3.3cm, minimum height=1.25cm},
+		st/.style={draw, rounded corners=3pt, align=center, inner sep=4pt, minimum width=2.95cm, minimum height=1.25cm},
 		tr/.style={align=center, font=\scriptsize}]
-		\node[st] (off) at (0,0) {\textbf{Fermo}\\ inverter spento, almeno \SI{1}{s}};
-		\node[st] (cat) at (6.1,0) {\textbf{Aggancio}\\ \SI{1.2}{\pu} lungo $\hat\theta$, max \SI{0.5}{s}};
-		\node[st] (cl) at (12.0,0) {\textbf{Anello chiuso}\\ rampa di velocità};
-		\node[st] (dc) at (6.1,-3.4) {\textbf{Frenatura in c.c.}\\ \SI{1.2}{\pu}, almeno \SI{2}{s}};
-		\node[st] (if) at (12.0,-3.4) {\textbf{Corrente imposta}\\ \SI{0.8}{\pu}, fino a \SI{0.1}{\pu}};
-		\draw[->] (off) -- node[tr, above] {marcia} (cat);
-		\draw[->] (cat) -- node[tr, above] {avanti, oltre\\ \SI{0.1}{\pu}} (cl);
-		\draw[->] (cat) -- node[tr, right] {fermo, lento\\ o indietro} (dc);
-		\draw[->] (dc) -- (if);
-		\draw[->] (if) -- node[tr, right] {$\hat\omega = \SI{0.1}{\pu}$} (cl);
-		\draw[->] (cl.north) -- ++(0,0.75) -| node[tr, pos=0.25, above] {stallo, flusso perso o rete assente} (off.north);
+		\node[st] (off) at (0,0) {\textbf{Spento, pausa}\\ almeno $2\,\tau_r$};
+		\node[st] (lis) at (4.35,0) {\textbf{Ascolto}\\ 0,1--\SI{0.3}{s}};
+		\node[st] (flu) at (8.7,0) {\textbf{Flusso}\\ \SI{1.2}{\pu} lungo $\hat\theta$};
+		\node[st] (cl) at (12.9,0) {\textbf{Anello chiuso}\\ rampa di velocità};
+		\node[st] (id) at (0,-3.7) {\textbf{Riconoscimento}\\ \SI{10.6}{s}};
+		\node[st] (br) at (4.35,-3.7) {\textbf{Frenatura in c.c.}\\ \SI{1.2}{\pu}, almeno \SI{2}{s}};
+		\node[st] (if) at (12.9,-3.7) {\textbf{Corrente imposta}\\ \SI{1.0}{\pu}, fino a \SI{0.1}{\pu}};
+		\draw[->] (off) -- node[tr, above] {marcia} (lis);
+		\draw[->] (lis) -- node[tr, above] {gira in\\ avanti} (flu);
+		\draw[->] (flu) -- node[tr, above] {flusso\\ al 90\,\%} (cl);
+		\draw[->] ([xshift=-4pt]lis.south) -- node[tr, left, pos=0.72] {fermo, lento\\ o indietro} ([xshift=-4pt]br.north);
+		\draw[->] ([xshift=10pt]br.north) -- node[tr, right, pos=0.5] {girava:\\ si è fermato?} ([xshift=10pt]lis.south);
+		\draw[->] (br) -- node[tr, above] {fermo} (if);
+		\draw[->] (if) -- node[tr, right] {\SI{0.1}{\pu}} (cl);
+		\draw[->] ([xshift=-30pt]lis.south) -- ++(0,-0.75) -| node[tr, pos=0.25, below] {fermo, a richiesta} ([xshift=22pt]id.north);
+		\draw[->] ([xshift=-16pt]id.north) -- node[tr, left] {fatto} ([xshift=-16pt]off.south);
+		\draw[->] (cl.north) -- ++(0,0.75) -| node[tr, pos=0.25, above] {flusso perso o rete assente} (off.north);
 	\end{tikzpicture}
-	\caption{Fasi dell'avvio. Se il ventilatore gira a più di \SI{0.05}{\pu}, prima della frenatura l'inverter resta spento \SI{1}{s}: il flusso si spegne e la frenatura non rimanda energia al condensatore.}
+	\caption{Fasi dell'avvio (\code{im\_drive.c}). La velocità \SI{0.1}{\pu} è il \SI{10}{\percent} della nominale. Dopo una frenatura l'ascolto controlla che il rotore sia fermo; se gira ancora si frena di nuovo, al massimo quattro volte.}
 	\label{fig:sequence}
 \end{figure}
 
+\subsection{L'ascolto}
+\label{sec:listen}
+
+Un rotore senza flusso che gira non si vede dai morsetti. Il controllo porta allora una corrente continua $I = \SI{0.8}{\pu}$ nella fase u e la tiene costante. Nel rotore nasce un flusso, che gira con lui; con $\alpha = R_R/L_M$, partendo da flusso nullo,
+\begin{equation}
+	\frac{1}{\wb}\frac{\dd\underline{\psi}}{\dd t} = R_R\,I - (\alpha - \jj\omega)\,\underline{\psi}, \qquad
+	\underline{u} = R_s\,I + \underline{e}, \qquad \underline{e} = \frac{1}{\wb}\frac{\dd\underline{\psi}}{\dd t} = R_R\,I\,\ee^{-(\alpha - \jj\omega)\,\wb t}.
+	\label{eq:listen}
+\end{equation}
+La tensione che i regolatori devono dare per tenere ferma la corrente è una costante più un vettore che gira con la velocità del rotore e si spegne con la sua costante di tempo (Figura~\ref{fig:listen}, a sinistra). Basta leggerla: i regolatori fanno da sensore. Le medie $\underline{x}_n$ della tensione su $T = \SI{2.5}{ms}$ seguono
+\begin{equation}
+	\underline{x}_{n+1} = \underline{z}\,\underline{x}_n + (1 - \underline{z})\,\underline{c}, \qquad \omega = \frac{\arg\underline{z}}{\wb T}, \qquad \hat R_s = \frac{\underline{c}}{I},
+	\label{eq:regression}
+\end{equation}
+e i minimi quadrati danno $\underline{z}$ e $\underline{c}$. Nella velocità non entra nessun parametro del motore: $R_s$ e l'errore dell'inverter stanno nella costante $\underline{c}$, e un flusso rimasto nel rotore rende solo più grande la parte che gira. Se il rotore va oltre il \SI{30}{\percent} della velocità bastano \SI{0.1}{s}, altrimenti si aspettano \SI{0.3}{s}. Dalla~\eqref{eq:listen} esce anche il flusso in quell'istante, $\underline{\psi} = (R_R I - \underline{e})/(\alpha - \jj\omega)$, e l'osservatore parte già agganciato.
+
+\begin{figure}[!htbp]
+	\centering
+	\begin{tikzpicture}
+		\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.9cm}, frame, width=0.485\linewidth, height=6.6cm]
+			\nextgroupplot[xmin=0, xmax=0.12, ymin=-0.016, ymax=0.068, xlabel={tempo [s]}, ylabel={tensione [pu]}, legend pos=north east,
+				xtick={0,0.04,0.08,0.12}, ytick={0,0.02,0.04,0.06}, xticklabel style={/pgf/number format/fixed, /pgf/number format/precision=2},
+				yticklabel style={/pgf/number format/fixed, /pgf/number format/precision=2}, scaled ticks=false]
+			\addplot[ln, circf] table[x=t, y=x] {figures/listen_a.dat};
+			\addplot[ln, sqo] table[x=t, y=y] {figures/listen_a.dat};
+			\legend{sull'asse u, in quadratura}
+			\nextgroupplot[xmin=-750, xmax=1900, ymin=-50, ymax=70, xtick={-500,0,500,1000,1500}, xlabel={velocità [giri/min]},
+				ylabel={errore [giri/min]}, legend pos=north west]
+			\addplot[only marks, circf, error bars/.cd, y dir=both, y explicit, error bar style={black, line width=0.6pt}, error mark options={rotate=90, mark size=2pt, black}]
+				table[x=n, y=median, y error plus expr=\thisrow{high}-\thisrow{median}, y error minus expr=\thisrow{median}-\thisrow{low}] {figures/listen_error.dat};
+		\end{groupplot}
+	\end{tikzpicture}
+	\caption{L'ascolto. A sinistra la tensione dei regolatori con il ventilatore in corsa a \SI{900}{giri/min}: medie di \SI{2.5}{ms}. A destra l'errore sulla velocità in \val{liRuns} prove per ogni punto, con motore, temperatura e disturbi a caso: valore mediano e intervallo fra il 5 e il \SI{95}{\percent}.}
+	\label{fig:listen}
+\end{figure}
+
+Da \SI{150}{giri/min} in su, nei due versi, il rotore è stato visto in tutte le prove e con il verso giusto (Figura~\ref{fig:listen}, a destra). Sotto i \SI{75}{giri/min} circa la tensione gira troppo poco in \SI{0.3}{s} e il verso può essere sbagliato, ma lì il controllo frena comunque. Trovare con una corrente la velocità di un motore in corsa è un'idea nota~\cite{iura2011,kikuchi2018,wachowiak2025}. La prima stesura cercava la velocità con il PLL dell'osservatore: con $\hat R_s$ o la compensazione del tempo morto troppo basse poteva fermarsi su un falso equilibrio, con il flusso fermo e il motore in frenata. Con l'ascolto quel caso non c'è più.
+
+\subsection{Il motore è collegato come vuole la targa?}
+\label{sec:connection}
+% i numeri "senza questo controllo": codice C di modelization-and-control al commit c809a80, motori avvolti per 690 V
+
+La risposta è nella salita della corrente, i primi $T_0 = \SI{15}{ms}$ dell'ascolto. A rotore fermo la tensione che si dà in più rispetto al valore costante $u_\infty$, tolta quella delle resistenze, è servita a caricare la dispersione:
+\begin{equation}
+	\hat L_\sigma = \frac{\wb}{I}\int_0^{T_0}\left[(u - u_\infty) - \frac{u_\infty}{I}\,(i - I)\right]\dd t .
+	\label{eq:leakage}
+\end{equation}
+Sui sei motori, freddi o caldi, il valore è giusto entro il \SI{\val{chLsErr}}{\percent}, entro il \SI{\val{chLsErrB}}{\percent} se si è dovuto frenare, e prende il posto di quello tipico. Ma soprattutto scopre un collegamento sbagliato, un errore facile con il motore di un altro fornitore: a stella invece che a triangolo la dispersione è il triplo, a triangolo invece che a stella un terzo. Fra 0,125 e \SI{0.375}{\pu} un motore cade con un solo collegamento, quello giusto. Fuori da quel campo, o se la corrente non arriva dove deve perché manca un filo, l'inverter si ferma con un errore prima di muovere il ventilatore. Senza questo controllo, in simulazione, i sei motori da 400/\SI{690}{V} lasciati a stella restavano sotto i \SI{1300}{giri/min} con una corrente da \num{1.5} a \num{2.1} volte quella nominale a stella, senza nessun allarme. Su \val{cnWrong} avvii con il motore collegato male l'errore è arrivato in \val{cnFound}; su \val{cnRight} con il collegamento giusto, mai. Stella e triangolo si distinguono solo con il rotore fermo, o fermato dalla frenatura; un filo staccato si vede sempre, anche con il ventilatore in corsa.
+
+\subsection{Le altre fasi}
+
 \begin{description}[leftmargin=0pt, style=nextline]
-	\item[Aggancio.] Una corrente di \SI{1.2}{\pu} lungo l'angolo stimato, senza $i_q$: crea il flusso e non dà coppia. Il PLL parte da \SI{0.5}{\pu}, a metà del campo da cercare. Quando $\hat\psi$ arriva al \SI{90}{\percent} del riferimento la velocità è nota, dopo circa \SI{0.16}{s}.
-	\item[Frenatura.] Serve solo se il ventilatore è fermo, lento o va al contrario. Ferma il rotore, lo tiene e crea il flusso; intanto si misura $R_s$. La durata cresce con il quadrato della velocità trovata.
-	\item[Corrente imposta.] La corrente gira con una rampa lenta e il rotore la segue. L'osservatore lavora già ma non comanda: a frequenza quasi zero perde il flusso per qualche decimo di secondo e lo ritrova da solo intorno al \SI{6}{\percent} della velocità, prima del passaggio.
+	\item[Flusso.] Il ventilatore gira in avanti a più del \SI{10}{\percent}: una corrente di \SI{1.2}{\pu} lungo l'angolo stimato magnetizza il motore senza dare coppia, in 0,1--\SI{0.3}{s}.
+	\item[Frenatura.] Ferma il rotore, lo tiene e crea il flusso; alla fine si misura $R_s$. La durata cresce con il quadrato della velocità trovata. Se il rotore girava, il controllo riduce la corrente e ascolta di nuovo.
+	\item[Corrente imposta.] La corrente gira con una rampa lenta e il rotore la segue. L'osservatore lavora già ma non comanda.
 	\item[Anello chiuso.] Al passaggio i regolatori partono dalla tensione e dalla corrente presenti, senza gradino.
+	\item[Pausa.] A inverter spento il flusso resta nel rotore per qualche costante di tempo, e la sua tensione spingerebbe una corrente alta nell'avvio seguente. Per questo ogni nuovo avvio aspetta $2\,\tau_r$, circa un secondo.
 \end{description}
 
-\subsection{L'altro equilibrio dell'aggancio}
-\label{sec:window}
+\section{Il riconoscimento del motore}
+\label{sec:ident}
 
-Se il ventilatore gira, la corrente dell'aggancio ha due equilibri. Uno è quello cercato: il flusso gira con il rotore. Nell'altro il flusso resta fermo, la corrente diventa continua e il motore frena. Quale dei due vince dipende dalla caduta resistiva che il controllo sottrae: se è troppo piccola, la differenza sembra una tensione indotta che trattiene il flusso. A bassa velocità la condizione per evitarlo è circa
-\begin{equation}
-	(R_s - \hat R_s) + (1 - k)\,\frac{U_e}{I} < k_r^2 R_r = \SI{\val{dKrRr}}{\pu},
-	\label{eq:window}
-\end{equation}
-con $k$ quota compensata del tempo morto e $I = \SI{1.2}{\pu}$. La simulazione dà la Tabella~\ref{tab:window}: ad alta velocità serve più compensazione. La regola pratica è di stare un po' sopra con $\hat R_s$ e con la compensazione: sopra non succede niente, sotto l'aggancio da alta velocità fallisce.
+A richiesta, al primo avvio da fermo il controllo misura il motore (\code{im\_ident.c}, Tabella~\ref{tab:ident}). La corrente resta sull'asse della fase u: non c'è coppia, il ventilatore non si muove e l'unico strumento è l'inverter. Una procedura di questo tipo è descritta in~\cite{peretti2012}.
 
 \begin{table}[!htbp]
 	\centering
-	\caption{Quota $k$ minima del tempo morto da compensare perché l'aggancio riesca, secondo la velocità del ventilatore e l'errore su $\hat R_s$. Da quel valore fino a \num{1.2} riesce sempre.}
-	\label{tab:window}
+	\caption{Le cinque prove del riconoscimento.}
+	\label{tab:ident}
 	\footnotesize
-	\begin{tabular}{@{} c c c c c c @{}}
+	\begin{tabularx}{\linewidth}{@{} R{0.13\linewidth} R{0.29\linewidth} c L @{}}
 		\toprule
-		velocità [pu] & $\hat R_s$ $-30$\,\% & $-15$\,\% & giusta & $+15$\,\% & $+30$\,\% \\
+		\textbf{Prova} & \textbf{Corrente [pu]} & \textbf{Durata} & \textbf{Che cosa dà} \\
 		\midrule
-		\rows{table_window}
+		\code{HOLD} & $+\num{0.45}$ & \SI{3}{s} & magnetizza; se il rotore gira la misura si ferma \\
+		\code{REVERSE} & $-\num{0.45}$ & \SI{3}{s} & flusso a \num{0.45}: metà dell'integrale della tensione \\
+		\code{SLOW} & $-\num{0.45}$ più \num{0.2} a \SI{5}{Hz} & \SI{1}{s} & impedenza, da cui $R_R$ \\
+		\code{FAST} & $-\num{0.45}$ più \num{0.2} a \SI{15}{Hz} & \SI{0.6}{s} & impedenza, da cui $\Ls$ \\
+		\code{LARGE} & $-\num{1.0}$ & \SI{3}{s} & secondo punto a corrente continua: $R_s$, errore dell'inverter, flusso a \num{1.0} \\
 		\bottomrule
-	\end{tabular}
+	\end{tabularx}
 \end{table}
+
+A \SI{5}{Hz} le barre del rotore non hanno quasi effetto pelle; misurata a \SI{50}{Hz}, a rotore bloccato, $R_R$ risulterebbe più del doppio di quella di lavoro. Mentre si misura, la corrente non passa mai per lo zero, a parte l'inversione: l'errore del tempo morto è allora una costante e non entra nelle impedenze. I valori sono accettati solo se possibili per un motore di quella taglia; altrimenti restano quelli della targa.
 
 \section{Simulazioni}
 \label{sec:simulation}
 
-Il modello comprende la saturazione dell'induttanza principale, l'attrito e lo spunto del ventilatore, il ritardo del controllo, il tempo morto compensato all'\SI{85}{\percent}, rumore, offset ed errore di guadagno nelle correnti. L'inverter è mediato sul periodo di controllo. L'osservatore della simulazione dà gli stessi numeri del codice C della libreria.
+\subsection{Il modello Simulink}
+\label{sec:simulink}
 
-\subsection{Avvio da fermo}
+Il modello \code{inv\_im\_sensorless}~\cite{pwrmodel} ha la rete a \SI{400}{V}, un ponte a diodi, \SI{1}{mF} di condensatore, l'inverter a commutazione con \SI{3}{\micro s} di tempo morto, il motore \code{im\_uvw\_2} e il ventilatore \code{propeller} della libreria. Il controllo è un solo blocco C~Caller. Il motore è l'ABB IE3 della Tabella~\ref{tab:motors}, e il controllo ne conosce solo la targa.
 
-La Figura~\ref{fig:nominal} mostra l'avvio da fermo. L'anello si chiude dopo \SI{\val{nomClosed}}{s} e il ventilatore arriva alla velocità nominale in \SI{\val{nomFull}}{s}. In anello chiuso, dopo il primo secondo, l'angolo sbaglia fra \SI{\val{nomAngLow}}{\degree} e \SI{\val{nomAngHigh}}{\degree}; la corrente non supera mai \SI{\val{nomImax}}{\pu}. A regime il motore dà \SI{\val{nomTe}}{N.m} con \SI{\val{nomIa}}{A} efficaci.
+Il modello ha sei casi: avvio da fermo, riconoscimento del motore, vento contrario, ventilatore già in corsa, rete assente per \SI{1}{s}, riduzione di velocità. La loro simulazione è in corso e i risultati entreranno in questa sezione.
 
-\begin{figure}[!htbp]
-	\centering
-	\begin{tikzpicture}
-		\begin{groupplot}[group style={group size=1 by 3, vertical sep=0.45cm, xticklabels at=edge bottom, xlabels at=edge bottom},
-			frame, width=0.86\linewidth, height=4.7cm, xmin=0, xmax=15, xtick={0,2,...,14}, xlabel={tempo [s]},
-			ylabel style={at={(axis description cs:-0.075,0.5)}, anchor=south}]
-			\nextgroupplot[ymin=-0.05, ymax=1.18, ylabel={velocità [pu]}, legend pos=south east]
-			\addplot[ln] table[x=t, y=w] {figures/nominal.dat};
-			\addplot[only marks, circo, every={18}{9}] table[x=t, y=w_h] {figures/nominal.dat};
-			\legend{vera, stimata}
-			\foreach \x in {0.149,2.15,3.1} {\edef\temp{\noexpand\draw[thin, densely dotted] (axis cs:\x,-0.05) -- (axis cs:\x,1.18);}\temp}
-			\node[font=\scriptsize] at (axis cs:1.15,1.06) {frenatura};
-			\node[font=\scriptsize, align=center] at (axis cs:2.63,0.93) {corr.\\ imp.};
-			\node[font=\scriptsize] at (axis cs:5.0,1.06) {anello chiuso};
-			\nextgroupplot[ymin=0, ymax=1.4, ylabel={[pu]}, legend pos=south east, legend columns=2]
-			\addplot[ln, sqf, every={18}{4}] table[x=t, y=i] {figures/nominal.dat};
-			\addplot[ln, trio, every={18}{13}] table[x=t, y=psi] {figures/nominal.dat};
-			\legend{corrente, flusso del rotore}
-			\foreach \x in {0.149,2.15,3.1} {\edef\temp{\noexpand\draw[thin, densely dotted] (axis cs:\x,0) -- (axis cs:\x,1.4);}\temp}
-			\nextgroupplot[ymin=-15, ymax=15, ytick={-10,0,10}, ylabel={errore d'angolo [\si{\degree}]}]
-			\addplot[ln, circf, every={18}{9}] table[x=t, y=dang] {figures/nominal.dat};
-			\foreach \x in {0.149,2.15,3.1} {\edef\temp{\noexpand\draw[thin, densely dotted] (axis cs:\x,-15) -- (axis cs:\x,15);}\temp}
-		\end{groupplot}
-	\end{tikzpicture}
-	\caption{Avvio da fermo fino alla velocità nominale. L'aggancio dura i primi \SI{0.15}{s}. Con la corrente imposta l'errore d'angolo esce dalla scala, perché la frequenza è quasi zero.}
-	\label{fig:nominal}
-\end{figure}
+\subsection{Sei motori, con e senza riconoscimento}
 
-\subsection{Ventilatore già in moto}
+Per provare molti casi lo stesso codice C gira anche fuori da MATLAB (\code{check/check\_drive.py}), con un inverter mediato ma con un motore più vicino al vero: ferro che satura, barre con effetto pelle, resistenze che cambiano con la temperatura. La Tabella~\ref{tab:start} dà l'avvio dei sei motori. Con la sola targa la velocità sbaglia al massimo di \SI{\val{chSpeed}}{giri/min} e l'angolo di \SI{\val{chAngle}}{\degree}. Dopo il riconoscimento gli errori restano di quest'ordine: $R_R$ esce un po' alta, perché a \SI{5}{Hz} l'effetto pelle non è del tutto nullo. Per un ventilatore quindi la targa basta; il riconoscimento serve se la targa è incompleta o sbagliata. Gli stessi motori avvolti per \SI{460}{V} e \SI{60}{Hz} arrivano a \val{chSixtyLow}--\SI{\val{chSixtyHigh}}{giri/min} sui 1775 chiesti.
 
-Nella Figura~\ref{fig:catch} l'aggancio parte con il ventilatore a quattro velocità diverse e le trova tutte in meno di \SI{0.2}{s}, verso compreso. Se la rete manca per \SI{2}{s} a velocità piena (Figura~\ref{fig:dip}), il ventilatore scende a \SI{\val{dipLow}}{\pu}; l'aggancio lo ritrova in \SI{\val{dipCatch}}{s} e dopo \SI{\val{dipBack}}{s} dall'interruzione è di nuovo alla velocità nominale.
-
-\begin{figure}[!htbp]
-	\centering
-	\begin{tikzpicture}
-		\begin{axis}[frame, width=0.80\linewidth, height=6.8cm, xmin=0, xmax=0.2, ymin=-0.45, ymax=1.15, xlabel={tempo [s]}, ylabel={velocità [pu]},
-			xtick={0,0.05,0.10,0.15,0.20}, xticklabel style={/pgf/number format/fixed, /pgf/number format/precision=2}, unbounded coords=jump]
-			\addplot[lnd, forget plot] table[x=t, y=wa] {figures/catch.dat};
-			\addplot[lnd, forget plot] table[x=t, y=wb] {figures/catch.dat};
-			\addplot[lnd, forget plot] table[x=t, y=wc] {figures/catch.dat};
-			\addplot[lnd, forget plot] table[x=t, y=wd] {figures/catch.dat};
-			\addplot[ln, circf, every={14}{8}] table[x=t, y=ea] {figures/catch.dat};
-			\addplot[ln, sqo, every={14}{11}] table[x=t, y=eb] {figures/catch.dat};
-			\addplot[ln, trif, every={14}{5}] table[x=t, y=ec] {figures/catch.dat};
-			\addplot[ln, diao, every={14}{13}] table[x=t, y=ed] {figures/catch.dat};
-			\node[font=\footnotesize, anchor=west] at (axis cs:0.170,0.93) {\num{0.9}};
-			\node[font=\footnotesize, anchor=west] at (axis cs:0.170,0.47) {\num{0.4}};
-			\node[font=\footnotesize, anchor=west] at (axis cs:0.170,0.08) {0};
-			\node[font=\footnotesize, anchor=west] at (axis cs:0.172,-0.27) {$-\num{0.2}$};
-		\end{axis}
-	\end{tikzpicture}
-	\caption{Aggancio con il ventilatore a \num{0.9}, \num{0.4}, 0 e \SI{-0.2}{\pu}: velocità stimata (simboli) e vera (tratteggio). La stima parte sempre da \SI{0.5}{\pu}.}
-	\label{fig:catch}
-\end{figure}
-
-\begin{figure}[!htbp]
-	\centering
-	\begin{tikzpicture}
-		\begin{groupplot}[group style={group size=1 by 2, vertical sep=0.45cm, xticklabels at=edge bottom, xlabels at=edge bottom},
-			frame, width=0.86\linewidth, height=4.9cm, xmin=-1, xmax=9, xtick={0,2,...,8}, xlabel={tempo dall'interruzione [s]},
-			ylabel style={at={(axis description cs:-0.075,0.5)}, anchor=south}]
-			\nextgroupplot[ymin=0, ymax=1.2, ylabel={velocità [pu]}, legend pos=south east]
-			\addplot[ln] table[x=t, y=w] {figures/dip.dat};
-			\addplot[only marks, circo, every={20}{8}, restrict expr to domain={(\thisrow{t}<0)+(\thisrow{t}>2.1)}{1:2}] table[x=t, y=w_h] {figures/dip.dat};
-			\legend{vera, stimata}
-			\draw[thin, densely dotted] (axis cs:0,0) -- (axis cs:0,1.2);
-			\draw[thin, densely dotted] (axis cs:2,0) -- (axis cs:2,1.2);
-			\node[font=\scriptsize] at (axis cs:1,1.08) {rete assente};
-			\nextgroupplot[ymin=0, ymax=1.4, ylabel={[pu]}, legend pos=south east]
-			\addplot[ln, sqf, every={20}{4}] table[x=t, y=i] {figures/dip.dat};
-			\addplot[ln, trio, every={20}{14}] table[x=t, y=psi] {figures/dip.dat};
-			\legend{corrente, flusso del rotore}
-			\draw[thin, densely dotted] (axis cs:0,0) -- (axis cs:0,1.4);
-			\draw[thin, densely dotted] (axis cs:2,0) -- (axis cs:2,1.4);
-		\end{groupplot}
-	\end{tikzpicture}
-	\caption{Rete assente per \SI{2}{s} con il ventilatore alla velocità nominale.}
-	\label{fig:dip}
-\end{figure}
-
-\subsection{Parametri sbagliati}
-
-La Tabella~\ref{tab:single} cambia una cosa alla volta e confronta i due osservatori nella stessa sequenza. Partono tutti al primo tentativo. L'errore d'angolo resta entro \SI{\val{sinWorstO}}{\degree} con \code{bemf\_obsv} ed entro \SI{\val{sinWorstK}}{\degree} con l'EKF; la velocità sbaglia al massimo dello \SI{\val{sinSpeed}}{\percent}, per l'errore su $R_r$ che falsa lo scorrimento. Altre sei prove (spunto di \SI{56}{N.m}, inerzia di \num{0.8} e \SI{4.9}{kg.m^2}, vento nei due versi fino a \SI{300}{giri/min}, aria più densa del \SI{18}{\percent}) restano entro \SI{\val{sinRestO}}{\degree} e \SI{\val{sinRestK}}{\degree}.
+Le regolazioni non cambiano nemmeno con la taglia. Con targhe usuali da 4 a \SI{30}{kW} e da 2 a 8 poli riescono \val{szGood} avvii su \val{szAll}, con un errore di velocità entro lo \SI{\val{szSpeed}}{\percent} e d'angolo entro \SI{\val{szAngle}}{\degree}.
 
 \begin{table}[!htbp]
 	\centering
-	\caption{Un errore alla volta, avvio da fermo: errore d'angolo massimo dopo il primo secondo in anello chiuso ed errore di velocità a regime.}
-	\label{tab:single}
+	\caption{Avvio da fermo a \SI{1475}{giri/min} dei sei motori, con saturazione ed effetto pelle: velocità vera, errore della velocità stimata, errore d'angolo; per il riconoscimento, valore misurato diviso per quello vero.}
+	\label{tab:start}
 	\footnotesize
-	\begin{tabular}{@{} l c c c c @{}}
+	\setlength{\tabcolsep}{4.5pt}
+	\begin{tabular}{@{} l c c c c c c c c c @{}}
 		\toprule
-		& \multicolumn{2}{c}{\code{bemf\_obsv}} & \multicolumn{2}{c}{EKF della libreria} \\
-		\cmidrule(lr){2-3} \cmidrule(l){4-5}
-		\textbf{Che cosa è sbagliato} & angolo [\si{\degree}] & velocità [\%] & angolo [\si{\degree}] & velocità [\%] \\
+		& \multicolumn{3}{c}{solo targa} & \multicolumn{6}{c}{dopo il riconoscimento} \\
+		\cmidrule(lr){2-4} \cmidrule(l){5-10}
+		\textbf{Motore} & giri/min & errore & angolo [\si{\degree}] & $R_s$ & $\Ls$ & $R_R$ & $L_M$ & errore & angolo [\si{\degree}] \\
 		\midrule
-		\rows{table_single}
+		\rows{table_start}
 		\bottomrule
 	\end{tabular}
 \end{table}
 
-La Tabella~\ref{tab:random} cambia tutto insieme, a caso: $\hat R_s$ e $\hat R_r$ fino a $\pm\SI{30}{\percent}$, $\hat L_m$ $\pm\SI{15}{\percent}$, $\hat L_\sigma$ $\pm\SI{20}{\percent}$, compensazione del tempo morto da \num{0.6} a \num{1.2}, offset fino a \SI{1}{A}, inerzia da \num{0.8} a \SI{4.9}{kg.m^2}, spunto da 7 a \SI{56}{N.m}. Con \code{bemf\_obsv} arrivano tutti in velocità. Qualcuno che riparte in corsa ha bisogno di un secondo tentativo, quando $\hat R_s$ o la compensazione sono troppo basse. Con valori in eccesso, o con $\hat R_s$ entro il \SI{15}{\percent} e la compensazione fra \num{0.8} e \num{1.2}, basta il primo. La sequenza è tarata per \code{bemf\_obsv}: l'EKF, senza una taratura sua, aggancia peggio il ventilatore in corsa.
+\subsection{Valori a caso}
+
+La Tabella~\ref{tab:random} cambia tutto insieme: uno dei sei motori, con resistenze da \num{0.7} a \num{1.35} volte quelle di catalogo, saturazione ed effetto pelle; condensatore da 485 a \SI{590}{V}; errore vero dell'inverter da 4 a \SI{8.5}{V} contro i 6 compensati; rumore, offset e guadagno dei sensori; inerzia da \num{0.8} a \SI{5}{kg.m^2}, spunto da 2 a \SI{56}{N.m}. Arrivano tutti in velocità al primo tentativo, con una corrente di picco fino a \SI{\val{rndCurrent}}{A}. L'errore d'angolo resta entro \SI{\val{rndAngle}}{\degree} e quello di velocità entro \SI{\val{rndSpeed}}{giri/min}.
 
 \begin{table}[!htbp]
 	\centering
-	\caption{Azionamenti con tutti i parametri a caso, \val{rndN} per ogni riga: quanti arrivano in velocità e quanti al primo tentativo.}
+	\caption{Azionamenti a caso, \val{rndN} per ogni riga e per ogni gruppo di colonne: avvii riusciti al primo tentativo, errore massimo d'angolo e di velocità a regime.}
 	\label{tab:random}
 	\footnotesize
-	\begin{tabular}{@{} l c c c c @{}}
+	\begin{tabular}{@{} l c c c c c c @{}}
 		\toprule
-		& \multicolumn{2}{c}{\code{bemf\_obsv}} & \multicolumn{2}{c}{EKF della libreria} \\
-		\cmidrule(lr){2-3} \cmidrule(l){4-5}
-		\textbf{Avvio} & arrivano & al primo & arrivano & al primo \\
+		& \multicolumn{3}{c}{solo targa} & \multicolumn{3}{c}{motore riconosciuto} \\
+		\cmidrule(lr){2-4} \cmidrule(l){5-7}
+		\textbf{Avvio} & riusciti & angolo [\si{\degree}] & giri/min & riusciti & angolo [\si{\degree}] & giri/min \\
 		\midrule
-		da fermo & \val{rndWRest} & \val{rndWRestFirst} & \val{rndKRest} & \val{rndKRestFirst} \\
-		con vento fino a $\pm\SI{300}{giri/min}$ & \val{rndWWind} & \val{rndWWindFirst} & \val{rndKWind} & \val{rndKWindFirst} \\
-		in corsa, da \num{0.1} a \SI{1}{\pu} & \val{rndWCoast} & \val{rndWCoastFirst} & \val{rndKCoast} & \val{rndKCoastFirst} \\
-		\addlinespace
-		in corsa, $\hat R_s$ da \num{0.7} a 1, compensazione da \num{0.6} a 1 & \val{rndLCoast} & \val{rndLCoastFirst} & & \\
-		in corsa, $\hat R_s$ da 1 a \num{1.3}, compensazione da 1 a \num{1.2} & \val{rndHCoast} & \val{rndHCoastFirst} & & \\
-		in corsa, $\hat R_s$ $\pm\SI{15}{\percent}$, compensazione da \num{0.8} a \num{1.2} & \val{rndNCoast} & \val{rndNCoastFirst} & & \\
+		\rows{table_random}
 		\bottomrule
 	\end{tabular}
 \end{table}
 
 \subsection{Che cosa la simulazione non dice}
 
-L'inverter è mediato: mancano l'ondulazione di corrente, il campionamento reale e la modulazione al limite di tensione. Il rotore non ha effetto pelle, quindi $R_r$ e $\Ls$ non cambiano con lo scorrimento. Un aggancio fallito ad alta velocità può rimandare fino a \SI{\val{winBack}}{kJ} verso il condensatore, contro i \SI{\val{winGood}}{J} di uno riuscito: la protezione di sovratensione serve comunque.
+Il motore del modello Simulink non ha saturazione né effetto pelle; quello della simulazione in C li ha, ma con valori presunti e con un inverter mediato. In nessuno dei due ci sono le armoniche di cava, le perdite nel ferro, il cavo lungo fra inverter e motore. Il ventilatore ha un'inerzia e uno spunto ipotizzati. Nessuna prova è stata fatta su un motore vero.
 
-\section{Passi per l'implementazione}
+\section{Verso il banco}
 \label{sec:steps}
 
 \begin{enumerate}[leftmargin=*]
-	\item \textbf{Modello Simulink.} Motore \code{im\_uvw\_2} e ventilatore \code{propeller} della libreria, inverter prima mediato e poi a commutazione. L'osservatore entra come C~Caller, con l'adattatore dell'Appendice~\ref{sec:code}. La sequenza e i regolatori sono quelli delle Sezioni~\ref{sec:control} e~\ref{sec:sequence}.
-	\item \textbf{Osservatore in parallelo.} Il controllo usa la velocità vera e l'osservatore gira accanto. Si confrontano angolo e flusso con quelli del motore: del rotore, non di statore.
-	\item \textbf{Anello chiuso.} Si passa alla stima e si ripetono le prove della Sezione~\ref{sec:simulation}: avvio, vento nei due versi, interruzione della rete, parametri sbagliati.
-	\item \textbf{Parametri del motore.} $R_s$ si misura in corrente continua. $\Ls$ e $R_r$ si misurano da fermo, con una tensione alternata su un asse solo, che non dà coppia. $L_m$ si misura in V/f al 30--\SI{50}{\percent} della velocità, dal rapporto fra tensione e corrente a carico leggero. Per partire bastano i valori del costruttore.
-	\item \textbf{Banco senza ventilatore.} V/f a bassa tensione per controllare misure e versi, poi aggancio e avvio con correnti ridotte.
-	\item \textbf{Banco con ventilatore.} Spunto, inerzia (dalla decelerazione a inverter spento), avvio, ripresa in corsa, vento contrario.
+	\item \textbf{Microcontrollore.} I file dell'Appendice~\ref{sec:code} si compilano senza modifiche. A ogni campione, ogni \SI{125}{\micro s}, si chiama \code{im\_drive\_process}: entrano tre correnti e la tensione del condensatore, escono tre duty cycle. Provato in un Cortex-M33 emulato, il codice dà gli stessi risultati che sul PC; occupa \SI{\val{armCode}}{kB} e usa al massimo \num{\val{armMost}} istruzioni per campione. A \SI{250}{MHz}, con due cicli per istruzione, sono \SI{\val{armTime}}{\micro s}: il tempo vero va misurato.
+	\item \textbf{Banco senza ventilatore.} Con la corrente massima ridotta si controllano versi e fasi delle misure. Poi il riconoscimento: $R_s$ si confronta con un ohmmetro, $L_M$ con la corrente a vuoto, e l'errore dell'inverter con quello atteso.
+	\item \textbf{Avvio a vuoto} fino a metà velocità, poi marcia tolta e ridata in corsa: è la prova dell'ascolto. Per il vento contrario serve un secondo motore.
+	\item \textbf{Banco con ventilatore.} Spunto, inerzia (dalla decelerazione a inverter spento), avvio, ripresa in corsa, vento contrario, interruzioni della rete, motore caldo a bassa velocità.
 \end{enumerate}
 
-Due controlli dicono presto quale parametro è sbagliato. Da fermo, con corrente continua a due livelli diversi, la tensione in funzione della corrente è una retta: la pendenza è $R_s$ e il valore che resta a corrente zero è il tempo morto non compensato. In marcia, sopra il \SI{30}{\percent} della velocità, $|\hat{\underline{h}}|$ non dipende quasi più da $\hat R_s$ e da $\hat L_m$: se è diverso da $\hat k_r\psi_i$, è $\hat L_m$ da correggere.
+In marcia, sopra il \SI{30}{\percent} della velocità, $|\hat{\underline{\psi}}|$ non dipende quasi più da $\hat R_s$ e da $\hat L_M$: se è diverso da $\psi_i$, è $\hat L_M$ da correggere.
 
 \section{Punti aperti}
 \label{sec:open}
 
 \begin{itemize}[leftmargin=*]
-	\item \textbf{Motore vero.} Servono i dati di targa e, se ci sono, il circuito equivalente. Quelli usati qui sono di catalogo.
-	\item \textbf{Ventilatore vero.} Inerzia e coppia di spunto: decidono le correnti e i tempi della sequenza.
-	\item \textbf{Vento.} Fino a che velocità il ventilatore può girare da solo, e in che verso. La frenatura in corrente continua a \SI{1.2}{\pu} riesce a fermare il ventilatore contro un vento che da solo lo farebbe girare fino a \SI{\val{tWind}}{giri/min}.
-	\item \textbf{Velocità minima.} Se basta il 15--\SI{20}{\percent} della nominale, il metodo ha margine. Sotto il \SI{10}{\percent} va studiata un'altra soluzione.
+	\item \textbf{Ventilatore vero.} Inerzia e coppia di spunto non sono note. Le correnti e i tempi della sequenza coprono un campo largo, ma vanno rivisti con i valori veri.
+	\item \textbf{Vento.} Fino a che velocità il ventilatore può girare da solo, e in che verso. La frenatura a \SI{1.2}{\pu} riesce a fermare il ventilatore contro un vento che da solo lo farebbe girare fino a \SI{\val{tWind}}{giri/min}.
+	\item \textbf{Velocità minima.} Il controllo non scende sotto il \SI{10}{\percent} della velocità nominale. Se serve meno va studiata un'altra soluzione.
+	\item \textbf{Protezioni.} Sovracorrente e sovratensione del codice C sono lente quanto il campionamento: quelle dell'hardware servono comunque.
 	\item \textbf{Modello di oggi.} Se \code{im\_inv\_sensorless\_ctrl\_model} deve restare un riferimento con encoder, le cinque correzioni della Sezione~\ref{sec:present} vanno riportate nel modello; la quinta va prima provata in Simulink.
 \end{itemize}
 
 \appendix
-\section{L'adattatore attorno a \texttt{bemf\_obsv}}
+\section{I file del controllo}
 \label{sec:code}
 
-È uno schizzo per il modello Simulink, non ancora una funzione della libreria: sta in \path{c/} con il suo file di intestazione. \path{py/check_drive.py} lo confronta con l'osservatore della simulazione: su \num{4000} campioni l'angolo differisce di \SI{8e-6}{rad}, la precisione dei \code{float}.
+Sono nella cartella \path{foundations_of_power_electronics/inv_im_sensorless/ccode} di \code{modelization-and-control}~\cite{pwrmodel}.
 
-\begin{spacing}{1.0}
-\lstinputlisting[firstline=8]{c/im_obsv.c}
-\end{spacing}
+\begin{table}[!htbp]
+	\centering
+	\caption{File C del controllo. Tutto in precisione singola, senza memoria dinamica.}
+	\label{tab:files}
+	\footnotesize
+	\begin{tabularx}{\linewidth}{@{} R{0.27\linewidth} L c @{}}
+		\toprule
+		\textbf{File} & \textbf{Contenuto} & \textbf{Sezione} \\
+		\midrule
+		\code{im\_drive.c} & sequenza, sorveglianza, regolatori, modulazione & \ref{sec:control}, \ref{sec:sequence} \\
+		\code{im\_motor.c} & targa, valori base, parametri tipici & \ref{sec:plate} \\
+		\code{im\_obsv.c} & flusso e velocità, con \code{bemf\_obsv.c} della libreria & \ref{sec:observer} \\
+		\code{im\_listen.c} & velocità del rotore prima dell'avvio, controllo del collegamento & \ref{sec:listen}, \ref{sec:connection} \\
+		\code{im\_ident.c} & riconoscimento del motore & \ref{sec:ident} \\
+		\code{im\_drive\_simulink.c} & blocco C~Caller del controllo, solo per Simulink & \ref{sec:simulink} \\
+		\code{im\_pwm\_simulink.c} & temporizzatore PWM con tempo morto, solo per Simulink & \ref{sec:simulink} \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+L'inverter è descritto da sette numeri: periodo di campionamento, corrente massima, corrente e tensione di blocco, errore di tensione, resistenza dei semiconduttori e corrente sotto cui la compensazione è graduale. Le regolazioni sono \val{dN}, in per unit, e hanno tutte un valore di partenza.
 
 \end{spacing}
 
 \begin{thebibliography}{99}
-	\setlength{\itemsep}{1pt}\footnotesize
+	\setlength{\itemsep}{0pt}\footnotesize
 	\bibitem{pwrekf} pwr-control, \emph{Controllo a orientamento di campo del motore asincrono e stima senza sensore di velocità con un filtro di Kalman esteso}, \path{research/power_electronics/im_foc_ekf_sensorless}.
 	\bibitem{pwrdeadtime} pwr-control, \emph{Dead time in voltage source converters}, \path{research/power_electronics/dead_time}.
 	\bibitem{pwrlib} pwr-control, \emph{library}, blocco \code{propeller} e sue fonti, \url{https://github.com/pwr-control/library}.
+	\bibitem{pwrmodel} pwr-control, \emph{modelization-and-control}, modello \code{inv\_im\_sensorless}, \url{https://github.com/pwr-control/modelization-and-control}.
 	\bibitem{kim1994} Y.-R.~Kim, S.-K.~Sul, M.-H.~Park, ``Speed sensorless vector control of induction motor using extended Kalman filter'', \emph{IEEE Trans. Ind. Appl.}, vol.~30, no.~5, 1994, pp.~1225--1233.
 	\bibitem{hu1998} J.~Hu, B.~Wu, ``New integration algorithms for estimating motor flux over a wide speed range'', \emph{IEEE Trans. Power Electron.}, vol.~13, no.~5, 1998, pp.~969--977.
 	\bibitem{harnefors2003} L.~Harnefors, M.~Jansson, R.~Ottersten, K.~Pietil\"ainen, ``Unified sensorless vector control of synchronous and induction motors'', \emph{IEEE Trans. Ind. Electron.}, vol.~50, no.~1, 2003, pp.~153--160.
@@ -713,6 +702,16 @@ Due controlli dicono presto quale parametro è sbagliato. Da fermo, con corrente
 	\bibitem{kubota1993} H.~Kubota, K.~Matsuse, T.~Nakano, ``DSP-based speed adaptive flux observer of induction motor'', \emph{IEEE Trans. Ind. Appl.}, vol.~29, no.~2, 1993, pp.~344--348.
 	\bibitem{holtz2002} J.~Holtz, ``Sensorless control of induction motor drives'', \emph{Proc. IEEE}, vol.~90, no.~8, 2002, pp.~1359--1394.
 	\bibitem{holtz2002b} J.~Holtz, J.~Quan, ``Sensorless vector control of induction motors at very low speed using a nonlinear inverter model and parameter identification'', \emph{IEEE Trans. Ind. Appl.}, vol.~38, no.~4, 2002, pp.~1087--1095.
+	\bibitem{iura2011} H.~Iura, K.~Ide, T.~Hanamoto, Z.~Chen, ``An estimation method of rotational direction and speed for free-running AC machines without speed and voltage sensor'', \emph{IEEE Trans. Ind. Appl.}, vol.~47, no.~1, 2011, pp.~153--160.
+	\bibitem{kikuchi2018} T.~Kikuchi, Y.~Matsumoto, A.~Chiba, ``Fast initial speed estimation for induction motors in the low-speed range'', \emph{IEEE Trans. Ind. Appl.}, vol.~54, no.~4, 2018, pp.~3415--3425.
+	\bibitem{wachowiak2025} D.~Wachowiak, ``A flying start method for sensorless induction machine-based electric drives'', \emph{Bull. Pol. Acad. Sci. Tech. Sci.}, vol.~73, no.~4, 2025, e154206.
+	\bibitem{peretti2012} L.~Peretti, M.~Zigliotto, ``Automatic procedure for induction motor parameter estimation at standstill'', \emph{IET Electr. Power Appl.}, 2012, doi:~10.1049/iet-epa.2010.0262.
+	\bibitem{abbie2} ABB, motore M3BP IE2 da 22\,kW, scheda tecnica, \url{https://www.baldor.com/api/products/MM18224-PPN/drawings/MM18224-PPN_TECH}.
+	\bibitem{abbie3} ABB, motore M3BP IE3 da 22\,kW, scheda tecnica, \url{https://www.baldor.com/api/products/EMM18224-PPN/drawings/EMM18224-PPN_TECH}.
+	\bibitem{wegie2} WEG, \emph{W22 IE2, European market}, catalogo, \url{https://static.weg.net/medias/downloadcenter/he7/h40/WEG-WMO-w22-ie2-european-market-50106242-brochure-english-web.pdf}.
+	\bibitem{wegie3} WEG, \emph{W22 Technical catalogue, Australia}, 2023, \url{https://static.weg.net/medias/downloadcenter/h00/h9e/MKT-WMO-W22-Technical-Catalogue-Aus-R1-0523-web.pdf}.
+	\bibitem{wegie4} WEG, \emph{W22 three-phase induction motors, European market}, catalogo, \url{https://static.weg.net/medias/downloadcenter/h33/h4a/WEG-w22-three-phase-induction-motors-european-market-50025712-brochure-english-web.pdf}.
+	\bibitem{cantoni} Cantoni (Celma), motore 3SIE180L4, scheda tecnica, \url{https://cantonigroup.com/celma/en/pdf/144/3SIE180L4}.
 \end{thebibliography}
 
 \end{document}

@@ -158,18 +158,19 @@ Converters and control:
   `inv_im_param.slx`: mechanical row 632 times too high, bilinear terms counted twice, voltage
   scale, output inductor missing); `im_foc_ekf_analysis.py` reproduces every number and figure.
 - `im_sensorless_fan` — *Controllo sensorless di un motore asincrono per un ventilatore* (IT, preliminary):
-  what the repositories have for an induction motor without speed sensor and a proposal for a fan. Why the
-  linear Kalman filter that `im_inv_sensorless_ctrl_model` had until October 2025 cannot estimate the speed
-  (the rated speed is fixed in its matrix) and why the present model with the flux observer `obs_td` does not
-  follow the reference, with its five faults and what corrects them, both confirmed by running the model (the
-  fifth correction only in a simplified copy); the PMSM observer `bemf_obsv` of the
-  library used unchanged on an induction motor (leakage inductance instead of the synchronous one, amplitude
-  of the current model instead of the magnet flux, slip), its angle error against wrong parameters and the
-  choice of its gain; start sequence that finds a fan already turning (catch, DC braking, imposed current,
-  closed loop) and where the catch fails; simulations of a 22 kW drive with saturation, dead time, breakaway
-  torque, wind, mains dips and 200 random drives of each kind, against the EKF of the library; steps of the
-  implementation and open points. The scripts in `py/` reproduce every number and figure; `c/im_obsv.c` is
-  the function around `bemf_obsv`, checked against the simulation.
+  field-oriented control without speed sensor of a fan driven by any standard 22 kW, 4-pole induction motor.
+  Six catalogue motors, how different they are and what the nameplate alone gives; the PMSM observer
+  `bemf_obsv` of the library used unchanged (leakage inductance instead of the synchronous one, amplitude of a
+  current model with saturation instead of the magnet flux, slip added outside), its angle error against wrong
+  parameters, and its comparison with the EKF of the library on the same samples; start sequence in which a
+  constant current, held for 0.1 to 0.3 s, tells from the voltage it needs whether the fan is turning, how fast
+  and in which direction, and whether the motor is in star instead of delta or has a missing wire; then flux and
+  closed loop, or DC braking and imposed current; measurement of the motor at standstill with the inverter alone. Simulations: the Simulink model `inv_im_sensorless` of
+  `modelization-and-control`, whose control is the C code for the microcontroller, and the same code outside
+  MATLAB on the six motors and on 1000 random drives. Also what the repositories had before: the unfinished
+  linear Kalman filter of `im_inv_sensorless_ctrl_model` (the rated speed is fixed in its matrix) and the
+  five faults of the present flux observer `obs_td`, confirmed by running the model (the fifth correction only
+  in a simplified copy). The scripts in `py/` reproduce every number and figure from the folder of the model.
 - `fcs_mpc_ttype_psm` — *Finite-set predictive current control of a T-type wind-generator inverter:
   analysis and fixes of the model `mpc_ttype_psm`*: one of the six 267 kW systems of the 1.6 MW /
   17.8 rpm PM wind generator of modelization-and-control on a three-level T-type bridge with split DC
