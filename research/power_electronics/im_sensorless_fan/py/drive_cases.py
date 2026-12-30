@@ -309,8 +309,9 @@ def simulink(fig, pool):
         closed = x['state'] == drive.CLOSED
         dang = np.where(closed | (x['state'] == drive.IMPOSED) | (x['state'] == drive.FLUX), x['angle_error'], np.nan)
         est = np.where(closed, x['n_hat'], np.nan)
-        save(fig/('sim_%s.dat' % name), np.column_stack([x['t'], x['n'], est, x['n_ref'], x['i']/ib, x['psi'], dang, x['tau_m'], x['u_dc'],
-                                                         x['state']])[::step], 't n n_hat n_ref i psi dang tau udc state')
+        if name in ('rest', 'wind', 'dip'):  # the cases with a figure
+            save(fig/('sim_%s.dat' % name), np.column_stack([x['t'], x['n'], est, x['n_ref'], x['i']/ib, x['psi'], dang, x['tau_m'],
+                                                             x['u_dc'], x['state']])[::step], 't n n_hat n_ref i psi dang tau udc state')
         k = np.r_[0, np.flatnonzero(np.diff(x['state'])) + 1]
         v.update({'sim%s%s%d' % (name.replace('_', '').capitalize(), drive.STATES[int(x['state'][j])].capitalize(),
                                  1 + sum(x['state'][i] == x['state'][j] for i in k if i < j)): '%.2f' % x['t'][j] for j in k})
