@@ -11,7 +11,7 @@ from psm_library_observer import (DHF, FIND, IDH, IQH, IQS, LISTEN, NMAX, NR, NZ
                                   clip, inject, lib_par, lib_step, start, turn_angle)
 from psm_observer import FPWM, TDEAD, UDC, dead, didt, obs_step
 
-INV = {'igbt': (.5/FPWM, TDEAD*FPWM, 500.), 'sic': (50e-6, 1.5e-6*10e3, 1000.)}   # sampling time [s], share of the DC link lost in the dead time, injection [Hz]
+INV = {'igbt': (.5/FPWM, TDEAD*FPWM, 500.), 'sic': (50e-6, 1.5e-6*10e3, 500.)}   # sampling time [s], share of the DC link lost in the dead time, injection [Hz]
 LSB = 1049.835/2**11                                                  # step of the 12-bit current acquisition of inv_psm [A]
 TW = 4.5                                                              # starting time with a turbine of 500 t m2 in six parts [s]
 

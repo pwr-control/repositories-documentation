@@ -1,10 +1,10 @@
-% data, not a result of the scripts of the note: C bench of the library (repository library, pull request 14, commit 2fb7d51),
-% adaptive observer in C of the model inv_psm_sensorless (modelization-and-control, pull request 48, commit 77966ec). Largest angle error of each
+% data, not a result of the scripts of the note: C bench of the library (repository library, pull request 14, commit 7faf471),
+% adaptive observer in C of the model inv_psm_sensorless (modelization-and-control, pull request 48, commit 2cb5f4d). Largest angle error of each
 % run [deg]: median and maximum over the runs, for library (a, b), adaptive (c, d), adaptive with omega_gamma 120 and omega_A 60 rad/s (e, f)
 test n a b c d e f
-start_alone 48 6.845 9.166 17.16 21.03 3.92 5.798
-start_turbine 48 5.015 8.857 4.381 5.384 3.904 5.273
-step_turbine 64 0.7723 8.515 1.93 8.977 0.7836 8.946
-step_alone 64 2.235 5.046 11.94 19.45 3.164 7.734
-reversal_1s 36 4.169 6.655 10.08 14.43 4.052 5.183
-reversal_alone 36 9.47 16.03 35.04 63.09 12.88 22.06
+start_alone 48 6.142 9.166 17.41 21.03 3.9 4.423
+start_turbine 48 4.814 8.711 3.95 5.147 3.112 4.319
+step_turbine 64 0.7895 8.723 1.943 8.866 0.7777 8.918
+step_alone 64 2.232 5.952 12.72 19.8 2.954 7.734
+reversal_1s 36 3.87 6.274 10.11 14.49 3.995 5.239
+reversal_alone 36 9.173 16.03 35.32 62.98 13.03 22.54

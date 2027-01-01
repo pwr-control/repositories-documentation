@@ -1,5 +1,5 @@
-% data, not a result of the scripts of the note: C bench of the library (repository library, pull request 14, commit 2fb7d51),
-% adaptive observer in C of the model inv_psm_sensorless (modelization-and-control, pull request 48, commit 77966ec). IGBT, 1 pu of load as a motor.
+% data, not a result of the scripts of the note: C bench of the library (repository library, pull request 14, commit 7faf471),
+% adaptive observer in C of the model inv_psm_sensorless (modelization-and-control, pull request 48, commit 2cb5f4d). IGBT, 1 pu of load as a motor.
 % w: speed [pu]; error of the speed [%], version 1: library with psi_m + 5 % (l); omega_hat alone with Rs + 20 % (a), psi_m + 5 % (b), dead time not compensated (c); omega_hat + x0 with the dead time (d)
 w l a b c d
 0.25 0.0086895 -0.98736 -1.2128 3.5033 -0.0092562

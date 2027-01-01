@@ -1,9 +1,9 @@
-% data, not a result of the scripts of the note: C bench of the library (repository library, pull request 14, commit 2fb7d51),
-% adaptive observer in C of the model inv_psm_sensorless (modelization-and-control, pull request 48, commit 77966ec). Largest mean angle error
+% data, not a result of the scripts of the note: C bench of the library (repository library, pull request 14, commit 7faf471),
+% adaptive observer in C of the model inv_psm_sensorless (modelization-and-control, pull request 48, commit 2cb5f4d). Largest mean angle error
 % [deg] at 0.3 pu and 1 pu of load, between versions, inverters, signs of the load and of the error: library (a), adaptive (b)
 case a b
-right 0.0922 0.0926
-psi_m 0.147 0.965
+right 0.0924 0.0928
+psi_m 0.147 0.966
 rs 0.621 0.843
 dead_time 2.35 4.13
 lq 3.52 3.68
