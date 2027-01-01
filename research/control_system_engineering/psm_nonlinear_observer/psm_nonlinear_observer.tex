@@ -1364,7 +1364,7 @@ Un offset di tensione fa ruotare un errore di flusso alla frequenza elettrica. L
 Con $\kl = \num{0.08}$ l'oscillazione si riduce a poco più della metà, ma si aggiunge un errore costante. È meglio cambiare gli altri guadagni.
 \begin{itemize}
 \item \textbf{Correzione del flusso più forte.} Con $\kf = \num{0.4}$ l'oscillazione si riduce come con $\kl$, senza quell'errore, e il resto quasi non cambia (Python): riescono ancora \val{kfok} partenze su \val{kfnum}, gli errori nei transitori sono gli stessi e quelli a regime della Tab.~\ref{tab:regime} variano al più di \SI{\val{kfreg}}{\degree}. L'errore si smorza con $K/2 = \SI{19}{s^{-1}}$ sopra $\kf/2 = \SI{0.2}{\pu}$, cioè dove il flusso lavora da solo; sotto è più lento, ma lì c'è l'iniezione. Perciò con l'iniezione conviene $\kf = 2\,\omega_2$.
-\item \textbf{PLL più lento.} Con la turbina la velocità cambia piano e i poli del PLL possono scendere da $\wb$ e $4\,\wb$ a $\wb/4$ e $\wb$. Alla velocità nominale restano \SI{\val{offsb}}{\degree} e lo \SI{\val{ofwsb}}{\percent} su $\omh$. Con la macchina da sola no: dopo la partenza l'errore sale a \SI{\val{kfsc}}{\degree}.
+\item \textbf{PLL più lento.} Con la turbina la velocità cambia piano e i poli del PLL possono scendere da $\wb$ e $4\,\wb$ a $\wb/4$ e $\wb$. Alla velocità nominale restano \SI{\val{offsb}}{\degree} e lo \SI{\val{ofwsb}}{\percent} su $\omh$. In cambio la velocità segue più lentamente: in un gradino di carico con la turbina sbaglia fino a \num{\val{kfvb}}~giri/min invece di \num{\val{kfva}}. Con la macchina da sola non va bene: dopo la partenza l'errore sale a \SI{\val{kfsc}}{\degree}.
 \end{itemize}
 Se non basta, bisogna togliere l'offset dalle tensioni o aggiungere una sua stima.
 

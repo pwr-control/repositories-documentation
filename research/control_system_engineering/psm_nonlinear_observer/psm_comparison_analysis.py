@@ -133,9 +133,14 @@ x = np.array(many([((0, MACH[v], inv), dict(START, thr=a, **k)) for _, k in TUNE
 for (n, _), y in zip(TUNE, x):
     print(f'library, {n}: {(y < 30).sum()} of {y.size} starts with load and reversal, largest angle error {y.max():.1f} deg')
 val('kfok', str(int((x[1] < 30).sum()))); val('kfnum', str(x[1].size)); val('kfsa', x[0].max(), 1); val('kfsb', x[1].max(), 1); val('kfsc', x[2].max(), 0)
+def worst(y):
+    o = y[1][int(.4/y[0][1]):]; return abs(o[:, 3]).max(), 15*abs(o[:, 1] - o[:, 0]).max()
+
+
 for j, (name, kw) in enumerate(DYN):
-    x = np.array(many([((0, MACH[v], inv), dict(kw, ready=True, thr=a, **k)) for _, k in TUNE for v, inv in LIST5 for a in (0., 50., 100., 150.)], lambda y: abs(y[1][int(.4/y[0][1]):, 3]).max())).reshape(3, -1)
-    print(f'{name}: ' + '; '.join(f'{n} median {np.median(y):.1f}, largest {y.max():.1f} deg' for (n, _), y in zip(TUNE, x)))
+    x = np.array(many([((0, MACH[v], inv), dict(kw, ready=True, thr=a, **k)) for _, k in TUNE for v, inv in LIST5 for a in (0., 50., 100., 150.)], worst)).reshape(3, -1, 2)
+    print(f'{name}: ' + '; '.join(f'{n} median {np.median(y[:, 0]):.1f}, largest {y[:, 0].max():.1f} deg, speed {np.median(y[:, 1]):.2f}, {y[:, 1].max():.2f} r/min' for (n, _), y in zip(TUNE, x)))
+    if j == 0: val('kfva', np.median(x[1, :, 1]), 2); val('kfvb', np.median(x[2, :, 1]), 2)
 q = [(c, v, x, a) for c, (_, X, _) in enumerate(CASES) for v in MACH for x in X for a in (-1., 1.)]
 x = np.array(many([((0, MACH[v]), dict(speed=.3, load=a, w0=.3, ready=True, ta=TW, tend=3., wrong=x, fb_p=(.4, .4), **CASES[c][2])) for c, v, x, a in q], lambda y: abs(end(y[1], 8000)[3])))
 x = np.array([[x[[i for i, k in enumerate(q) if k[:2] == (c, v)]].max() for v in MACH] for c in range(len(CASES))])
