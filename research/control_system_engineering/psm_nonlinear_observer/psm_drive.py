@@ -88,11 +88,11 @@ def drive(kind, m, mo, par, g, Ta, W, TL, reg, dv, sens, thr, w0, seed, ready, o
     return out, rec
 
 
-def run(kind, mac, inv='igbt', wrong=(1., 1., 1., 1.), tend=3., speed=0., load=0., ta=None, thr=120., w0=0., ready=False, dv=.1, uh=None, seed=1,
+def run(kind, mac, inv='igbt', wrong=(1., 1., 1., 1.), tend=3., speed=0., load=0., ta=None, thr=120., w0=0., ready=False, dv=.1, uh=None, fh=None, seed=1,
         gains=None, kpsi=.2, reg=(5., 30., 1.35, 2*np.pi*50), sens=(.003, .002, .005, None), only=False, ver=3., uoff=0., full=False, **k):
     """mac: Machine; wrong: what observer and control believe over the true value of rs, ld, lq, psi_m; speed, load: number or (times, values) [pu];
     k: settings of lib_par. Returns time and out of drive"""
-    T, lost, fh = INV[inv]; n = int(round(tend/T)); t = np.arange(n)*T; mo = tuple(a*c for a, c in zip(mac.m, wrong))
+    T, lost, f = INV[inv]; fh = f if fh is None else fh; n = int(round(tend/T)); t = np.arange(n)*T; mo = tuple(a*c for a, c in zip(mac.m, wrong))
     sig = lambda x: np.interp(t, *x) if isinstance(x, tuple) else np.full(n, float(x))
     uh = (.4 if mac.salient else .8) if uh is None else uh
     par = lib_par(mo, mac.wb, T, uh=uh, fh=fh, **k); g = gains or mac.gains(kpsi, ws=60.)

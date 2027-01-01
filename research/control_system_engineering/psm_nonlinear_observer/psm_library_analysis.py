@@ -199,15 +199,20 @@ def ratio(mac, deg):
 
 
 LIST5 = [(v, inv) for v in MACH for inv in INV]; lines = []
-par5 = lambda mac, inv, uh=None, **k: lib_par(mac.m, WB, INV[inv][0], uh=(.4 if mac.salient else .8) if uh is None else uh, fh=INV[inv][2], **k)
+HF5 = [(v, inv, fh) for v in MACH for inv, fh in (('igbt', 500.), ('sic', 1000.), ('sic', 500.))]      # the last one only in this section
+par5 = lambda mac, inv, uh=None, fh=None, **k: lib_par(mac.m, WB, INV[inv][0], uh=(.4 if mac.salient else .8) if uh is None else uh, fh=fh or INV[inv][2], **k)
 g = np.arange(-90, 91, 10.); dat('hfcurve', ['d', 'a', 'b'], [g] + [[np.clip(locked(MACH[v].m, par5(MACH[v], 'igbt'), x, 0., 0., 160)[0], -28.65, 28.65) for x in g] for v in MACH])
 g = np.linspace(-90, 90, 181); dat('hfline', ['d', 'a', 'b'], [g, np.clip(ratio(M1, g), -28.65, 28.65), np.clip(ratio(M2, g), -28.65, 28.65)])
 print('largest difference between the runs and the closed form up to 30 deg: %.2f deg' % max(abs(locked(MACH[v].m, par5(MACH[v], i), x, 0., 0., 160)[0] - ratio(MACH[v], x)) for v, i in LIST5 for x in (-30., -10., 5., 20.)))
-for v, inv in LIST5:
-    mac = MACH[v]; par = par5(mac, inv); x = locked(mac.m, par, 0., .003, LSB/mac.ib, 40000); y = locked(mac.m, par, 5., 0., 0., 160); N = int(par[16]); idh = par[15]*WB*par[0]/(2*np.sin(np.pi/N)*mac.m[1])
+std = lambda r: r[1][int(2./r[0][1]):, 3].std()
+W5 = np.array(many([((kind, MACH[v], inv), dict(speed=0., load=.3, ta=TW, tend=12., thr=20., fh=fh)) for v, inv, fh in HF5 for kind in (0, 1)], lambda r: (std(r), abs(r[1][int(2./r[0][1]):, 3]).max()))).reshape(-1, 2, 2)
+for (v, inv, fh), y5 in zip(HF5, W5):
+    mac = MACH[v]; par = par5(mac, inv, fh=fh); x = locked(mac.m, par, 0., .003, LSB/mac.ib, 40000); y = locked(mac.m, par, 5., 0., 0., 160); N = int(par[16]); idh = par[15]*WB*par[0]/(2*np.sin(np.pi/N)*mac.m[1])
     iq1 = idh*(1 - mac.m[1]/mac.m[2])*np.radians(1)
     print(f'version {v}, {inv}: {par[15]*mac.ub:.0f} V, {1/(N*par[0]):.0f} Hz, {N} samples; current along d {y[2]*mac.ib:.1f} A (formula {idh*mac.ib:.1f}), along q {iq1*mac.ib:.3f} A per degree; noise of the measured error {x[1]:.2f} deg rms, mean {x[0]:.2f}')
-    lines.append(f'{v} & ' + ('IGBT' if inv == 'igbt' else 'SiC') + f' & {fm(par[15]*mac.ub, 0)} & {fm(1/(N*par[0]), 0)} & {N} & {fm(idh*mac.ib, 1)} & {fm(iq1*mac.ib, 2)} & {fm(x[1], 1)} \\\\')
+    sg = np.degrees(mac.m[2]/(mac.m[2] - mac.m[1])*np.hypot(.003, LSB/mac.ib/np.sqrt(12))/idh*np.sqrt(2.5*60.*par[0]))      # closed form: after the loop
+    print(f'   angle at zero speed: closed form {sg:.2f} deg rms, runs {y5[0, 0]:.2f} (library), {y5[1, 0]:.2f} (adaptive); largest in 10 s {y5[:, 1].max():.1f}')
+    lines.append(f'{v} & ' + ('IGBT' if inv == 'igbt' else 'SiC') + f' & {fm(par[15]*mac.ub, 0)} & {fm(1/(N*par[0]), 0)} & {N} & {fm(idh*mac.ib, 1)} & {fm(iq1*mac.ib, 2)} & {fm(x[1], 1)} & {fm(sg, 2)} & {fm(y5[0, 0], 2)} \\\\')
 rows('table_hf', lines); val('lsb', LSB, 2)
 PROFILE = dict(tend=5., speed=((0, 1.2, 2.2, 3., 4., 5.), (0, 0, .3, .3, -.3, -.3)), load=((0, .9, .95, 5.), (0, 0, 1, 1)))
 ANG = np.arange(-180, 180, 15.)
@@ -237,6 +242,12 @@ for n, mac in (('a', M85), ('b', M95)):
     for uh in (.8,):
         x = np.array(many([((0, mac), dict(PROFILE, thr=a, uh=uh)) for a in ANG], summary))
         print(f'library, Ld/Lq {mac.ld/mac.lq:.2f}, {uh*mac.ub:.0f} V: start at {x[:, 0].max():.2f} s, largest angle error {x[:, 1].max():.1f} deg, speed {x[:, 2].max():.1f} %'); val('lsat' + n, x[:, 1].max(), 1)
+FROM0 = dict(speed=((0, .9, 4., 9.), (0, 0, 1., 1.)), load=.2, ta=TW, tend=4.); SIC = (('igbt', {}), ('sic', {}), ('sic', dict(fh=500.)), ('sic', dict(dv=0.)), ('sic', dict(sens=(0., 0., 0., 0.))))
+x = np.array(many([((kind, MACH[v], inv), dict(FROM0, thr=a, **k)) for inv, k in SIC for kind in (0, 1) for v in MACH for a in range(0, 360, 45)], summary))[:, 1].reshape(5, 2, -1)
+for (inv, k), y, n in zip(SIC, x, 'abcde'):
+    print(f'turbine from rest at the limit of the current, {inv} {k}: largest angle error, median {np.median(y[0]):.1f} (library), {np.median(y[1]):.1f} deg (adaptive), largest {y.max():.1f} deg, {y.size} starts'); val('hfs' + n, np.median(y), 1)
+x = np.array(many([((kind, MACH[v], 'sic'), dict(PROFILE, thr=a, fh=500.)) for kind in (0, 1) for v in MACH for a in ANG], summary))
+print(f'SiC with 500 Hz: {(x[:, 1] < 30).sum()} of {len(x)} starts with the rated load, largest angle error {x[:, 1].max():.1f} deg'); val('hfok', str(int((x[:, 1] < 30).sum()))); val('hfnum', str(len(x))); val('hfmax', x[:, 1].max(), 1)
 TURN = (-1., -.6, -.3, .3, .6, 1.)                                    # rotor already turning [pu]
 
 

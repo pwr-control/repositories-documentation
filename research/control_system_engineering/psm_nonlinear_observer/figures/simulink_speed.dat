@@ -1,4 +1,4 @@
-% data, not a result of the scripts of the note: Simulink model inv_psm_sensorless (modelization-and-control, pull request 48, commit 36d570b), files
+% data, not a result of the scripts of the note: Simulink model inv_psm_sensorless (modelization-and-control, pull request 48, commit 85740d6), files
 % results/version_1_bemf_resistance.csv and version_1_resistance.csv, speeds [r/min]: library true n, estimated h; adaptive true m, omega_hat + x0 x, omega_hat alone w
 t n h m x w
 0.5 16.305 16.181 16.364 16.097 15.986
