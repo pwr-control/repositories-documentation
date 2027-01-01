@@ -1,19 +1,27 @@
 % im_foc_ekf_sensorless.tex
 % Controllo a orientamento di campo del motore asincrono e stima senza sensore di velocita' con un filtro di Kalman
 % esteso: modello, progetto degli anelli, EKF a sei stati (correnti, flusso rotorico, velocita', coppia di carico),
-% discretizzazione della predizione, osservabilita', tensione in ingresso e tempo morto, prove in simulazione e
-% revisione dell'EKF della libreria (ekf_im_setup, inv_im_param.slx).
-% Template pwr-control (AAA_template_latex_settings); numeri e figure: im_foc_ekf_analysis.py (python3, numpy, scipy,
-% matplotlib). Compilazione: pdflatex im_foc_ekf_sensorless.tex (tre volte, per i riferimenti).
+% discretizzazione della predizione, covarianze, osservabilita', tensione in ingresso e tempo morto, prove in
+% simulazione e stato dell'EKF della libreria (ekf_im_setup, ekf_im_step, inv_im_param.slx).
+% Template pwr-control (AAA_template_latex_settings). Numeri, tabelle e dati dei grafici sono scritti in figures/ da
+% im_foc_ekf_analysis.py (python3, numpy, scipy, numba); i grafici sono disegnati qui con pgfplots (figures/style.tex).
+% Compilazione: pdflatex im_foc_ekf_sensorless.tex (tre volte, per i riferimenti).
 % Rev. 00 - novembre 2026 - prima emissione
+% Rev. 01 - gennaio 2027  - revisione indipendente: covarianza del flusso e rigenerazione, effetto di Eulero, tabella di
+%                           sensibilita' a regime, stato dell'EKF della libreria; bianco e nero, interlinea 1,5
 \documentclass[10pt,a4paper]{scrartcl}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
 \PassOptionsToPackage{main=italian}{babel}   % settings.tex carica babel con [british]: l'italiano diventa la lingua principale
 \input{../../../AAA_template_latex_settings/settings}
+\usepackage{placeins}
 % il documento sta tre livelli sotto la radice del repository: percorso del logo di settings.tex corretto qui
+\geometry{left=2.0cm, right=2.0cm, headheight=26pt, headsep=14pt}\setlength{\headwidth}{\textwidth}
 \rhead{\includegraphics[height=0.75cm]{../../../AAA_template_latex_settings/pwr-control_logo_doc.png}}
-\rfoot{\small Rev.~00}
-\geometry{left=2.0cm, right=2.0cm}
-\newcolumntype{R}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\rfoot{\small Rev.~\DocRevision}
+\hypersetup{urlcolor=black, pdftitle={Controllo a orientamento di campo del motore asincrono e stima senza sensore di velocità con un filtro di Kalman esteso}, pdfauthor={pwr-control}}
+\newcolumntype{R}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{L}{>{\RaggedRight\arraybackslash}X}
 
 \sisetup{output-decimal-marker={,}, per-mode=symbol, range-phrase={--}, range-units=single, list-final-separator={ e },
          exponent-product=\cdot}
@@ -21,6 +29,11 @@
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{3pt}
 \allowdisplaybreaks
+\setlength{\emergencystretch}{3em}
+\renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.7}\renewcommand{\textfraction}{0.08}\renewcommand{\floatpagefraction}{0.8}
+\captionsetup{width=0.94\textwidth, font=small}
+\captionsetup[table]{position=top, skip=6pt}
+\makeatletter\addto\extrasitalian{\widowpenalty=10000 \clubpenalty=10000 \@clubpenalty=\clubpenalty}\makeatother   % niente righe isolate
 
 % --- abbreviazioni (non si usano \dd, \abs, \norm, \vec, \grad, \tr, \var, \order, \dv, \wr: occupate da physics/LaTeX) ---
 \newcommand{\jj}{\mathrm{j}}
@@ -39,8 +52,10 @@
 \newcommand{\taum}{\tau_m}
 \newcommand{\xh}{\hat{x}}
 \newcommand{\pu}{\,\mathrm{pu}}
+\newcommand{\Qpsi}{Q_\psi}
 \renewcommand{\Re}{\operatorname{Re}}
 \renewcommand{\Im}{\operatorname{Im}}
+\input{figures/style}
 
 % =============================================================
 %  DATI DEL DOCUMENTO (frontespizio: AAA_template_latex_settings/titlepage.tex)
@@ -51,57 +66,58 @@
 	{\fontsize{19}{23}\selectfont\bfseries Controllo a orientamento di campo \\[6pt] del motore asincrono} \\[12pt]
 	{\fontsize{15}{20}\selectfont\bfseries e stima senza sensore di velocità \\[6pt] con un filtro di Kalman esteso}
 }
-\newcommand{\DocSubtitle}{La macchina da \SI{261}{kW} dei modelli im\_analysis\_and\_design e inv\_im: \\[6pt] progetto degli anelli, EKF a sei stati, discretizzazione, osservabilità, tempo morto, \\[6pt] prove in simulazione e revisione dell'EKF della libreria}
+\newcommand{\DocSubtitle}{La macchina da \SI{261}{kW} dei modelli im\_analysis\_and\_design e inv\_im: \\[6pt] progetto degli anelli, EKF a sei stati, discretizzazione, covarianze, osservabilità, \\[6pt] tempo morto, prove in simulazione e stato dell'EKF della libreria}
 \newcommand{\DocAuthor}{Davide Bagnara}
-\newcommand{\DocRevision}{00}
-\newcommand{\DocDate}{Novembre 2026}
+\newcommand{\DocRevision}{01}
+\newcommand{\DocDate}{Gennaio 2027}
 \newcommand{\DocAbstract}{%
-La nota tratta il controllo a orientamento di campo indiretto del motore asincrono da \SI{261}{kW} (\SI{460}{V}, \SI{60}{Hz}) dei modelli im\_analysis\_and\_design e inv\_im e una sua versione senza sensore basata su un filtro di Kalman esteso (EKF). Il modello è scritto per unità con l'induttore di uscita dell'inverter; gli anelli di corrente (\SI{200}{Hz}), di flusso e di velocità sono progettati con lo zero sul polo e confrontati con i guadagni dei modelli. L'EKF stima correnti, flusso rotorico, velocità e coppia di carico. Il risultato principale riguarda la discretizzazione: con Eulero in avanti a \SI{8}{kHz} il modo del flusso è instabile sopra \num{0.28} pu di velocità e la stima è distorta (\SI{-18}{\degree} di angolo a velocità nominale); la predizione al secondo ordine la rende esatta. Il modello linearizzato perde osservabilità a frequenza di statore nulla. In simulazione il controllo senza sensore tiene la coppia nominale fino al \SI{5}{\percent} della velocità se il tempo morto è compensato entro circa il \SI{10}{\percent}. L'EKF della libreria ha cinque errori di modello o di scala, il più grave sulla riga meccanica (guadagno \num{632} volte troppo alto). Uno script Python riproduce ogni numero e figura.
+La nota tratta il controllo a orientamento di campo indiretto del motore asincrono da \SI{261}{kW} (\SI{460}{V}, \SI{60}{Hz}) dei modelli im\_analysis\_and\_design e inv\_im e una sua versione senza sensore basata su un filtro di Kalman esteso (EKF), che stima correnti, flusso rotorico, velocità e coppia di carico. Tre scelte decidono se il filtro funziona. La discretizzazione: con Eulero in avanti a \SI{8}{kHz} il flusso predetto cresce a ogni passo e la stima è distorta; la predizione al secondo ordine toglie l'errore. La covarianza del flusso: con \num{e-10} per passo, il valore della Rev.~00 e della libreria, in rigenerazione a bassa velocità la macchina si perde appena la compensazione del tempo morto scende al \SI{95}{\percent}; con \num{e-7} tiene la coppia nominale a $\pm\SI{5}{\percent}$ della velocità con la compensazione fra il \SI{90}{\percent} e il \SI{115}{\percent}. La tensione data al filtro: scala, ritardo e tempo morto. A frequenza di statore nulla il modello non è osservabile: sotto carico la macchina può attraversare quella zona, non fermarcisi. Gli errori dell'EKF della libreria trovati nella Rev.~00 sono stati corretti; resta da aggiornare la covarianza del flusso. Uno script Python riproduce i numeri e le curve.
 }
 \newcommand{\RevisionHistory}{%
 	00 & Novembre 2026 & Prima emissione. & \DocAuthor \\
+	01 & Gennaio 2027 & Revisione indipendente: covarianza del flusso e rigenerazione a bassa velocità, effetto di Eulero, sensibilità a regime, stato della libreria. & \DocAuthor \\
 }
 \newcommand{\MetaLabelA}{Repository}
 \newcommand{\MetaValueAUrl}{https://github.com/pwr-control/repositories-documentation.git}
-\newcommand{\MetaValueALabel}{repositories-documentation.git (research/power\_electronics)}
+\newcommand{\MetaValueALabel}{repositories-documentation.git (research/control\_system\_engineering)}
 \newcommand{\MetaLabelB}{Strumenti}
-\newcommand{\MetaValueB}{Python 3 (\code{im\_foc\_ekf\_analysis.py}: numpy, scipy, matplotlib)}
+\newcommand{\MetaValueB}{Python 3 (\code{im\_foc\_ekf\_analysis.py}: numpy, scipy, numba)}
 
 \begin{document}
 \input{../../../AAA_template_latex_settings/titlepage}
 \tableofcontents
 \newpage
-\begin{onehalfspace}
+\begin{spacing}{1.5}
 
 % =====================================================================================================
 \section{Scopo, modelli di riferimento e dati}
 \label{sec:scopo}
 
-La nota descrive il controllo a orientamento di campo (FOC) del motore asincrono e la sua estensione senza sensore di velocità con un filtro di Kalman esteso (EKF). Si riferisce a due modelli del repository modelization-and-control, entrambi in \path{foundations_of_power_electronics}:
+La nota descrive il controllo a orientamento di campo (FOC) del motore asincrono \cite{blaschke1972, novotny1996, leonhard2001} e la sua estensione senza sensore di velocità con un filtro di Kalman esteso (EKF) \cite{kalman1960, simon2006}. Si riferisce a due modelli del repository modelization-and-control, entrambi in \path{foundations_of_power_electronics}:
 \begin{itemize}
 \item \code{im\_analysis\_and\_design}: FOC indiretto con encoder, osservatore di flusso a modello di corrente, inverter mediato o a interruttori ideali; i guadagni e le criticità del modello sono nella revisione allegata alla PR~\#20 di quel repository;
-\item \code{inv\_im}: la stessa macchina su inverter con il blocco \code{ekf/extended\_kalman\_observer} di \code{inv\_im\_param.slx}, configurato dalla classe \code{ekf\_im\_setup} della libreria. Lo switch encoder/sensorless del modello ha lo \code{Step} \code{time\_use\_im\_ekf} commentato, quindi il controllo usa sempre l'encoder e l'EKF gira in parallelo senza entrare nell'anello.
+\item \code{inv\_im}: la stessa macchina su inverter con un EKF, configurato dalla classe \code{ekf\_im\_setup} della libreria. Dalla stessa PR~\#20 (novembre 2026) il filtro è quello di questa nota, scritto nella funzione \code{ekf\_im\_step}, e il controllo passa dall'encoder all'EKF a \SI{0.5}{s}. Prima il filtro era un altro e girava in parallelo senza entrare nell'anello (Sez.~\ref{sec:libreria}).
 \end{itemize}
 
-Il percorso è: modello e per unità (Sez.~\ref{sec:modello}), FOC con encoder e progetto degli anelli (Sez.~\ref{sec:foc}), metodi senza sensore (Sez.~\ref{sec:panoramica}), EKF (Sez.~\ref{sec:ekf}), prove in simulazione (Sez.~\ref{sec:prove}), revisione dell'EKF della libreria (Sez.~\ref{sec:libreria}) e raccomandazioni (Sez.~\ref{sec:raccomandazioni}). Ogni numero è calcolato dallo script \code{im\_foc\_ekf\_analysis.py}, che riproduce anche le figure. I dati sono in Tab.~\ref{tab:dati}; i parametri del circuito equivalente sono quelli che \code{im\_setup} ricava dalla targa e dalle prove a vuoto e a rotore bloccato.
+Il percorso è: modello e per unità (Sez.~\ref{sec:modello}), FOC con encoder e progetto degli anelli (Sez.~\ref{sec:foc}), metodi senza sensore (Sez.~\ref{sec:panoramica}), EKF (Sez.~\ref{sec:ekf}), prove in simulazione (Sez.~\ref{sec:prove}), stato dell'EKF della libreria (Sez.~\ref{sec:libreria}) e raccomandazioni (Sez.~\ref{sec:raccomandazioni}). I numeri sono calcolati dallo script \code{im\_foc\_ekf\_analysis.py}, che scrive anche i dati delle figure; l'Appendice~\ref{app:correzioni} elenca le correzioni rispetto alla Rev.~00. I dati sono in Tab.~\ref{tab:dati}; i parametri del circuito equivalente sono quelli che \code{im\_setup} ricava dalla targa e dalle prove a vuoto e a rotore bloccato.
 
-\begin{table}[H]
+\begin{table}[!htb]
 \centering\small
+\caption{Dati della macchina, dell'inverter e della misura usati nella nota.}
+\label{tab:dati}
 \begin{tabular}{@{}R{5.2cm}R{10.3cm}@{}}
 \toprule
 \textbf{Voce} & \textbf{Valore} \\
 \midrule
 Macchina & ABB M3BP 355MLB 6: \SI{261}{kW}, \SI{460}{V}, \SI{411}{A}, \SI{60}{Hz}, sei poli ($p = 3$), \SI{1195}{rpm}, $J = \SI{5}{kg.m^2}$ \\
-Circuito equivalente (\code{im\_setup}) & $R_s = \SI{2.00}{m\ohm}$, $R_r = \SI{2.740}{m\ohm}$, $L_s = L_r = \SI{3.9138}{mH}$, $L_m = \SI{3.7633}{mH}$, $\sigma L_s = \SI{0.2950}{mH}$, $\taur = L_r/R_r = \SI{1.428}{s}$ \\
-Carico & attrito viscoso pari a $0.75\,T_{nom}$ alla velocità sincrona (\code{load\_friction} di \code{im\_setup}) più una coppia esterna \\
+Circuito equivalente (\code{im\_setup}) & $R_s = \SI{2.00}{m\ohm}$, $R_r = \SI{2.740}{m\ohm}$, $L_s = L_r = \SI{3.9138}{mH}$, $L_m = \SI{3.7633}{mH}$, $L_\sigma = L_s - L_m^2/L_r = \SI{0.2950}{mH}$, $\taur = L_r/R_r = \SI{1.428}{s}$ \\
+Carico & attrito viscoso pari a $\num{0.75}\,T_{nom}$ alla velocità sincrona (\code{load\_friction} di \code{im\_setup}) più una coppia esterna \\
 Inverter & due livelli, \SI{4}{kHz} con doppio aggiornamento: periodo di controllo $\ts = \SI{125}{\micro s}$; tempo morto \SI{3}{\micro s} (\code{param.inv.pwm.dead\_time} di inv\_im) \\
 Induttore di uscita & $L_{Fi} = \SI{230}{\micro H}$, $R_{Fi} = \SI{1.81}{m\ohm}$ (set \SI{690}{V} della libreria) \\
 DC link & \SI{1200}{V} (batteria); unità di tensione di controllo $u_{dc}/\sqrt3 = \SI{692.8}{V}$ di picco \\
 Misura di corrente & \SI{12}{bit} su $\pm\SI{1049.8}{A}$ (passo \SI{0.51}{A}), più \SI{1}{A} efficace di rumore bianco per fase \\
 \bottomrule
 \end{tabular}
-\caption{Dati della macchina, dell'inverter e della misura usati nella nota.}
-\label{tab:dati}
 \end{table}
 
 % =====================================================================================================
@@ -119,15 +135,15 @@ T &= \frac32\,p\,\kr\,\Im\!\left(\psv^{*}\,\isv\right), \qquad J\,\frac{\dif\ome
 \end{align}
 con $\kr = L_m/L_r$, $\omega = p\,\omega_m$ pulsazione elettrica del rotore, $\taur = L_r/R_r$. L'inverter vede la macchina attraverso l'induttore di uscita, quindi l'induttanza e la resistenza della \eqref{eq:corrente} sono quelle totali:
 \begin{equation}
-\Lp = \sigma L_s + L_{Fi} = \SI{0.525}{mH}, \qquad \Rp = R_s + R_{Fi} + \kr^2 R_r = \SI{6.34}{m\ohm}.
+\Lp = L_\sigma + L_{Fi} = \SI{0.525}{mH}, \qquad \Rp = R_s + R_{Fi} + \kr^2 R_r = \SI{6.34}{m\ohm}.
 \label{eq:lpr}
 \end{equation}
-L'induttore aumenta l'induttanza transitoria di \num{1.78} volte: un EKF che usa $\sigma L_s$ della sola macchina sbaglia la dinamica della corrente di altrettanto (Sez.~\ref{sec:libreria}).
+L'induttore moltiplica l'induttanza transitoria per \num{1.78}: un EKF che usa $L_\sigma$ della sola macchina sbaglia la dinamica della corrente di altrettanto (Sez.~\ref{sec:libreria}).
 
 \subsection{Per unità}
 \label{sec:pu}
 
-Le basi sono quelle di \code{im\_setup}: $u_b = \sqrt2\,U_n/\sqrt3 = \SI{375.6}{V}$, $i_b = \sqrt2\,I_n = \SI{581.2}{A}$, $\wb = 2\pi\cdot\SI{60}{Hz}$, $Z_b = u_b/i_b = \SI{0.6462}{\ohm}$, $L_b = Z_b/\wb = \SI{1.7141}{mH}$, $\psi_b = u_b/\wb = \SI{0.9963}{Wb}$. La base di coppia naturale è $T_b = \tfrac32\,p\,\psi_b\,i_b = \SI{2606}{N.m}$: con questa base la coppia in pu è $T = \kr\,\Im(\psv^{*}\isv)$ senza altri fattori. La coppia \code{torque\_nom} di \code{im\_setup} (\SI{2186}{N.m}, potenza nominale divisa per il rendimento e per la velocità sincrona) non è una base coerente con le altre ed è diversa anche dalla coppia all'albero nel punto nominale (\SI{2086}{N.m}); la coppia nominale vale \num{0.84} pu di $T_b$.
+Le basi sono quelle di \code{im\_setup}: $u_b = \sqrt2\,U_n/\sqrt3 = \SI{375.6}{V}$, $i_b = \sqrt2\,I_n = \SI{581.2}{A}$, $\wb = 2\pi\cdot\SI{60}{Hz}$, $Z_b = u_b/i_b = \SI{0.6462}{\ohm}$, $L_b = Z_b/\wb = \SI{1.7141}{mH}$, $\psi_b = u_b/\wb = \SI{0.9963}{Wb}$. La base di coppia naturale è $T_b = \tfrac32\,p\,\psi_b\,i_b = \SI{2606}{N.m}$: con questa base la coppia in pu è $T = \kr\,\Im(\psv^{*}\isv)$ senza altri fattori. In tutta la nota la \emph{coppia nominale} è \code{torque\_nom} di \code{im\_setup}, cioè la potenza nominale divisa per il rendimento e per la velocità sincrona: \SI{2186}{N.m}, \num{0.84} pu di $T_b$. È il \SI{5}{\percent} più alta della coppia all'albero del punto nominale (\SI{2086}{N.m}, \num{0.80} pu); con le altre basi non è una base coerente, quindi non va usata per mettere in pu la coppia.
 
 Con il tempo in secondi e le grandezze in pu le equazioni diventano
 \begin{align}
@@ -135,10 +151,12 @@ Con il tempo in secondi e le grandezze in pu le equazioni diventano
 \frac{\dif \psv}{\dif t} &= \wb\left[\alpha\,L_m\,\isv - \alpha\,\psv + \jj\omega\,\psv\right], \label{eq:flussopu}\\
 \frac{\dif \omega}{\dif t} &= \frac{\kr\,\Im(\psv^{*}\isv) - T_L}{\taum}, \qquad \taum = \frac{J\,\omega_{mb}}{T_b} = \SI{0.2411}{s}, \label{eq:meccanicapu}
 \end{align}
-con $\omega_{mb} = \wb/p$ e i coefficienti normalizzati di Tab.~\ref{tab:coeff}: $\sigma$ è l'induttanza transitoria in pu, $\alpha = R_r/L_r = 1/(\wb\taur)$, $\beta = L_m/(\sigma L_r)$ e $\gamma = R_s/\sigma + \alpha\beta L_m$. Con l'induttore di uscita si usano $\sigma_t$ e $R_{s,t}$ al posto di $\sigma$ e $R_s$.
+con $\omega_{mb} = \wb/p$ e i coefficienti normalizzati di Tab.~\ref{tab:coeff}: $\sigma = L_\sigma/L_b$ è l'induttanza transitoria in pu, $\alpha = R_r/L_r = 1/(\wb\taur)$, $\beta = L_m/(\sigma L_r)$ e $\gamma = R_s/\sigma + \alpha\beta L_m$. Con l'induttore di uscita si usano $\sigma_t = \Lp/L_b$ e $R_{s,t} = (R_s + R_{Fi})/Z_b$ al posto di $\sigma$ e $R_s$.
 
-\begin{table}[H]
+\begin{table}[!htb]
 \centering\small
+\caption{Coefficienti normalizzati (pu); nella seconda riga quelli che cambiano con l'induttore di uscita. La costante meccanica nella base naturale è $\taum = \SI{0.2411}{s}$; la prima versione dell'EKF della libreria usava invece $J_{m,norm} = \tfrac12 J\omega_{mb}/T_{nom} = \SI{0.1437}{s}$ (Sez.~\ref{sec:libreria}).}
+\label{tab:coeff}
 \begin{tabular}{@{}lcccccccc@{}}
 \toprule
  & $L_s$, $L_r$ & $L_m$ & $\sigma$ & $R_s$ & $R_r$ & $\alpha$ & $\beta$ & $\gamma$ \\
@@ -147,8 +165,6 @@ macchina & \num{2.2833} & \num{2.1956} & \num{0.17212} & \num{0.00310} & \num{0.
 con $L_{Fi}$, $R_{Fi}$ & & & \num{0.30631} & \num{0.00589} & & & \num{3.139} & \num{0.03203} \\
 \bottomrule
 \end{tabular}
-\caption{Coefficienti normalizzati (pu); nella seconda riga quelli che cambiano con l'induttore di uscita. La costante meccanica nella base naturale è $\taum = \SI{0.2411}{s}$; la libreria usa invece $J_{m,norm} = \tfrac12 J\omega_{mb}/T_{nom} = \SI{0.1437}{s}$ (Sez.~\ref{sec:libreria}).}
-\label{tab:coeff}
 \end{table}
 
 \subsection{Coordinate di flusso rotorico}
@@ -159,7 +175,7 @@ Nel riferimento $xy$ con l'asse $x$ sul flusso rotorico ($\psv = \psi\,\ee^{\jj\
 \taur\,\frac{\dif\psi}{\dif t} + \psi = L_m\,i_{sx}, \qquad \omega_\psi = \frac{\dif\theta_\psi}{\dif t} = \omega + \frac{L_m\,i_{sy}}{\taur\,\psi}, \qquad T = \frac32\,p\,\kr\,\psi\,i_{sy}.
 \label{eq:foc}
 \end{equation}
-Il flusso è governato dalla sola $i_{sx}$ con la costante di tempo rotorica, la coppia è proporzionale a $\psi\,i_{sy}$ e la pulsazione di scorrimento $\omega_{sl} = L_m i_{sy}/(\taur\psi)$ è fissata dalla coppia. A regime $\psi = L_m i_{sx}$ e $\omega_{sl} = i_{sy}/(\taur i_{sx})$: con flusso 1 pu e coppia 1 pu lo scorrimento vale \num{0.0042} pu, cioè \SI{0.25}{Hz}. Con $\taur = \SI{1.43}{s}$ il flusso è molto lento da costruire e la macchina va magnetizzata prima di chiedere coppia (Sez.~\ref{sec:anelloflusso}).
+Il flusso è governato dalla sola $i_{sx}$ con la costante di tempo rotorica, la coppia è proporzionale a $\psi\,i_{sy}$ e la pulsazione di scorrimento $\omega_{sl} = L_m i_{sy}/(\taur\psi)$ è fissata dalla coppia. A regime $\psi = L_m i_{sx}$ e $\omega_{sl} = i_{sy}/(\taur i_{sx})$: con flusso 1 pu e coppia nominale lo scorrimento vale \num{\val{slip}} pu, cioè \SI{\val{slipHz}}{Hz}. Con $\taur = \SI{1.43}{s}$ il flusso è molto lento da costruire e la macchina va magnetizzata prima di chiedere coppia (Sez.~\ref{sec:anelloflusso}).
 
 % =====================================================================================================
 \section{Controllo a orientamento di campo}
@@ -168,13 +184,13 @@ Il flusso è governato dalla sola $i_{sx}$ con la costante di tempo rotorica, la
 \subsection{Struttura}
 \label{sec:struttura}
 
-La struttura è quella di Fig.~\ref{fig:schema}. L'anello di velocità dà il riferimento di coppia, diviso per $\kr\hat\psi$ per ottenere $i_{sy,ref}$. L'anello di flusso dà $i_{sx,ref}$, con un feed-forward del valore di regime. Due PI di corrente in $xy$, con il disaccoppiamento in avanti, danno la tensione, che è ruotata nel riferimento stazionario con l'angolo anticipato di $1.5\,\ts\,\omega_\psi$ e mandata alla modulazione vettoriale. Angolo, modulo del flusso e velocità vengono dall'osservatore a modello di corrente con l'encoder (Sez.~\ref{sec:osservatore}) oppure dall'EKF (Sez.~\ref{sec:ekf}).
+La struttura è quella di Fig.~\ref{fig:schema}. L'anello di velocità dà il riferimento di coppia, diviso per $\kr\hat\psi$ per ottenere $i_{sy,ref}$. L'anello di flusso dà $i_{sx,ref}$, con un feed-forward del valore di regime. Due PI di corrente in $xy$, con il disaccoppiamento in avanti, danno la tensione, che è ruotata nel riferimento stazionario con l'angolo anticipato di $\num{1.5}\,\ts\,\omega_\psi$ e mandata alla modulazione vettoriale. Angolo, modulo del flusso e velocità vengono dall'osservatore a modello di corrente con l'encoder (Sez.~\ref{sec:osservatore}) oppure dall'EKF (Sez.~\ref{sec:ekf}).
 
-\begin{figure}[htb]
+\begin{figure}[!htb]
 \centering
-\begin{tikzpicture}[>=Latex, font=\footnotesize,
-  blk/.style={draw, minimum height=7mm, minimum width=10mm, inner sep=3pt, align=center, fill=gray!8},
-  sum/.style={draw, circle, minimum size=4mm, inner sep=0pt}]
+\begin{tikzpicture}[>={Stealth[length=5pt]}, font=\footnotesize, line width=0.6pt,
+  blk/.style={draw, minimum height=7mm, minimum width=10mm, inner sep=3pt, align=center},
+  sum/.style={draw, circle, minimum size=4mm, inner sep=0pt}, sgn/.style={font=\scriptsize, inner sep=1.5pt}]
 \node (wref) at (0,0) {$\omega_{ref}$};
 \node[sum] (s1) at (1.0,0) {};
 \node[blk] (piw) at (2.2,0) {PI$_\omega$};
@@ -184,7 +200,7 @@ La struttura è quella di Fig.~\ref{fig:schema}. L'anello di velocità dà il ri
 \node[blk] (pipsi) at (3.0,-1.6) {PI$_\psi$ + FF};
 \node[sum] (s3) at (6.1,-0.8) {};
 \node[blk] (pii) at (7.5,-0.8) {PI$_i$ +\\disacc.};
-\node[blk] (rot) at (10.3,-0.8) {$\ee^{\jj(\hat\theta_\psi + 1.5\ts\omega_\psi)}$};
+\node[blk] (rot) at (10.3,-0.8) {$\ee^{\jj(\hat\theta_\psi + 1{,}5\ts\omega_\psi)}$};
 \node[sum] (s4) at (12.4,-0.8) {};
 \node[blk] (svm) at (13.75,-0.8) {SVM +\\inverter};
 \node[blk] (mot) at (15.75,-0.8) {$L_{Fi}$ +\\motore};
@@ -192,14 +208,14 @@ La struttura è quella di Fig.~\ref{fig:schema}. L'anello di velocità dà il ri
 \node[blk] (cla) at (15.75,-2.6) {Clarke};
 \node[blk] (irot) at (7.5,-2.6) {$\ee^{-\jj\hat\theta_\psi}$};
 \node[blk] (ekf) at (7.5,-4.2) {EKF (o osservatore + encoder)};
-\node[blk] (dly) at (11.85,-4.2) {$z^{-1}$};
+\node[blk] (dly) at (11.85,-4.2) {$z^{-2}$};
 \draw[->] (wref) -- (s1);
 \draw[->] (s1) -- (piw);
 \draw[->] (piw) -- node[above]{$T_{ref}$} (div);
 \draw[->] (div) -| node[pos=0.3, above]{$i_{sy,ref}$} (s3);
 \draw[->] (psiref) -- (s2);
 \draw[->] (s2) -- (pipsi);
-\draw[->] (pipsi) -| node[pos=0.3, below]{$i_{sx,ref}$} (s3);
+\draw[->] (pipsi) -| node[pos=0.14, above]{$i_{sx,ref}$} (s3);
 \draw[->] (s3) -- (pii);
 \draw[->] (pii) -- node[above]{$u_{xy}$} (rot);
 \draw[->] (rot) -- (s4);
@@ -208,17 +224,20 @@ La struttura è quella di Fig.~\ref{fig:schema}. L'anello di velocità dà il ri
 \draw[->] (svm) -- (mot);
 \draw[->] (mot) -- node[right]{$i_{abc}$} (cla);
 \draw[->] (cla) -- node[above]{$\underline{i}_{s}$} (irot);
-\draw[->] (irot) -| node[pos=0.8, right]{$i_{xy}$} (s3);
+\draw[->] (irot.west) -- (5.2,-2.6) |- node[pos=0.11, left]{$i_{xy}$} (s3.west);
 \coordinate (tap) at (11.85,-0.8);
 \fill (tap) circle (1.3pt);
 \draw[->] (tap) -- node[pos=0.82, right]{$\usv$} (dly);
 \draw[->] (dly) -- (ekf);
 \draw[->] (cla.south) -- (15.75,-4.9) -| node[pos=0.25, below]{$\underline{i}_{s}$} (ekf.south);
-\draw[->] (ekf.west) -| node[pos=0.92, right]{$\hat\psi$} (s2.south);
+\draw[->] (ekf.west) -| node[pos=0.84, right]{$\hat\psi$} (s2.south);
 \draw[->] (ekf.west) -| node[pos=0.95, left]{$\hat\omega$} (s1.south);
-\node[font=\scriptsize, align=left, anchor=west] at (2.0,-3.75) {$\hat\theta_\psi$ alle rotazioni, $\hat\psi$ al divisore};
+\node[sgn, anchor=north west] at (1.06,-0.18) {$-$};
+\node[sgn, anchor=north west] at (1.66,-1.78) {$-$};
+\node[sgn, anchor=south east] at (s3.west) {$-$};
+\node[font=\scriptsize, align=left, anchor=north west] at (1.75,-4.3) {$\hat\theta_\psi$ alle rotazioni,\\$\hat\psi$ al divisore};
 \end{tikzpicture}
-\caption{Struttura del controllo. La compensazione del tempo morto si somma al comando della modulazione; l'EKF riceve la tensione del regolatore di corrente (senza la compensazione) applicata nell'ultimo intervallo e la corrente campionata. Nel funzionamento con encoder angolo e flusso vengono dall'osservatore a modello di corrente (Sez.~\ref{sec:osservatore}).}
+\caption{Struttura del controllo. La compensazione del tempo morto si somma al comando della modulazione; l'EKF riceve la corrente campionata e la tensione del regolatore di corrente, senza la compensazione, applicata nell'ultimo intervallo, cioè il comando di due passi prima (Sez.~\ref{sec:tensione}). Nel funzionamento con encoder angolo e flusso vengono dall'osservatore a modello di corrente (Sez.~\ref{sec:osservatore}).}
 \label{fig:schema}
 \end{figure}
 
@@ -230,7 +249,12 @@ Nel FOC indiretto con encoder il flusso si ottiene integrando la \eqref{eq:fluss
 \psv^{(r)}[k+1] = \psv^{(r)}[k] + \ts\,\wb\,\alpha\left(L_m\,\isv[k]\,\ee^{-\jj\theta_{enc}[k]} - \psv^{(r)}[k]\right), \qquad \psv = \psv^{(r)}\,\ee^{\jj\theta_{enc}}.
 \label{eq:osservatore}
 \end{equation}
-È il modello di corrente: non usa la tensione, quindi funziona fino a velocità nulla, ma dipende da $\taur$ e da $L_m$. Un errore su $\taur$ (la resistenza rotorica varia del \SIrange{30}{40}{\percent} con la temperatura) sposta l'angolo stimato in modo proporzionale allo scorrimento, quindi soprattutto a coppia elevata. Nel riferimento del rotore la \eqref{eq:osservatore} è un filtro del primo ordine stabile con Eulero, perché il polo $-\alpha\wb$ è reale; la rotazione è esatta perché usa l'angolo dell'encoder.
+È il modello di corrente: non usa la tensione, quindi funziona fino a velocità nulla, ma dipende da $\taur$ e da $L_m$. Se la costante di tempo del modello è $\hat\tau_r$ e quella vera è $\taur$, a regime l'angolo stimato sbaglia di
+\begin{equation}
+\Delta\theta = \arctan\!\left(\frac{\taur}{\hat\tau_r}\,\frac{i_{sy}}{i_{sx}}\right) - \arctan\frac{i_{sy}}{i_{sx}} .
+\label{eq:erroretaur}
+\end{equation}
+La resistenza rotorica varia del \SIrange{30}{40}{\percent} con la temperatura. Con una resistenza più alta del \SI{30}{\percent} l'errore è di \SI{\val{encA}}{\degree} già a \num{0.1} pu di coppia, tocca \SI{\val{encB}}{\degree} a circa \num{\val{encT}} pu e vale \SI{\val{encC}}{\degree} alla coppia nominale: non è un problema delle sole coppie elevate. Nel riferimento del rotore la \eqref{eq:osservatore} è un filtro del primo ordine stabile con Eulero, perché il polo $-\alpha\wb$ è reale; la rotazione è esatta perché usa l'angolo dell'encoder.
 
 \subsection{Anello di corrente}
 \label{sec:anellocorrente}
@@ -240,14 +264,14 @@ Nel riferimento $xy$, con il flusso quasi costante alla scala dei tempi della co
 \Lp\,\frac{\dif\underline{i}_{xy}}{\dif t} = \underline{u}_{xy} - \Rp\,\underline{i}_{xy} - \jj\omega_\psi\left(\Lp\,\underline{i}_{xy} + \kr\,\psi\right) + \kr\,\psi\left(\frac{1}{\taur} + \jj\omega_{sl}\right).
 \label{eq:correntexy}
 \end{equation}
-Il disaccoppiamento in avanti $\underline{u}_{ff} = \jj\omega_\psi(\Lp\,\underline{i}_{xy} + \kr\psi)$ toglie i termini incrociati e la forza controelettromotrice; l'ultimo termine è lento (vale $\kr^2 R_r\,\underline{i}_{xy}$ a regime) e lo recupera l'integrale. Resta l'impianto $1/(\Rp + s\Lp)$ con il ritardo di $1.5\,\ts$ (un periodo di calcolo più mezzo periodo di mantenimento della modulazione). Il PI con lo zero sul polo elettrico, $k_i/k_p = \Rp/\Lp$, dà un anello aperto $\omega_c/s$ con
+Il disaccoppiamento in avanti $\underline{u}_{ff} = \jj\omega_\psi(\Lp\,\underline{i}_{xy} + \kr\psi)$ toglie i termini incrociati e la forza controelettromotrice. L'ultimo termine vale $\kr^2 R_r\,\underline{i}_{xy}$ a regime: sull'asse $x$ è lento come il flusso, sull'asse $y$ segue subito $i_{sy}$ e riduce la resistenza vista dall'anello a $R_s + R_{Fi}$; in tutti e due i casi lo recupera l'integrale. Resta l'impianto $1/(\Rp + s\Lp)$ con il ritardo di $\num{1.5}\,\ts$ (un periodo di calcolo più mezzo periodo di mantenimento della modulazione). Il PI con lo zero sul polo elettrico, $k_i/k_p = \Rp/\Lp$, dà un anello aperto $\omega_c/s$ con
 \begin{equation}
-k_p = \omega_c\,\Lp, \qquad k_i = \omega_c\,\Rp, \qquad \text{margine di fase} = \SI{90}{\degree} - \omega_c\cdot 1.5\,\ts.
+k_p = \omega_c\,\Lp, \qquad k_i = \omega_c\,\Rp, \qquad \text{margine di fase} = \SI{90}{\degree} - \omega_c\cdot \num{1.5}\,\ts.
 \label{eq:imc}
 \end{equation}
 È il progetto a modello interno di \cite{harnefors1998}. Con $f_c = \SI{200}{Hz}$ (un ventesimo della frequenza di Nyquist) i guadagni nell'unità di controllo ($u_{dc}/\sqrt3$ per $i_b$) sono $k_p = \num{0.554}$ e $k_i = \SI{6.68}{s^{-1}}$, con margine di fase di \SI{76}{\degree}. La costante elettrica è $\Lp/\Rp = \SI{82.8}{ms}$. I guadagni del modello im\_analysis\_and\_design ($k_p = \num{0.25}$, $k_i = \SI{18}{s^{-1}}$) danno \SI{91}{Hz} e \SI{78}{\degree} (Tab.~\ref{tab:guadagni}, Fig.~\ref{fig:anelli}).
 
-La tensione è limitata in modulo a 1 (il cerchio inscritto dell'esagono della modulazione vettoriale) e l'integrale si ferma quando il limite è attivo. I guadagni in pu dell'unità di controllo valgono per $u_{dc} = \SI{1200}{V}$: senza feed-forward della tensione di batteria (l'ingresso udc della modulazione nei modelli è la costante 1) il guadagno d'anello segue la $u_{dc}$ reale. Dividere la tensione di riferimento per la $u_{dc}$ misurata in pu toglie questa dipendenza.
+La tensione è limitata in modulo a 1 (il cerchio inscritto dell'esagono della modulazione vettoriale) e l'integrale si ferma quando il limite è attivo. I guadagni in pu dell'unità di controllo valgono per $u_{dc} = \SI{1200}{V}$: nei modelli la modulazione non riceve la $u_{dc}$ misurata, quindi il guadagno d'anello segue la tensione reale del DC link. Dividere la tensione di riferimento per la $u_{dc}$ misurata in pu toglie questa dipendenza.
 
 \subsection{Anello di flusso, magnetizzazione e deflussaggio}
 \label{sec:anelloflusso}
@@ -261,7 +285,7 @@ con l'integrale fermo quando $i_{sx,ref}$ è al limite. Con $k_{p\psi} = 6$ l'an
 
 La magnetizzazione è limitata dalla corrente: con $i_{sx} \le \num{0.8}$ pu il flusso tende a $\num{0.8}\,L_m = \num{1.76}$ pu con costante $\taur$ e arriva a circa \num{0.88} pu dopo \SI{1}{s}. La rampa di velocità deve partire dopo la magnetizzazione; il riferimento di coppia diviso per $\hat\psi$ (con un minimo, qui \num{0.3} pu) compensa il flusso non ancora pieno con più corrente $i_{sy}$. Durante la magnetizzazione in continua la velocità non è osservabile (Sez.~\ref{sec:osservabilita}): l'EKF tiene $\hat\omega = \hat T_L = 0$ finché la rampa non parte.
 
-Il deflussaggio sopra la velocità base va legato alla tensione: un anello lento sul modulo della tensione di controllo che riduce $\psi_{ref}$ quando supera \numrange{0.85}{0.9}. La legge $1/\omega^2$ dei modelli parte da \num{1} pu anche se lì la tensione è \num{0.61} e riduce il flusso più del necessario (la legge a tensione costante è $1/\omega$).
+Il deflussaggio sopra la velocità base va legato alla tensione: un anello lento sul modulo della tensione di controllo che riduce $\psi_{ref}$ quando supera \numrange{0.85}{0.9}. La legge $1/\omega^2$ dei modelli parte da \num{1} pu anche se lì la tensione è circa \num{0.6} e riduce il flusso più del necessario (la legge a tensione costante è $1/\omega$).
 
 \subsection{Anello di velocità}
 \label{sec:anellovelocita}
@@ -273,10 +297,12 @@ k_{p\omega} = \omega_{c\omega}\,\taum, \qquad k_{i\omega} = k_{p\omega}\,\frac{\
 \end{equation}
 e $f_{c\omega} = \SI{3}{Hz}$ si ha $k_{p\omega} = \num{4.54}$ e $k_{i\omega} = \SI{21.4}{s^{-1}}$ (coppia in pu di $T_b$ per pu di velocità): attraversamento a \SI{3.06}{Hz} con \SI{83}{\degree} di margine. Il PI del modello ha uscita $i_{sy}$ ($k_p = \num{2.5}$, $k_i = \SI{18}{s^{-1}}$): \SI{1.83}{Hz} e \SI{70}{\degree} a flusso nominale, con banda che scala con il flusso.
 
-La banda dell'anello di velocità fissa anche la caduta di velocità a un gradino di carico, dell'ordine di $\Delta T/k_{p\omega}$: un gradino di \num{0.6} pu dà circa \num{0.13} pu di caduta. Al \SI{5}{\percent} della velocità un gradino così porta la macchina oltre lo zero di velocità, cioè nella zona dove la stima senza sensore è più debole (Sez.~\ref{sec:prove}).
+La banda dell'anello di velocità fissa anche la caduta di velocità a un gradino di carico. Con la \eqref{eq:piw}, trascurando l'attrito, i due poli dell'anello coincidono in $-\omega_{c\omega}/2$ e un gradino $\Delta T$ dà la caduta massima $2\Delta T/(\ee\,k_{p\omega})$ dopo $2/\omega_{c\omega} = \SI{\val{dipT}}{s}$: per \num{0.6} pu sono \num{\val{dipEq}} pu, \num{\val{dipSim}} in simulazione, dove l'attrito aiuta. Al \SI{5}{\percent} della velocità un gradino così porta quindi la macchina oltre lo zero, fino a \num{\val{dipMin}} pu, cioè nella zona dove la stima senza sensore è più debole (Sez.~\ref{sec:prove}).
 
-\begin{table}[H]
+\begin{table}[!htb]
 \centering\small
+\caption{Guadagni degli anelli: modello im\_analysis\_and\_design e proposta di questa nota (corrente nell'unità $u_{dc}/\sqrt3$ per $i_b$; flusso e velocità in pu). Gli anelli sono quelli di Fig.~\ref{fig:anelli}.}
+\label{tab:guadagni}
 \begin{tabular}{@{}lcccc@{}}
 \toprule
 Anello & Guadagni del modello & Banda, margine & Guadagni proposti & Banda, margine \\
@@ -286,14 +312,33 @@ flusso & $k_p = 2$, $k_i = \SI{20}{s^{-1}}$ & \SI{0.61}{Hz}, \SI{31}{\degree} & 
 velocità & $k_p = \num{2.5}$, $k_i = \SI{18}{s^{-1}}$ (uscita $i_{sy}$) & \SI{1.83}{Hz}, \SI{70}{\degree} & $k_p = \num{4.54}$, $k_i = \SI{21.4}{s^{-1}}$ (uscita $T$) & \SI{3.06}{Hz}, \SI{83}{\degree} \\
 \bottomrule
 \end{tabular}
-\caption{Guadagni degli anelli: modello im\_analysis\_and\_design e proposta di questa nota (corrente nell'unità $u_{dc}/\sqrt3$ per $i_b$; flusso e velocità in pu). Gli anelli sono quelli di Fig.~\ref{fig:anelli}.}
-\label{tab:guadagni}
 \end{table}
 
-\begin{figure}[htb]
+\begin{figure}[!htb]
 \centering
-\includegraphics[width=0.85\linewidth]{figures/fig_foc_loops.pdf}
-\caption{Anelli aperti di corrente, flusso e velocità con i guadagni del modello (tratteggio) e con quelli proposti (linea continua), con il ritardo di $1.5\,\ts$ e il PI discreto.}
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=1 by 2, vertical sep=0.35cm, xticklabels at=edge bottom, xlabels at=edge bottom},
+	frame, width=0.86\linewidth, height=5.9cm, xmode=log, xmin=0.01, xmax=4000, xlabel={frequenza [Hz]},
+	table/x=f]
+\nextgroupplot[ymin=-60, ymax=80, ytick={-40,0,40,80}, minor y tick num=1, ylabel={modulo [dB]}, legend pos=north east, legend columns=2, legend style={/tikz/every even column/.append style={column sep=6pt}}]
+	\addplot[ln, circf, every={6}{1}] table[y=mip] {figures/loops.dat}; \addlegendentry{corrente, proposto}
+	\addplot[lnd, circo, every={6}{4}] table[y=mim] {figures/loops.dat}; \addlegendentry{corrente, modello}
+	\addplot[ln, sqf, every={6}{1}] table[y=mfp] {figures/loops.dat}; \addlegendentry{flusso, proposto}
+	\addplot[lnd, sqo, every={6}{4}] table[y=mfm] {figures/loops.dat}; \addlegendentry{flusso, modello}
+	\addplot[ln, trif, every={6}{1}] table[y=mwp] {figures/loops.dat}; \addlegendentry{velocità, proposto}
+	\addplot[lnd, trio, every={6}{4}] table[y=mwm] {figures/loops.dat}; \addlegendentry{velocità, modello}
+	\addplot[lnt, domain=0.01:4000, samples=2] {0};
+\nextgroupplot[ymin=-270, ymax=0, ytick={-270,-180,-90,0}, minor y tick num=2, ylabel={fase [\si{\degree}]}]
+	\addplot[ln, circf, every={6}{1}] table[y=pip] {figures/loops.dat};
+	\addplot[lnd, circo, every={6}{4}] table[y=pim] {figures/loops.dat};
+	\addplot[ln, sqf, every={6}{1}] table[y=pfp] {figures/loops.dat};
+	\addplot[lnd, sqo, every={6}{4}] table[y=pfm] {figures/loops.dat};
+	\addplot[ln, trif, every={6}{1}] table[y=pwp] {figures/loops.dat};
+	\addplot[lnd, trio, every={6}{4}] table[y=pwm] {figures/loops.dat};
+	\addplot[lnt, domain=0.01:4000, samples=2] {-180};
+\end{groupplot}
+\end{tikzpicture}
+\caption{Anelli aperti di corrente, flusso e velocità con i guadagni proposti (linea continua, simboli pieni) e con quelli del modello (tratteggio, simboli vuoti), con il ritardo di $\num{1.5}\,\ts$ e il PI discreto.}
 \label{fig:anelli}
 \end{figure}
 
@@ -305,12 +350,12 @@ Senza encoder il controllo deve stimare l'angolo del flusso rotorico (per le rot
 \begin{itemize}
 \item \emph{modello di tensione in anello aperto}: integra $\usv - R_s\isv$; semplice, ma l'integrazione deriva per gli offset e l'errore su $R_s$ domina a bassa velocità;
 \item \emph{MRAS} \cite{schauder1992}: confronta un modello di tensione e uno di corrente del flusso e adatta la velocità; eredita i limiti del modello di tensione;
-\item \emph{osservatori adattativi di ordine pieno} \cite{kubota1993}: osservatore di Luenberger su correnti e flusso con legge di adattamento della velocità; richiedono un progetto dei guadagni attento in rigenerazione a bassa velocità \cite{hinkkanen2004};
-\item \emph{filtro di Kalman esteso} \cite{kim1994, barut2007}: stima insieme correnti, flusso, velocità e, se serve, coppia di carico; i guadagni seguono dalle covarianze dei disturbi e del rumore di misura, e la coppia di carico stimata riduce il ritardo della stima di velocità nei transitori. Il costo è il calcolo (matrici $6\times6$ a ogni passo) e la taratura di $Q$ e $R$;
+\item \emph{osservatori adattativi di ordine pieno} \cite{kubota1993}: osservatore di Luenberger su correnti e flusso con legge di adattamento della velocità; in rigenerazione a bassa velocità sono instabili se i guadagni sul flusso non sono scelti apposta \cite{hinkkanen2004};
+\item \emph{filtro di Kalman esteso} \cite{kim1994, barut2007}: stima insieme correnti, flusso, velocità e, se serve, coppia di carico; i guadagni seguono dalle covarianze dei disturbi e del rumore di misura, e la coppia di carico stimata riduce il ritardo della stima di velocità nei transitori. Il costo è il calcolo (matrici $6\times6$ a ogni passo) e la taratura di $Q$ e $R$, che decide anche la stabilità in rigenerazione (Sez.~\ref{sec:covarianze});
 \item \emph{iniezione di segnale}: sfrutta salienze; nel motore asincrono ci sono solo quelle da saturazione e da cave, deboli e dipendenti dal carico; è l'unica via per lavorare a lungo a frequenza nulla.
 \end{itemize}
 
-Tutti i metodi basati sul modello hanno lo stesso limite di fondo: a frequenza di statore nulla la macchina non è osservabile dalle grandezze di statore (Sez.~\ref{sec:osservabilita}). Il resto della nota sviluppa l'EKF, che è la scelta del modello inv\_im e quella richiesta.
+Tutti i metodi basati sul modello hanno lo stesso limite di fondo: a frequenza di statore nulla la macchina non è osservabile dalle grandezze di statore (Sez.~\ref{sec:osservabilita}). Il resto della nota sviluppa l'EKF, che è la scelta del modello inv\_im.
 
 % =====================================================================================================
 \section{Filtro di Kalman esteso}
@@ -337,24 +382,45 @@ $y_k = C x_k + v_k$, con $w$ e $v$ rumori bianchi di covarianza $Q$ (per passo) 
 \subsection{Discretizzazione della predizione}
 \label{sec:discretizzazione}
 
-La predizione con Eulero in avanti, $\xh_{k+1|k} = \xh_k + \ts f(\xh_k, u_k)$ e $\Phi_k = I + \ts A(\xh_k)$, è la scelta più comune ed è quella dell'EKF della libreria. Qui non va bene. Il modo del flusso ha nel continuo l'autovalore $\lambda \approx \wb(-\alpha + \jj\omega)$; Eulero lo porta in $1 + \ts\lambda$, il cui modulo è
+La predizione con Eulero in avanti, $\xh_{k+1|k} = \xh_k + \ts f(\xh_k, u_k)$ e $\Phi_k = I + \ts A(\xh_k)$, è la scelta più comune ed era quella della prima versione dell'EKF della libreria. Qui non va bene. Con la corrente imposta, l'equazione del flusso ha nel continuo l'autovalore $\lambda = \wb(-\alpha + \jj\omega)$; Eulero lo porta in $1 + \ts\lambda$, il cui modulo è
 \begin{equation}
 \left|1 + \ts\lambda\right| \approx 1 - \alpha\,\wb\ts + \frac{(\omega\,\wb\ts)^2}{2}.
 \label{eq:eulero}
 \end{equation}
-Lo smorzamento rotorico per passo è $\alpha\wb\ts = \num{8.75e-5}$, mentre il termine di rotazione a velocità nominale vale $(\wb\ts)^2/2 = \num{1.11e-3}$, tredici volte di più: il modo del flusso discreto è instabile sopra
+Lo smorzamento rotorico per passo è $\alpha\wb\ts = \num{8.75e-5}$, mentre il termine di rotazione a velocità nominale vale $(\wb\ts)^2/2 = \num{1.11e-3}$, tredici volte di più. È come se il filtro usasse, al posto di $\alpha$,
 \begin{equation}
-\omega > \sqrt{\frac{2\alpha}{\wb\ts}} = \num{0.281}\pu .
+\alpha_{eq} = \alpha - \frac{\omega^2\,\wb\ts}{2},
 \label{eq:wcrit}
 \end{equation}
-Il fenomeno è lo stesso del termine risonante discretizzato con Eulero nella nota sul grid-forming \cite{pwrgfm}: con una costante di tempo lunga ($\taur = \SI{1.43}{s}$) basta una rotazione di \SI{2.7}{\degree} per passo per superare lo smorzamento. Sul modello elettrico completo ($4\times4$) a velocità e coppia nominali il massimo modulo degli autovalori vale \num{1.000419} con Eulero contro \num{0.999310} esatto. Il filtro corregge la divergenza con le innovazioni di corrente, ma lo fa spostando lo stato: in simulazione (Sez.~\ref{sec:r1}) la stima dell'angolo a velocità nominale ha \SI{-18.35}{\degree} di errore e la velocità \num{-0.035} pu.
+che si annulla a $\omega = \sqrt{2\alpha/(\wb\ts)} = \num{\val{euW}}$ pu e oltre diventa negativo: il flusso predetto, da solo, cresce a ogni passo. Il fenomeno è lo stesso del termine risonante discretizzato con Eulero nella nota sul grid-forming \cite{pwrgfm}: con una costante di tempo lunga ($\taur = \SI{1.43}{s}$) basta una rotazione di \SI{0.76}{\degree} per passo per annullare lo smorzamento, e a velocità nominale la rotazione è di \SI{2.7}{\degree}. Nel modello elettrico completo ($4\times4$) la reazione della corrente di statore aggiunge smorzamento e il limite di stabilità sale a \num{\val{euWfull}} pu; a velocità nominale il massimo modulo degli autovalori è \num{\val{euEig}} con Eulero contro \num{\val{exEig}} esatto.
 
-La predizione di Taylor al secondo ordine risolve il problema con poco calcolo in più:
+L'errore non comincia a una soglia: $\alpha_{eq}$ è sbagliato a ogni velocità e il filtro compensa con le innovazioni di corrente, spostando lo stato. Di quanto, dipende dalla fiducia data all'equazione del flusso (Fig.~\ref{fig:eulero}). Con la covarianza del flusso della Rev.~00, $\Qpsi = \num{e-10}$ per passo, a coppia nominale l'angolo ha già \SI{\val{eoBang}}{\degree} di errore a \num{0.1} pu di velocità e arriva a \SI{\val{eoAang}}{\degree} a velocità nominale, dove il flusso stimato è \num{\val{eoAflux}} volte quello vero. Con il valore proposto in questa revisione, $\num{e-7}$ (Sez.~\ref{sec:covarianze}), l'angolo resta entro circa \SI{0.3}{\degree}, ma a velocità nominale il flusso è ancora sovrastimato dell'\SI{8}{\percent} e la velocità sbaglia di \num{\val{enAerr}} pu.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.9cm}, frame, width=0.485\linewidth, height=6.4cm, xmin=0, xmax=1.05, xtick={0,0.2,...,1},
+	minor x tick num=1, xlabel={velocità [pu]}, table/x=w]
+\nextgroupplot[ymin=-20, ymax=3, ytick={-20,-15,...,0}, minor y tick num=4, ylabel={errore d'angolo [\si{\degree}]}]
+	\addplot[ln, sqo] table[y=ao] {figures/euler.dat};
+	\addplot[ln, circo] table[y=an] {figures/euler.dat};
+	\addplot[ln, circf] table[y=at] {figures/euler.dat};
+\nextgroupplot[ymin=0.9, ymax=1.8, ytick={1,1.2,...,1.8}, minor y tick num=1, ylabel={flusso stimato / vero}, legend pos=north west]
+	\addplot[ln, sqo] table[y=ro] {figures/euler.dat}; \addlegendentry{Eulero, $\Qpsi = \num{e-10}$}
+	\addplot[ln, circo] table[y=rn] {figures/euler.dat}; \addlegendentry{Eulero, $\Qpsi = \num{e-7}$}
+	\addplot[ln, circf] table[y=rt] {figures/euler.dat}; \addlegendentry{secondo ordine}
+\end{groupplot}
+\end{tikzpicture}
+\caption{Errore sistematico dell'EKF con la predizione di Eulero, a coppia nominale, in funzione della velocità: angolo del flusso e rapporto fra flusso stimato e vero. Filtro in anello aperto sui dati del controllo con encoder. Con la predizione al secondo ordine il risultato è lo stesso per i due valori di $\Qpsi$.}
+\label{fig:eulero}
+\end{figure}
+
+La predizione di Taylor al secondo ordine toglie l'errore con poco calcolo in più:
 \begin{equation}
 \xh_{k+1|k} = \xh_k + \ts f(\xh_k,u_k) + \frac{\ts^2}{2}\,A(\xh_k)\,f(\xh_k,u_k), \qquad \Phi_k = I + \ts A(\xh_k) + \frac{\ts^2}{2}A(\xh_k)^2.
 \label{eq:taylor2}
 \end{equation}
-Il massimo modulo degli autovalori diventa \num{0.999289}, praticamente quello esatto, e l'errore della \eqref{eq:eulero} scende all'ordine $(\omega\wb\ts)^4/8 = \num{6e-7}$ per passo. In simulazione serve il secondo ordine nella predizione dello stato; per la covarianza basta $\Phi_k = I + \ts A(\xh_k)$ (stessi risultati in R1 e R2), il che evita il prodotto $A^2$. In alternativa si può ruotare il flusso in modo esatto o integrare con due sotto-passi di Heun; la forma \eqref{eq:taylor2} è la più semplice da scrivere in un blocco MATLAB Function o in C.
+Il massimo modulo degli autovalori diventa \num{\val{taEig}}, praticamente quello esatto. L'errore sul modulo del flusso scende a $(\omega\wb\ts)^4/8 = \num{6e-7}$ per passo; quello sull'angolo, $(\omega\wb\ts)^3/6$ per passo, a velocità nominale vale \num{\val{raPerr}} pu sulla velocità stimata, ed è il residuo che si legge nelle prove. Il secondo ordine serve nella predizione dello stato; per la covarianza basta $\Phi_k = I + \ts A(\xh_k)$, con gli stessi risultati in R1 e R2, il che evita il prodotto $A^2$. In alternativa si può ruotare il flusso in modo esatto o integrare con due sotto-passi di Heun; la forma \eqref{eq:taylor2} è la più semplice da scrivere in un blocco MATLAB Function o in C.
 
 \subsection{Algoritmo}
 \label{sec:algoritmo}
@@ -371,27 +437,61 @@ $C$ seleziona le prime due righe, quindi $CPC^T$ è il blocco $2\times2$ in alto
 \label{sec:covarianze}
 
 \begin{itemize}
-\item \emph{Rumore di misura}: con \SI{1}{A} efficace di rumore per fase e il passo di quantizzazione $q = \SI{0.51}{A}$, $R = (\sigma_n^2 + q^2/12)/i_b^2 = \num{3.03e-6}$ pu$^2$ per componente, cioè \SI{1.01}{A} efficaci.
+\item \emph{Rumore di misura}: con \SI{1}{A} efficace di rumore per fase e il passo di quantizzazione $q = \SI{0.51}{A}$, $R = (\sigma_n^2 + q^2/12)/i_b^2 = \num{3.03e-6}$ pu$^2$ per componente, cioè \SI{1.01}{A} efficaci. Con la trasformata di Clarke da due fasi la varianza della componente $\beta$ è $5/3$ di quella della componente $\alpha$: la differenza qui si trascura.
 \item \emph{Correnti}: $Q_i = (\ts\wb\cdot\num{0.02}/\sigma_t)^2 = \num{9.47e-6}$ pu$^2$ per passo, la variazione di corrente prodotta in un passo da un errore di tensione del \SI{2}{\percent} di $u_b$ (tempo morto residuo, caduta sui semiconduttori, quantizzazione della modulazione).
-\item \emph{Flusso}: $Q_\psi = \num{1e-10}$: l'equazione del flusso non ha ingressi incerti oltre ai parametri.
-\item \emph{Velocità e coppia di carico}: $Q_\omega = \num{1e-10}$ e $Q_{T_L} = \num{1e-6}$ per passo. La velocità segue il modello meccanico; la coppia di carico è una passeggiata aleatoria che in \SI{1}{s} (\num{8000} passi) può variare di $\sqrt{\num{8000}\cdot\num{1e-6}} = \num{0.09}$ pu a una deviazione standard. $Q_{T_L}$ è la manopola principale: più grande rende la stima di carico più pronta e più rumorosa.
-\item \emph{Condizioni iniziali}: $\xh_0 = [0,\ 0,\ \num{1e-3},\ 0,\ 0,\ 0]$ e $P_0 = \num{1e-4}\,I$. Con $P_0 = 0$ il filtro parte sicuro di uno stato sbagliato e si affida solo a $Q$ per correggerlo.
-\item \emph{Magnetizzazione}: finché la macchina è ferma e si magnetizza in continua, $\hat\omega$ e $\hat T_L$ sono tenuti a zero con righe e colonne di $P$ nulle; alla partenza della rampa si riparte con $P_{\omega\omega} = P_{T_LT_L} = \num{1e-4}$. Senza questo blocco, in continua la stima dell'angolo deriva perché la velocità non è osservabile.
+\item \emph{Flusso}: $\Qpsi = \num{e-7}$ pu$^2$ per passo, scelta in simulazione (Tab.~\ref{tab:taratura}). Scritta come quella delle correnti, $\Qpsi = (\ts\wb\cdot\num{0.0067})^2$: un errore sulla derivata del flusso pari allo \SI{0.7}{\percent} di $u_b$. Con un altro periodo di controllo si scala quindi con $\ts^2$, come $Q_i$.
+\item \emph{Velocità e coppia di carico}: $Q_\omega = \num{e-10}$ e $Q_{T_L} = \num{e-6}$ per passo. La velocità segue il modello meccanico; la coppia di carico è una passeggiata aleatoria che in \SI{1}{s} (\num{8000} passi) può variare di $\sqrt{\num{8000}\cdot\num{e-6}} = \num{0.09}$ pu a una deviazione standard. $Q_{T_L}$ è il parametro da cui dipende la prontezza: più grande rende la stima di carico più pronta e più rumorosa.
+\item \emph{Condizioni iniziali}: $\xh_0 = [0,\ 0,\ \num{e-3},\ 0,\ 0,\ 0]$ e $P_0 = \num{e-4}\,I$. Con $P_0 = 0$ il filtro parte sicuro di uno stato sbagliato e si affida solo a $Q$ per correggerlo.
+\item \emph{Magnetizzazione}: finché la macchina è ferma e si magnetizza in continua, $\hat\omega$ e $\hat T_L$ sono tenuti a zero con righe e colonne di $P$ nulle; alla partenza della rampa si riparte con $P_{\omega\omega} = P_{T_LT_L} = \num{e-4}$. Senza questo blocco, in continua la stima dell'angolo deriva perché la velocità non è osservabile: in simulazione di meno di \SI{1}{\degree} dopo \SI{1}{s}, ma di \SI{\val{holdB}}{\degree} dopo \SI{20}{s}.
 \end{itemize}
+
+La covarianza del flusso è il punto principale corretto in questa revisione. La Rev.~00 usava \num{e-10}, con l'argomento che l'equazione del flusso non ha ingressi incerti oltre ai parametri. Con un valore così piccolo il filtro considera esatta quell'equazione e corregge il flusso quasi soltanto attraverso la velocità stimata, come un osservatore adattativo senza guadagni sul flusso: è il caso che in rigenerazione a bassa velocità è instabile \cite{hinkkanen2004}. La Tab.~\ref{tab:taratura} lo mostra con la compensazione del tempo morto un po' scarsa: con \num{e-10} e \num{e-9} la macchina si perde già al \SI{95}{\percent}, con \num{e-8} ancora al \SI{90}{\percent}, da \num{e-7} in su tiene sempre. Valori più grandi aggiungono solo rumore. Il prezzo di \num{e-7} è un errore d'angolo più grande in motore a bassa velocità quando la compensazione è imprecisa.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Taratura di $\Qpsi$: rumore sull'angolo stimato (deviazione standard, velocità e coppia nominali) ed effetto di una compensazione del tempo morto scarsa: errore d'angolo [\si{\degree}] / flusso vero [pu] a regime, oppure l'istante in cui l'errore d'angolo supera \SI{60}{\degree} (carico applicato fra 2,5 e \SI{3.5}{s}, prova di \SI{12}{s}).}
+\label{tab:taratura}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & & \multicolumn{2}{c}{$+\SI{5}{\percent}$ della velocità} & \multicolumn{2}{c}{$-\SI{5}{\percent}$, coppia nominale} & $-\SI{20}{\percent}$, nom. \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(l){7-7}
+$\Qpsi$ & rumore [\si{\degree}] & \num{0.23} pu, \SI{90}{\percent} & nominale, \SI{90}{\percent} & \SI{95}{\percent} & \SI{90}{\percent} & \SI{90}{\percent} \\
+\midrule
+\rows{table_tuning}
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Osservabilità}
 \label{sec:osservabilita}
 
 L'osservabilità locale si valuta linearizzando il modello intorno a un regime e scrivendolo nel riferimento sincrono, dove il regime è costante e il sistema linearizzato è tempo-invariante: $A_s = A(x^*) - \omega_s J_r$, con $J_r$ il generatore delle rotazioni sulle componenti vettoriali di corrente e flusso. Con il tempo normalizzato a $\wb$ e gli stati in pu, l'indice è il minimo valore singolare della matrice di osservabilità $\mathcal{O} = [C;\ CA_s;\ \dots;\ CA_s^{n-1}]$.
 
-La Fig.~\ref{fig:osservabilita} lo riporta in funzione della frequenza di statore, per il modello a cinque stati (velocità costante) e per quello a sei (con la meccanica), a coppia nulla e nominale. A frequenza di statore nulla $\sigma_{min}$ è zero (\num{e-20}, il limite numerico): è il risultato noto \cite{ibarra2004} che il motore asincrono non è osservabile dalle grandezze di statore quando il flusso è fermo nel riferimento stazionario. Lontano da zero l'indice cresce circa con il quadrato della frequenza: per il modello a cinque stati a coppia nominale vale \num{1.9e-4} a \SI{0.6}{Hz}, \num{7.2e-3} a \SI{3}{Hz} e \num{6.9e-2} a \SI{9}{Hz}.
+La Fig.~\ref{fig:osservabilita} lo riporta in funzione della frequenza di statore, per il modello a cinque stati (velocità costante) e per quello a sei (con la meccanica), a coppia nulla e nominale. A frequenza di statore nulla $\sigma_{min}$ è zero: il motore asincrono non è osservabile dalle grandezze di statore quando il flusso è fermo nel riferimento stazionario \cite{ibarra2004}. Si vede anche a mano. Con $\omega_s = 0$ il regime è costante e, a velocità costante, per le piccole variazioni vale
+\begin{equation}
+\frac{\dif\,\delta\isv}{\dif t} = \wb\left(-\gamma\,\delta\isv + \beta\,\underline{e}\right), \qquad \frac{\dif\,\underline{e}}{\dif t} = \wb\,(\alpha - \jj\omega)\left(\alpha L_m\,\delta\isv - \underline{e}\right), \qquad \underline{e} = (\alpha - \jj\omega)\,\delta\psv - \jj\psv\,\delta\omega .
+\label{eq:nonosservabile}
+\end{equation}
+La corrente dipende solo da $\underline{e}$, e una variazione di velocità $\delta\omega$ accompagnata da $\delta\psv = \jj\psv\,\delta\omega/(\alpha - \jj\omega)$ ha $\underline{e} = 0$: nella corrente non se ne vede traccia. Con sei stati resta vero, purché il carico cambi quanto la coppia elettromagnetica. Lontano da zero l'indice cresce circa con il quadrato della frequenza: per il modello a cinque stati a coppia nominale vale \num{\val{ob5na}} a \SI{0.6}{Hz}, \num{\val{ob5nb}} a \SI{3}{Hz} e \num{\val{ob5nc}} a \SI{9}{Hz}; con sei stati è più piccolo, fino a circa la metà.
 
-La frequenza di statore è $\omega_s = \omega + \omega_{sl}$: la linea non osservabile nel piano velocità-coppia è $\omega = -\omega_{sl}(T)$, cioè la rigenerazione a bassissima velocità. A coppia 1 pu (\num{1.2} volte la nominale) cade a $\omega = \num{-0.0042}$ pu (\SI{-0.25}{Hz} elettrici, \SI{-5}{rpm}). Le conseguenze pratiche sono due: il funzionamento prolungato vicino a quella linea non è possibile con nessun osservatore basato sul modello, e l'attraversamento (inversione di velocità sotto carico) è possibile solo se rapido e con un modello accurato (Sez.~\ref{sec:r4}).
+La frequenza di statore è $\omega_s = \omega + \omega_{sl}$: la linea non osservabile nel piano velocità-coppia è $\omega = -\omega_{sl}(T)$, cioè la rigenerazione a bassissima velocità. A coppia nominale cade a $\omega = -\num{\val{slip}}$ pu ($-\SI{\val{slipHz}}{Hz}$ elettrici, $-\SI{\val{slipRpm}}{rpm}$). Le conseguenze pratiche sono due: il funzionamento prolungato vicino a quella linea non è possibile con nessun osservatore basato sul modello, e l'attraversamento (inversione di velocità sotto carico) è possibile solo se rapido e con un modello accurato (Sez.~\ref{sec:r4}).
 
-\begin{figure}[htb]
+\begin{figure}[!htb]
 \centering
-\includegraphics[width=0.85\linewidth]{figures/fig_observability.pdf}
-\caption{Minimo valore singolare della matrice di osservabilità del modello linearizzato nel riferimento sincrono, in funzione della frequenza di statore: cinque stati (linea continua) e sei stati (tratteggio), coppia nulla e nominale.}
+\begin{tikzpicture}
+\begin{axis}[frame, width=0.80\linewidth, height=7cm, ymode=log, xmin=-9, xmax=9, xtick={-9,-6,...,9}, minor x tick num=2, ymin=1e-7, ymax=1, xlabel={frequenza di statore [Hz]},
+	ylabel={$\sigma_{min}(\mathcal{O})$}, legend pos=south east, table/x=f]
+	\addplot[ln, forget plot] table[y=a5] {figures/observ.dat}; \addplot[ln, forget plot] table[y=b5] {figures/observ.dat};
+	\addplot[lnd, forget plot] table[y=a6] {figures/observ.dat}; \addplot[lnd, forget plot] table[y=b6] {figures/observ.dat};
+	\addplot[only marks, circf, forget plot] table[y=a5] {figures/observ_sym.dat}; \addplot[only marks, circo, forget plot] table[y=b5] {figures/observ_sym.dat};
+	\addplot[only marks, sqf, forget plot] table[y=a6] {figures/observ_sym.dat}; \addplot[only marks, sqo, forget plot] table[y=b6] {figures/observ_sym.dat};
+	\addlegendimage{ln, circf} \addlegendentry{5 stati, coppia nulla}
+	\addlegendimage{ln, circo} \addlegendentry{5 stati, coppia nominale}
+	\addlegendimage{lnd, sqf} \addlegendentry{6 stati, coppia nulla}
+	\addlegendimage{lnd, sqo} \addlegendentry{6 stati, coppia nominale}
+\end{axis}
+\end{tikzpicture}
+\caption{Minimo valore singolare della matrice di osservabilità del modello linearizzato nel riferimento sincrono, in funzione della frequenza di statore.}
 \label{fig:osservabilita}
 \end{figure}
 
@@ -402,9 +502,9 @@ L'EKF integra la tensione: ogni errore sulla tensione in ingresso diventa un err
 
 \emph{Scala}. La modulazione dei modelli (guadagno $\sqrt3/2$ seguito da \code{sv\_pwm\_process}, che ha come unità $\tfrac23 u_{dc}$) dà $u = u_{dc}/\sqrt3$ per unità di tensione di controllo. In pu di macchina la tensione è quindi $u_{ctrl}\,u_{dc}/(\sqrt3\,u_b)$, con la $u_{dc}$ misurata: \num{1.845}\,$u_{ctrl}$ a \SI{1200}{V}.
 
-\emph{Tempo}. La tensione calcolata al passo $k$ è applicata nell'intervallo $[k+1, k+2]$. L'EKF al passo $k+1$ deve ricevere la tensione applicata in $[k, k+1]$, cioè quella calcolata al passo $k-1$: un ritardo unitario sulla tensione di uscita del regolatore, espressa nel riferimento stazionario con l'angolo anticipato con cui è stata applicata.
+\emph{Tempo}. La tensione calcolata al passo $k$ è applicata nell'intervallo $[k+1, k+2]$. L'EKF al passo $k+1$ deve ricevere la tensione applicata in $[k, k+1]$, cioè quella calcolata al passo $k-1$: due passi di ritardo rispetto al comando calcolato nello stesso passo del filtro, che è \code{n\_delay\_u = 2} nella libreria. La tensione è quella nel riferimento stazionario, con l'angolo anticipato con cui è stata applicata. Un passo in più o in meno a velocità nominale costa circa \SI{3}{\degree} di errore d'angolo.
 
-\emph{Tempo morto}. L'errore medio di tensione per fase è $\Delta v = t_d f_{pwm} u_{dc} = \SI{3}{\micro s}\cdot\SI{4}{kHz}\cdot\SI{1200}{V} = \SI{14.4}{V}$, con il segno opposto alla corrente di fase \cite{pwrdeadtime}. Come vettore vale $\tfrac43\Delta v = \SI{19.2}{V}$, \num{0.051} pu: nove volte la caduta resistiva totale alla corrente nominale e quanto la forza controelettromotrice al \SI{5}{\percent} della velocità. Va compensato in avanti sulla modulazione con il segno delle correnti di riferimento, $\Delta v\,\mathrm{sat}(i_{k,ref}/I_{band})$ per fase con una banda stretta ($I_{band} = \SI{10}{A}$), e l'EKF deve ricevere la tensione del regolatore senza la compensazione, che rappresenta la tensione realmente applicata. La banda va adattata all'ondulazione di corrente e alle capacità dei dispositivi, che a bassa velocità sono di pochi ampere. Quanto deve essere precisa la compensazione lo dicono le prove della Sez.~\ref{sec:sensibilita}: a coppia nominale e \SI{5}{\percent} di velocità serve un errore d'ampiezza entro circa \SI{10}{\percent}. Se non lo si ottiene, la caratteristica dell'inverter si identifica alla messa in servizio \cite{holtz2002b}, oppure si stima in linea l'ampiezza dell'errore di tensione con uno stato aggiuntivo del filtro (Sez.~\ref{sec:aperti}).
+\emph{Tempo morto}. L'errore medio di tensione per fase è $\Delta v = t_d f_{pwm} u_{dc} = \SI{3}{\micro s}\cdot\SI{4}{kHz}\cdot\SI{1200}{V} = \SI{14.4}{V}$, con il segno opposto alla corrente di fase \cite{pwrdeadtime}. Come vettore vale $\tfrac43\Delta v = \SI{19.2}{V}$, \num{0.051} pu: quasi nove volte la caduta $(R_s + R_{Fi})\,i_b$ e quanto la forza controelettromotrice al \SI{5}{\percent} della velocità. Va compensato in avanti sulla modulazione con il segno delle correnti di riferimento, $\Delta v\,\mathrm{sat}(i_{k,ref}/I_{band})$ per fase con una banda stretta ($I_{band} = \SI{10}{A}$), e l'EKF deve ricevere la tensione del regolatore senza la compensazione, che rappresenta la tensione realmente applicata. La banda va adattata all'ondulazione di corrente, che a bassa velocità è di pochi ampere, e alle capacità dei dispositivi. Quanto deve essere precisa la compensazione lo dicono le prove delle Sez.~\ref{sec:limiti} e~\ref{sec:sensibilita}: a coppia nominale e al \SI{5}{\percent} della velocità l'ampiezza deve essere giusta entro il \SI{10}{\percent}. Se non lo si ottiene, la caratteristica dell'inverter si identifica alla messa in servizio \cite{holtz2002b}, oppure si stima in linea l'ampiezza dell'errore di tensione con uno stato aggiuntivo del filtro (Sez.~\ref{sec:aperti}).
 
 % =====================================================================================================
 \section{Prove in simulazione}
@@ -413,25 +513,42 @@ L'EKF integra la tensione: ogni errore sulla tensione in ingresso diventa un err
 \subsection{Modello di simulazione}
 \label{sec:modellosim}
 
-Lo script simula la macchina \eqref{eq:corrente}--\eqref{eq:meccanica} in unità fisiche con l'induttore di uscita (Runge-Kutta del quarto ordine, quattro sotto-passi per periodo di controllo) e il controllo discreto a \SI{8}{kHz}: inverter mediato con ritardo di un periodo più la tenuta, angolo anticipato di $1.5\,\ts\,\omega_\psi$, misura delle correnti di fase con rumore e quantizzazione a \SI{12}{bit}, errore di tempo morto $-\Delta v\,\mathrm{sign}(i)$ per fase e compensazione in avanti. Il controllo è quello della Sez.~\ref{sec:foc} con i guadagni proposti, rampa di velocità filtrata da un secondo ordine a \SI{10}{Hz}, limite di coppia \num{1.35} pu e magnetizzazione con $i_{sx} \le \num{0.8}$ pu nel primo secondo. L'EKF è quello della Sez.~\ref{sec:ekf} con i parametri nominali; nelle prove con errori di parametro cambiano solo quelli della macchina simulata. Il modello mediato non riproduce l'ondulazione di corrente né la dipendenza del tempo morto dalla corrente vicino allo zero: serve a leggere i meccanismi e gli ordini di grandezza, non sostituisce la simulazione Simulink a interruttori.
+Lo script simula la macchina \eqref{eq:corrente}--\eqref{eq:meccanica} in unità fisiche con l'induttore di uscita (Runge-Kutta del quarto ordine, quattro sotto-passi per periodo di controllo) e il controllo discreto a \SI{8}{kHz}: inverter mediato con ritardo di un periodo più la tenuta, angolo anticipato di $\num{1.5}\,\ts\,\omega_\psi$, misura delle correnti di fase con rumore e quantizzazione a \SI{12}{bit}, errore di tempo morto $-\Delta v\,\mathrm{sign}(i)$ per fase e compensazione in avanti. Il controllo è quello della Sez.~\ref{sec:foc} con i guadagni proposti, rampa di velocità filtrata da un secondo ordine a \SI{10}{Hz}, limite di coppia \num{1.35} pu e magnetizzazione con $i_{sx} \le \num{0.8}$ pu nel primo secondo. L'EKF è quello della Sez.~\ref{sec:ekf} con i parametri nominali; nelle prove con errori di parametro cambiano solo quelli della macchina simulata.
 
-Il carico è l'attrito viscoso del modello (\num{0.63} pu di $T_b$ alla velocità sincrona) più una coppia esterna attiva. La coppia nominale vale \num{0.84} pu; con l'attrito, \num{0.2} pu esterni alla velocità nominale danno \num{0.83} pu.
+I casi decisivi sono ripetuti con un ponte a interruttori ideali, con la modulazione centrata e il tempo morto a ogni commutazione (Sez.~\ref{sec:sensibilita}). Nessuno dei due modelli riproduce le capacità dei dispositivi, che a corrente quasi nulla cambiano la forma dell'errore di tempo morto: le prove servono a leggere i meccanismi e gli ordini di grandezza, non sostituiscono la verifica in Simulink e al banco.
+
+Il carico è l'attrito viscoso del modello (\num{0.63} pu di $T_b$ alla velocità sincrona) più una coppia esterna attiva. Con l'attrito, \num{0.2} pu esterni alla velocità nominale danno \num{0.83} pu, cioè circa la coppia nominale (\num{0.84} pu). Gli errori sono sempre stima meno valore vero; l'orientamento si considera perso quando l'errore d'angolo supera \SI{60}{\degree}. Nelle figure la linea è la grandezza vera e i simboli vuoti la stima; le curve nel tempo sono medie su \SI{25}{ms}.
 
 \subsection{R1: stimatori in anello aperto con controllo a encoder}
 \label{sec:r1}
 
-Il controllo usa l'encoder; sugli stessi dati girano in anello aperto l'EKF proposto con la predizione al secondo ordine, lo stesso con Eulero e l'EKF della libreria. Profilo: magnetizzazione per \SI{1}{s}, rampa alla velocità nominale in \SI{1}{s}, coppia esterna \num{0.2} pu a \SI{2.5}{s} (Fig.~\ref{fig:r1}). A velocità e coppia nominali:
+Il controllo usa l'encoder; sugli stessi dati girano in anello aperto l'EKF proposto, lo stesso filtro con la predizione di Eulero e l'EKF della libreria in rev.~00. Profilo: magnetizzazione per \SI{1}{s}, rampa alla velocità nominale in \SI{1}{s}, coppia esterna \num{0.2} pu a \SI{2.5}{s} (Fig.~\ref{fig:r1}). A velocità e coppia nominali:
 \begin{itemize}
-\item EKF proposto, secondo ordine: errore d'angolo \SI{-0.07}{\degree}, errore di velocità \num{-0.0004} pu, coppia di carico stimata \num{0.828} pu contro \num{0.828} reale;
-\item stesso EKF con Eulero: errore d'angolo \SI{-18.35}{\degree}, errore di velocità \num{-0.0349} pu: è l'effetto della \eqref{eq:wcrit};
-\item EKF della libreria, con la tensione nella scala corretta: \SI{4.61}{\degree} di angolo, \num{-0.0132} pu di velocità e modulo del flusso stimato \num{1.162} pu contro \num{1.004} reale; con la scala di tensione di inv\_im (Sez.~\ref{sec:libreria}, fattore \num{0.770}): \SI{2.23}{\degree}, \num{-0.0160} pu, flusso \num{0.872} pu.
+\item EKF proposto: errore d'angolo \SI{\val{raPang}}{\degree}, errore di velocità \num{\val{raPerr}} pu, coppia di carico stimata \num{\val{raPTL}} pu contro \num{\val{raTL}} reale;
+\item stesso EKF con Eulero: con $\Qpsi = \num{e-10}$ l'errore d'angolo è di \SI{\val{raEang}}{\degree} e quello di velocità di \num{\val{raEerr}} pu, con $\Qpsi = \num{e-7}$ di \SI{\val{raFang}}{\degree} e \num{\val{raFerr}} pu: è l'effetto della \eqref{eq:wcrit};
+\item EKF della libreria in rev.~00, con la tensione nella scala corretta: \SI{\val{raLang}}{\degree} di angolo, \num{\val{raLerr}} pu di velocità e modulo del flusso stimato \num{\val{raLpsi}} pu contro \num{\val{raPsi}} reale; con la scala di tensione che aveva in inv\_im, \num{\val{scB}} volte quella vera (Sez.~\ref{sec:libreria}): \SI{\val{raMang}}{\degree}, \num{\val{raMerr}} pu, flusso \num{\val{raMpsi}} pu.
 \end{itemize}
-L'EKF della libreria segue la velocità perché la sua covarianza sulla velocità è grande (la velocità vi si comporta come una passeggiata aleatoria rapida) e assorbe gli errori di modello nel modulo del flusso: con la tensione scalata di \num{0.770} il flusso stimato scende di circa il \SI{25}{\percent}. Nel controllo senza sensore l'anello di flusso porterebbe a 1 il flusso stimato, cioè il flusso vero a circa \num{0.86} pu con la scala corretta e a \num{1.15} pu con quella di inv\_im.
+Il vecchio EKF della libreria seguiva la velocità perché la sua covarianza sulla velocità era grande (la velocità vi si comportava come una passeggiata aleatoria rapida) e assorbiva gli errori di modello nel modulo del flusso. Nel controllo senza sensore l'anello di flusso avrebbe portato a 1 il flusso stimato, cioè il flusso vero a circa \num{0.86} pu con la scala corretta e a \num{1.31} pu con quella di inv\_im.
 
-\begin{figure}[htb]
+\begin{figure}[!htb]
 \centering
-\includegraphics[width=0.85\linewidth]{figures/fig_ekf_openloop.pdf}
-\caption{R1: controllo con encoder, stimatori in anello aperto. Velocità, errore sull'angolo del flusso rotorico, coppia di carico (attrito più coppia esterna) e sua stima.}
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=1 by 3, vertical sep=0.35cm, xticklabels at=edge bottom, xlabels at=edge bottom},
+	frame, width=0.86\linewidth, height=4.6cm, xmin=1, xmax=3.5, xtick={1,1.5,...,3.5}, minor x tick num=4, xlabel={tempo [s]}, table/x=t, legend pos=south east]
+\nextgroupplot[ymin=-0.1, ymax=1.2, ytick={0,0.5,1}, minor y tick num=4, ylabel={velocità [pu]}]
+	\addplot[ln] table[y=w] {figures/r1.dat}; \addlegendentry{vera}
+	\addplot[only marks, circo, every={6}{1}] table[y=wh] {figures/r1.dat}; \addlegendentry{EKF proposto}
+\nextgroupplot[ymin=-35, ymax=15, ytick={-30,-20,-10,0,10}, minor y tick num=1, ylabel={errore d'angolo [\si{\degree}]}, legend columns=3,
+	legend style={at={(0.5,0.03)}, anchor=south, /tikz/every even column/.append style={column sep=10pt}}]
+	\addplot[ln, circf, every={6}{1}] table[y=ap] {figures/r1.dat}; \addlegendentry{EKF proposto}
+	\addplot[ln, sqo, every={6}{3}] table[y=ae] {figures/r1.dat}; \addlegendentry{con Eulero, $\Qpsi = \num{e-10}$}
+	\addplot[ln, trio, every={6}{5}] table[y=al] {figures/r1.dat}; \addlegendentry{libreria, rev.~00}
+\nextgroupplot[ymin=-0.1, ymax=1.1, ytick={0,0.5,1}, minor y tick num=4, ylabel={coppia [pu]}]
+	\addplot[ln] table[y=TL] {figures/r1.dat}; \addlegendentry{carico}
+	\addplot[only marks, circo, every={6}{1}] table[y=TLh] {figures/r1.dat}; \addlegendentry{stima dell'EKF proposto}
+\end{groupplot}
+\end{tikzpicture}
+\caption{R1: controllo con encoder, stimatori in anello aperto. Velocità, errore sull'angolo del flusso rotorico, coppia di carico (attrito più coppia esterna) e sua stima. All'avvio l'errore dell'EKF della libreria esce dalla scala.}
 \label{fig:r1}
 \end{figure}
 
@@ -440,133 +557,249 @@ L'EKF della libreria segue la velocità perché la sua covarianza sulla velocit�
 
 L'EKF proposto chiude l'anello: angolo, flusso e velocità del controllo vengono dal filtro. Profilo: magnetizzazione, rampa alla velocità nominale, coppia nominale, rampa fino al \SI{5}{\percent} della velocità e, da \SI{5.5}{s}, coppia esterna portata da \num{0.2} a \num{0.8} pu in \SI{1}{s} (coppia nominale al \SI{5}{\percent}) (Fig.~\ref{fig:r2}). Gli errori a regime restano piccoli in tutto il campo:
 \begin{itemize}
-\item velocità e coppia nominali: errore di velocità \num{-0.0004} pu, errore d'angolo \SI{-0.07}{\degree}, corrente \SI{400}{A} efficaci;
-\item \SI{5}{\percent} con \num{0.23} pu: errore di velocità meno di \num{1e-4} pu, errore d'angolo \SI{0.01}{\degree};
-\item \SI{5}{\percent} con coppia nominale: errore di velocità \num{-0.0001} pu, errore d'angolo \SI{-0.15}{\degree}, corrente \SI{403}{A} efficaci.
+\item velocità e coppia nominali: errore di velocità \num{\val{rbAerr}} pu, errore d'angolo \SI{\val{rbAang}}{\degree}, corrente \SI{\val{rbAI}}{A} efficaci;
+\item \SI{5}{\percent} con \num{0.23} pu: errore di velocità meno di \num{e-4} pu, errore d'angolo \SI{\val{rbBang}}{\degree};
+\item \SI{5}{\percent} con coppia nominale: errore di velocità meno di \num{e-4} pu, errore d'angolo \SI{\val{rbCang}}{\degree}, corrente \SI{\val{rbCI}}{A} efficaci.
 \end{itemize}
-L'errore massimo di velocità, \num{0.0079} pu, è al gradino di carico alla velocità nominale; l'errore d'angolo non supera \SI{1.2}{\degree} dopo la partenza.
+L'errore massimo di velocità, \num{\val{rbemax}} pu, è al gradino di carico alla velocità nominale; l'errore d'angolo non supera \SI{\val{rbamax}}{\degree} dopo la partenza.
 
-\begin{figure}[htb]
+\begin{figure}[!htb]
 \centering
-\includegraphics[width=0.85\linewidth]{figures/fig_sensorless_run.pdf}
-\caption{R2: controllo senza sensore con l'EKF proposto e parametri nominali. Velocità (riferimento, vera e stimata, con dettaglio al \SI{5}{\percent}), flusso rotorico vero e stimato con l'errore d'angolo, coppia di carico e sua stima, corrente e tensione.}
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 3, horizontal sep=1.8cm, vertical sep=0.35cm, xticklabels at=edge bottom, xlabels at=edge bottom},
+	frame, width=0.495\linewidth, height=5.2cm, xmin=1, xmax=7.5, xtick={1,2,...,7}, minor x tick num=1, xlabel={tempo [s]}, table/x=t, legend pos=south east]
+\nextgroupplot[ymin=-0.1, ymax=1.2, ytick={0,0.5,1}, minor y tick num=4, ylabel={velocità [pu]}]
+	\addplot[lnd] table[y=ref] {figures/r2.dat};
+	\addplot[ln] table[y=w] {figures/r2.dat};
+	\addplot[only marks, circo, every={12}{1}] table[y=wh] {figures/r2.dat};
+\nextgroupplot[ymin=0.01, ymax=0.08, ytick={0.02,0.04,0.06,0.08}, minor y tick num=1, scaled y ticks=false, y tick label style={/pgf/number format/.cd, fixed, fixed zerofill, precision=2}, ylabel={velocità al \SI{5}{\percent} [pu]}, restrict x to domain=4.3:8, legend pos=north west]
+	\addplot[lnd] table[y=ref] {figures/r2.dat}; \addlegendentry{riferimento}
+	\addplot[ln] table[y=w] {figures/r2.dat}; \addlegendentry{vera}
+	\addplot[only marks, circo, every={6}{1}] table[y=wh] {figures/r2.dat}; \addlegendentry{stimata}
+\nextgroupplot[ymin=0.85, ymax=1.1, ytick={0.9,1,1.1}, minor y tick num=4, ylabel={flusso [pu]}]
+	\addplot[ln] table[y=psi] {figures/r2.dat}; \addlegendentry{vero}
+	\addplot[only marks, circo, every={12}{1}] table[y=psih] {figures/r2.dat}; \addlegendentry{stimato}
+\nextgroupplot[ymin=-3, ymax=3, ytick={-2,0,2}, minor y tick num=3, ylabel={errore d'angolo [\si{\degree}]}]
+	\addplot[ln, circf, every={12}{1}] table[y=ang] {figures/r2.dat};
+\nextgroupplot[ymin=-0.1, ymax=1.1, ytick={0,0.5,1}, minor y tick num=4, ylabel={coppia di carico [pu]}]
+	\addplot[ln] table[y=TL] {figures/r2.dat}; \addlegendentry{vera}
+	\addplot[only marks, circo, every={12}{1}] table[y=TLh] {figures/r2.dat}; \addlegendentry{stimata}
+\nextgroupplot[ymin=0, ymax=1.75, ytick={0,0.5,1,1.5}, minor y tick num=4, ylabel={corrente, tensione [pu]}, legend pos=north east]
+	\addplot[ln, trif, every={12}{1}] table[y=i] {figures/r2.dat}; \addlegendentry{$I/I_n$}
+	\addplot[ln, sqo, every={12}{7}] table[y=u] {figures/r2.dat}; \addlegendentry{$\sqrt3\,|u|/u_{dc}$}
+\end{groupplot}
+\end{tikzpicture}
+\caption{R2: controllo senza sensore con l'EKF proposto e parametri nominali. Velocità (a destra il dettaglio al \SI{5}{\percent}), flusso rotorico, errore d'angolo, coppia di carico, corrente di statore e tensione del regolatore.}
 \label{fig:r2}
 \end{figure}
 
-\emph{Senza compensazione del tempo morto} (R2b) alla velocità nominale l'errore d'angolo è ancora piccolo (\SI{-0.91}{\degree}), ma al \SI{5}{\percent} la stima diverge già con \num{0.23} pu: il flusso stimato sale a \num{3.4} pu, la velocità stimata resta vicina al riferimento mentre quella vera scende a \num{-0.17} pu e, con la coppia nominale, la macchina è trascinata indietro dal carico. È il caso tipico di perdita della macchina a bassa velocità.
+\emph{Senza compensazione del tempo morto} (R2b) alla velocità nominale l'errore d'angolo è ancora piccolo (\SI{\val{rbNang}}{\degree}), ma appena la macchina arriva al \SI{5}{\percent} la stima diverge, già con \num{0.23} pu: l'orientamento è perso a \SI{\val{rbNlost}}{s}, il flusso stimato sale oltre \num{4} pu e il carico trascina la macchina all'indietro. È il caso tipico di perdita della macchina a bassa velocità.
+
+\emph{Con la predizione di Eulero nell'anello} l'effetto della Sez.~\ref{sec:discretizzazione} diventa reale. Con $\Qpsi = \num{e-10}$ a velocità nominale il controllo lavora con \SI{\val{rbEang}}{\degree} di errore e flusso vero \num{\val{rbEpsi}} pu, e perde l'orientamento nella rampa di discesa, a \SI{\val{rbElost}}{s}. Con $\Qpsi = \num{e-7}$ il profilo riesce, ma a velocità nominale il flusso vero è \num{\val{rbFApsi}} pu. Il secondo ordine serve quindi in ogni caso.
 
 \subsection{R3: errori di parametro e compensazione imperfetta}
 \label{sec:r3}
 
-Le resistenze di statore e di rotore della macchina sono il \SI{30}{\percent} più alte di quelle del modello (macchina calda) e la compensazione del tempo morto vale il \SI{90}{\percent} (R3) o l'\SI{80}{\percent} (R3b) dell'errore vero (Fig.~\ref{fig:r3}). Alla velocità nominale le due prove sono uguali (errore di velocità \num{0.0008} pu, angolo \SI{-0.17}{\degree}). Al \SI{5}{\percent} con \num{0.23} pu R3 ha \SI{-2.6}{\degree} di errore d'angolo e \num{0.0021} pu di errore di velocità; con la coppia nominale \SI{-0.21}{\degree} e \num{0.0032} pu, con flusso vero \num{0.948} pu. R3b invece perde la macchina durante la rampa di carico al \SI{5}{\percent}: l'errore residuo di tensione (\SI{20}{\percent} di \SI{14.4}{V}, circa \SI{2.9}{V} per fase) sposta la stima di velocità verso l'alto, l'anello di velocità rallenta la macchina vera, la frequenza di statore si avvicina a zero e il filtro perde osservabilità.
+Le resistenze di statore e di rotore della macchina sono il \SI{30}{\percent} più alte di quelle del modello (macchina calda) e la compensazione del tempo morto vale il \SI{90}{\percent} (R3) o l'\SI{80}{\percent} (R3b) dell'errore vero (Fig.~\ref{fig:r3}). Alla velocità nominale le due prove sono quasi uguali (errore di velocità \num{\val{rcAerr}} e \num{\val{rderr}} pu, angolo \SI{\val{rcAang}}{\degree} e \SI{\val{rdang}}{\degree}). Al \SI{5}{\percent} con \num{0.23} pu R3 ha \SI{\val{rcBang}}{\degree} di errore d'angolo; con la coppia nominale \SI{\val{rcCang}}{\degree}, \num{\val{rcCerr}} pu di errore di velocità e flusso vero \num{\val{rcCpsi}} pu, con il \SI{5}{\percent} di corrente in più rispetto a R2. R3b invece perde la macchina durante la rampa di carico al \SI{5}{\percent}, a \SI{\val{rdlost}}{s}: l'errore residuo di tensione (\SI{20}{\percent} di \SI{14.4}{V}, circa \SI{2.9}{V} per fase) sposta la stima di velocità verso l'alto, l'anello di velocità rallenta la macchina vera, la frequenza di statore si avvicina a zero e il filtro perde osservabilità.
 
-\begin{figure}[htb]
+\begin{figure}[!htb]
 \centering
-\includegraphics[width=0.85\linewidth]{figures/fig_sensitivity.pdf}
-\caption{R3: resistenze di statore e di rotore della macchina +\SI{30}{\percent}, compensazione del tempo morto al \SI{90}{\percent} (blu) e all'\SI{80}{\percent} (rosso). Velocità vera e stimata, errore d'angolo, flusso vero e stimato; in grigio la rampa di carico al \SI{5}{\percent}.}
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=1 by 3, vertical sep=0.35cm, xticklabels at=edge bottom, xlabels at=edge bottom},
+	frame, width=0.86\linewidth, height=4.6cm, xmin=4, xmax=10, xtick={4,5,...,10}, minor x tick num=4, xlabel={tempo [s]}, table/x=t, legend pos=north east]
+\nextgroupplot[ymin=-0.05, ymax=0.15, ytick={-0.05,0,0.05,0.1,0.15}, scaled y ticks=false, y tick label style={/pgf/number format/.cd, fixed, fixed zerofill, precision=2}, ylabel={velocità [pu]}, legend columns=2, legend style={/tikz/every even column/.append style={column sep=10pt}}]
+	\addplot[ln] table[y=w] {figures/r3.dat}; \addlegendentry{vera}
+	\addplot[only marks, circo, every={10}{1}] table[y=wh] {figures/r3.dat}; \addlegendentry{stimata, \SI{90}{\percent}}
+	\addplot[lnd] table[y=w] {figures/r3b.dat}; \addlegendentry{vera}
+	\addplot[only marks, sqo, every={10}{6}] table[y=wh] {figures/r3b.dat}; \addlegendentry{stimata, \SI{80}{\percent}}
+\nextgroupplot[ymin=-15, ymax=45, ytick={-15,0,15,30,45}, minor y tick num=2, ylabel={errore d'angolo [\si{\degree}]}]
+	\addplot[ln, circf, every={10}{1}] table[y=ang] {figures/r3.dat}; \addlegendentry{compensazione al \SI{90}{\percent}}
+	\addplot[lnd, sqf, every={10}{6}] table[y=ang] {figures/r3b.dat}; \addlegendentry{compensazione all'\SI{80}{\percent}}
+\nextgroupplot[ymin=0.5, ymax=1.2, ytick={0.6,0.8,1,1.2}, minor y tick num=1, ylabel={flusso [pu]}, legend pos=south east]
+	\addplot[ln] table[y=psi] {figures/r3.dat}; \addlegendentry{vero}
+	\addplot[only marks, circo, every={10}{1}] table[y=psih] {figures/r3.dat}; \addlegendentry{stimato}
+	\addplot[lnd] table[y=psi] {figures/r3b.dat};
+	\addplot[only marks, sqo, every={10}{6}] table[y=psih] {figures/r3b.dat};
+\end{groupplot}
+\end{tikzpicture}
+\caption{R3: resistenze di statore e di rotore della macchina $+\SI{30}{\percent}$, compensazione del tempo morto al \SI{90}{\percent} (linea continua, cerchi) e all'\SI{80}{\percent} (tratteggio, quadrati). La discesa finisce a \SI{4.5}{s}, la rampa di carico al \SI{5}{\percent} va da 5,5 a \SI{6.5}{s}.}
 \label{fig:r3}
 \end{figure}
 
-\subsection{R4: inversione lenta attraverso la velocità nulla}
+\subsection{R4: inversione attraverso la velocità nulla e rigenerazione}
 \label{sec:r4}
 
-Con una coppia esterna attiva di \num{0.2} pu il riferimento passa da $+\SI{5}{\percent}$ a $-\SI{5}{\percent}$ in \SI{2}{s}; la frequenza di statore attraversa lo zero intorno a \SI{3.5}{s} e da lì la macchina rigenera (Fig.~\ref{fig:r4}). Con i parametri nominali l'attraversamento costa un errore d'angolo massimo di \SI{17.7}{\degree} e a $-\SI{5}{\percent}$ resta un errore di \SI{4.5}{\degree} con il flusso vero a \num{0.925} pu. Senza tempo morto, oppure con la banda della compensazione ridotta a \SI{3}{A} (aderente al segno ideale dell'errore nel modello mediato), lo stesso profilo dà al massimo \SI{2.9}{\degree} e \SI{3.2}{\degree} in tutto il transitorio, e meno di \SI{0.1}{\degree} a $-\SI{5}{\percent}$: l'errore viene dalla forma della compensazione vicino agli zeri delle correnti di fase, che in rigenerazione a bassa velocità pesa di più. Nel convertitore reale la forma giusta è quella della caratteristica misurata dell'inverter \cite{holtz2002b}. Con gli errori di R3 (compensazione al \SI{90}{\percent}) l'errore d'angolo arriva a \SI{34}{\degree} e a $-\SI{5}{\percent}$ vale \SI{9.7}{\degree}. L'attraversamento lento sotto carico è quindi il caso limite del sistema: si fa, ma con margini piccoli.
+Con una coppia esterna attiva di \num{0.2} pu il riferimento passa da $+\SI{5}{\percent}$ a $-\SI{5}{\percent}$ in \SI{2}{s}; la frequenza di statore attraversa lo zero a \SI{\val{rzero}}{s} e da lì la macchina rigenera (Fig.~\ref{fig:r4}). La prova dura fino a \SI{12}{s}, perché in rigenerazione la stima può divergere lentamente.
 
-\begin{figure}[htb]
+Con $\Qpsi = \num{e-7}$ l'attraversamento costa un errore d'angolo massimo di \SI{\val{reamax}}{\degree} con i parametri nominali e di \SI{\val{rfamax}}{\degree} con gli errori di R3 (resistenze $+\SI{30}{\percent}$, compensazione al \SI{90}{\percent}). Poi la stima si assesta: a $-\SI{5}{\percent}$ l'errore è di \SI{\val{reLang}}{\degree} nel primo caso e di \SI{\val{rfLang}}{\degree} nel secondo, con il flusso vero a \num{\val{rfLpsi}} pu, e lì resta.
+
+Con $\Qpsi = \num{e-10}$ e i parametri nominali il picco è più basso (\SI{\val{reOamax}}{\degree}) ma il recupero dura secondi: fra 5,5 e \SI{6}{s} l'errore è ancora di \SI{\val{reOSang}}{\degree}. Con gli errori di R3 il recupero non c'è: in rigenerazione l'errore d'angolo cresce piano, toglie corrente magnetizzante e il flusso vero scende mentre quello stimato resta a 1; lo scorrimento aumenta, l'errore cresce ancora e a \SI{\val{rfOlost}}{s} la macchina è persa. A \SI{6}{s}, dove si fermava la prova della Rev.~00, l'errore è di circa \SI{10}{\degree} e sembra assestato.
+
+Il picco durante l'attraversamento con i parametri nominali viene dalla forma della compensazione vicino agli zeri delle correnti di fase, che a frequenza quasi nulla durano a lungo: senza tempo morto, o con la banda ridotta a \SI{3}{A} (aderente al segno ideale dell'errore nel modello mediato), lo stesso profilo resta entro \SI{\val{reSamax}}{\degree}. Nel convertitore reale la forma giusta è quella della caratteristica misurata dell'inverter \cite{holtz2002b}.
+
+\begin{figure}[!htb]
 \centering
-\includegraphics[width=0.85\linewidth]{figures/fig_reversal.pdf}
-\caption{R4: inversione lenta da $+\SI{5}{\percent}$ a $-\SI{5}{\percent}$ con coppia attiva di \num{0.2} pu, parametri nominali (blu) e con gli errori di R3 (rosso). In grigio l'intervallo in cui la frequenza di statore attraversa lo zero.}
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 2, horizontal sep=0.5cm, vertical sep=0.35cm, xticklabels at=edge bottom, xlabels at=edge bottom, yticklabels at=edge left, ylabels at=edge left},
+	frame, width=0.515\linewidth, height=5.6cm, xmin=1.5, xmax=12, xtick={2,4,...,12}, minor x tick num=1, xlabel={tempo [s]}, table/x=t]
+\nextgroupplot[title={$\Qpsi = \num{e-10}$ (Rev.~00)}, ymin=-0.1, ymax=0.08, ytick={-0.1,-0.05,0,0.05}, minor y tick num=4, scaled y ticks=false, y tick label style={/pgf/number format/.cd, fixed, fixed zerofill, precision=2}, ylabel={velocità vera [pu]}]
+	\addplot[ln, circo, every={12}{1}] table[y=w] {figures/r4no.dat};
+	\addplot[ln, sqf, every={12}{7}] table[y=w] {figures/r4eo.dat};
+	\draw[lnt] (axis cs:\val{rzero},-0.1) -- (axis cs:\val{rzero},0.08);
+\nextgroupplot[title={$\Qpsi = \num{e-7}$}, ymin=-0.1, ymax=0.08, ytick={-0.1,-0.05,0,0.05}, minor y tick num=4, scaled y ticks=false, legend pos=north east]
+	\addplot[ln, circo, every={12}{1}] table[y=w] {figures/r4n.dat}; \addlegendentry{parametri nominali}
+	\addplot[ln, sqf, every={12}{7}] table[y=w] {figures/r4e.dat}; \addlegendentry{errori di R3}
+	\draw[lnt] (axis cs:\val{rzero},-0.1) -- (axis cs:\val{rzero},0.08);
+\nextgroupplot[ymin=-15, ymax=60, ytick={0,20,40,60}, minor y tick num=3, ylabel={errore d'angolo [\si{\degree}]}]
+	\addplot[ln, circo, every={12}{1}] table[y=ang] {figures/r4no.dat};
+	\addplot[ln, sqf, every={12}{7}] table[y=ang] {figures/r4eo.dat};
+	\draw[lnt] (axis cs:\val{rzero},-15) -- (axis cs:\val{rzero},60);
+	\node[font=\footnotesize, anchor=west] at (axis cs:7.5,50) {persa a \SI{\val{rfOlost}}{s}};
+\nextgroupplot[ymin=-15, ymax=60, ytick={0,20,40,60}, minor y tick num=3]
+	\addplot[ln, circo, every={12}{1}] table[y=ang] {figures/r4n.dat};
+	\addplot[ln, sqf, every={12}{7}] table[y=ang] {figures/r4e.dat};
+	\draw[lnt] (axis cs:\val{rzero},-15) -- (axis cs:\val{rzero},60);
+\end{groupplot}
+\end{tikzpicture}
+\caption{R4: inversione da $+\SI{5}{\percent}$ a $-\SI{5}{\percent}$ con coppia attiva di \num{0.2} pu, per i due valori di $\Qpsi$, con i parametri nominali e con gli errori di R3. La linea punteggiata è l'istante in cui la frequenza di statore passa per zero.}
 \label{fig:r4}
 \end{figure}
 
-\subsection{Sensibilità al 5\,\% della velocità}
+Gli stessi errori di R3 dicono quanto conta la rapidità. Da $+\SI{5}{\percent}$ a $-\SI{5}{\percent}$ in \SI{0.5}{s} l'inversione riesce fino a \num{0.8} pu di coppia esterna, con un errore massimo di \SI{\val{revBbamax}}{\degree}; in \SI{2}{s} riesce fino a \num{0.5} pu (\SI{\val{revAbamax}}{\degree}) e si perde con \num{0.8} pu. Fermarsi sotto carico non è possibile: con \num{0.2} pu la macchina resta agganciata per i \SI{9}{s} della prova, con \SI{\val{stopaamax}}{\degree} di errore, ma con \num{0.5} pu si perde \SI{1.6}{s} dopo l'arresto e con \num{0.8} pu dopo \SI{0.3}{s}.
+
+\subsection{Quanto deve essere precisa la compensazione}
+\label{sec:limiti}
+
+La Fig.~\ref{fig:mappa} riporta, a coppia nominale e velocità costante, per quali ampiezze della compensazione la macchina tiene, con tutti gli altri parametri esatti. Con $\Qpsi = \num{e-10}$ in rigenerazione fra $-\SI{20}{\percent}$ e $-\SI{3}{\percent}$ della velocità basta scendere al \SI{95}{\percent} per perderla, mentre una compensazione abbondante, fino al \SI{120}{\percent}, non fa danni. Il residuo è infatti in fase con la corrente, come la caduta su una resistenza: una compensazione scarsa equivale a una resistenza di statore più alta di quella del modello, ed è questo il verso che in rigenerazione destabilizza la stima. Con $\Qpsi = \num{e-7}$ la macchina tiene dal \SI{70}{\percent} al \SI{130}{\percent} a tutte le velocità di rigenerazione provate tranne $-\SI{3}{\percent}$, dove il limite inferiore è l'\SI{85}{\percent}.
+
+In motore i due valori di $\Qpsi$ danno limiti simili, perché lì si perde la macchina per un'altra via, quella di R3b: al \SI{5}{\percent} della velocità la macchina tiene dal \SI{90}{\percent} al \SI{110}{\percent} con \num{e-10} e dal \SI{90}{\percent} al \SI{115}{\percent} con \num{e-7}; al \SI{3}{\percent} il \SI{95}{\percent} non basta già più.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=0.5cm, yticklabels at=edge left, ylabels at=edge left}, frame, width=0.525\linewidth, height=7.2cm,
+	xmin=0.3, xmax=10.7, xtick={1,...,10}, xticklabels={$-30$,$-20$,$-10$,$-5$,$-3$,$3$,$5$,$10$,$20$,$30$}, x tick label style={font=\scriptsize}, xlabel={velocità [\si{\percent}]}, xtick pos=both,
+	ymin=64, ymax=136, ytick={70,80,...,130}, minor y tick num=1, ylabel={ampiezza della compensazione [\si{\percent}]},
+	scatter/classes={o={mark=*, mark size=1.9pt, draw=black, fill=black}, x={mark=*, mark size=1.9pt, draw=black, fill=white}}]
+\nextgroupplot[title={$\Qpsi = \num{e-10}$ (Rev.~00)}]
+	\addplot[scatter, only marks, scatter src=explicit symbolic, line width=0.6pt] table[x=w, y=c, meta=s] {figures/map_o.dat};
+	\draw[lnt] (axis cs:5.5,64) -- (axis cs:5.5,136);
+\nextgroupplot[title={$\Qpsi = \num{e-7}$}]
+	\addplot[scatter, only marks, scatter src=explicit symbolic, line width=0.6pt] table[x=w, y=c, meta=s] {figures/map_n.dat};
+	\draw[lnt] (axis cs:5.5,64) -- (axis cs:5.5,136);
+\end{groupplot}
+\end{tikzpicture}
+\caption{Coppia nominale a velocità costante: la macchina tiene (simboli pieni) o si perde (simboli vuoti) secondo l'ampiezza della compensazione del tempo morto. A velocità negativa la macchina rigenera.}
+\label{fig:mappa}
+\end{figure}
+
+\subsection{Sensibilità a regime}
 \label{sec:sensibilita}
 
-La Tab.~\ref{tab:sensibilita} riporta errore di velocità ed errore d'angolo al \SI{5}{\percent} della velocità con un solo errore per volta: magnetizzazione, \SI{5}{\percent} di velocità, \num{0.2} pu di coppia esterna (\num{0.23} pu con l'attrito) e poi rampa fino alla coppia nominale.
+La Tab.~\ref{tab:sensibilita} riporta gli errori a regime al \SI{5}{\percent} della velocità, in motore e in rigenerazione, con un solo errore per volta. Sono medie fra 11 e \SI{12}{s}, a transitorio esaurito.
 
-\begin{table}[H]
+\begin{table}[!htb]
 \centering\small
-\begin{tabular}{@{}lcccc@{}}
+\caption{Sensibilità al \SI{5}{\percent} della velocità con $\Qpsi = \num{e-7}$: errore della stima di velocità [pu], errore d'angolo [\si{\degree}] e flusso vero [pu] a regime, un errore per volta. Nei casi persi l'istante è quello in cui l'errore d'angolo supera \SI{60}{\degree}.}
+\label{tab:sensibilita}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}l *{3}{rrr}@{}}
 \toprule
- & \multicolumn{2}{c}{Coppia \num{0.23} pu} & \multicolumn{2}{c}{Coppia nominale \num{0.83} pu} \\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}
-Errore & velocità [pu] & angolo [\si{\degree}] & velocità [pu] & angolo [\si{\degree}] \\
+ & \multicolumn{3}{c}{$+\SI{5}{\percent}$, \num{0.23} pu} & \multicolumn{3}{c}{$+\SI{5}{\percent}$, coppia nominale} & \multicolumn{3}{c}{$-\SI{5}{\percent}$, coppia nominale} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-10}
+Errore & vel. & angolo & flusso & vel. & angolo & flusso & vel. & angolo & flusso \\
 \midrule
-nominale & \num{0.0000} & \num{-0.05} & \num{-0.0001} & \num{-0.06} \\
-compensazione del tempo morto all'\SI{85}{\percent} & \num{0.0019} & \num{-4.29} & \num{0.0026} & \num{0.05} \\
-compensazione al \SI{90}{\percent} & \num{0.0014} & \num{-2.58} & \num{0.0022} & \num{0.84} \\
-compensazione al \SI{110}{\percent} & \num{-0.0031} & \num{-0.35} & \num{-0.0025} & \num{-1.43} \\
-compensazione al \SI{115}{\percent} & \num{-0.0063} & \num{-3.87} & \multicolumn{2}{c}{perso (macchina ferma, flusso \num{1.50} pu)} \\
-banda della compensazione \SI{29}{A} & \num{0.0000} & \num{-0.06} & \num{0.0000} & \num{0.09} \\
-$R_s$ $+\SI{30}{\percent}$ & \num{0.0002} & \num{-0.19} & \num{0.0004} & \num{0.26} \\
-$R_s$ $-\SI{30}{\percent}$ & \num{-0.0002} & \num{0.10} & \num{-0.0005} & \num{-0.31} \\
-$R_r$ $+\SI{30}{\percent}$ & \num{0.0004} & \num{0.20} & \num{0.0010} & \num{0.01} \\
-$R_r$ $-\SI{30}{\percent}$ & \num{-0.0028} & \num{-3.90} & \num{-0.0012} & \num{-0.28} \\
-$L_m$ $-\SI{10}{\percent}$ & \num{-0.0036} & \num{-6.10} & \num{-0.0015} & \num{-2.53} \\
-$L_m$ $+\SI{10}{\percent}$ & \num{0.0016} & \num{2.35} & \num{0.0014} & \num{2.31} \\
+\rows{table_sensitivity}
 \bottomrule
 \end{tabular}
-\caption{Sensibilità al \SI{5}{\percent} della velocità: errore della stima di velocità ed errore sull'angolo del flusso a regime, un errore per volta. ``perso'' indica che la stima diverge e il carico trascina la macchina.}
-\label{tab:sensibilita}
 \end{table}
 
-Le resistenze pesano poco: con il \SI{30}{\percent} di errore su $R_s$ l'angolo resta entro \SI{0.31}{\degree}, su $R_r$ entro \SI{0.20}{\degree} con $R_r$ più alta e \SI{3.9}{\degree} con $R_r$ più bassa a coppia ridotta. Un errore del \SI{30}{\percent} su $R_s$ vale \num{0.0009} pu, un decimo della resistenza $\Rp$ vista dall'inverter, e alla corrente nominale sposta la tensione di \num{0.0009} pu contro \num{0.05} pu di forza controelettromotrice al \SI{5}{\percent}. Il residuo del tempo morto con la compensazione all'\SI{85}{\percent} vale invece $\num{0.15}\cdot\num{0.051} = \num{0.0077}$ pu, otto volte di più. Pesano quindi soprattutto il tempo morto e $L_m$ (saturazione: \SI{10}{\percent} di errore danno fino a \SI{6.1}{\degree}). L'ampiezza della compensazione deve stare fra l'\SI{85}{\percent} e il \SI{110}{\percent} dell'errore vero, cioè entro circa \SI{2}{V} per fase su \SI{14.4}{V}: al \SI{115}{\percent} il controllo si blocca con la macchina ferma e il flusso a \num{1.5} pu, all'\SI{80}{\percent} con le resistenze calde perde la macchina (R3b). Una banda della compensazione più larga (\SI{29}{A} invece di \SI{10}{A}) non cambia il funzionamento in motore; in rigenerazione la forma della compensazione vicino agli zeri delle correnti conta di più (Sez.~\ref{sec:r4}).
+Le resistenze e $L_m$ pesano poco: il \SI{30}{\percent} su $R_s$ o su $R_r$ e il \SI{10}{\percent} su $L_m$ spostano l'angolo di meno di \SI{1}{\degree}. Un errore del \SI{30}{\percent} su $R_s$ alla corrente nominale sposta la tensione di \num{0.0009} pu, contro \num{0.05} pu di forza controelettromotrice al \SI{5}{\percent} della velocità; il residuo del tempo morto con la compensazione al \SI{90}{\percent} vale invece $\num{0.1}\cdot\num{0.051} = \num{0.0051}$ pu, oltre cinque volte di più. Conta quindi soprattutto l'ampiezza della compensazione: entro il \SI{10}{\percent}, cioè \SI{1.4}{V} per fase su \SI{14.4}{V}, l'angolo resta entro \SI{5}{\degree} e il flusso entro l'\SI{8}{\percent}.
 
-\clearpage
+L'inerzia del filtro è quella del solo motore, mentre quella vera comprende il carico. A regime non conta; nei transitori, con un'inerzia vera da metà a quattro volte quella del filtro, la macchina tiene in R2 e in R4, sia con i parametri nominali sia con gli errori di R3. L'errore d'angolo massimo è di \SI{\val{jaAamax}}{\degree} in R2 e di \SI{\val{jaCamax}}{\degree} in R4, \SI{\val{jaBamax}}{\degree} e \SI{\val{jaDamax}}{\degree} con gli errori di R3.
+
+La Tab.~\ref{tab:interruttori} ripete i casi più importanti con il ponte a interruttori e il tempo morto a ogni commutazione: il modello mediato dà gli stessi risultati.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Inverter mediato e ponte a interruttori ideali con tempo morto di \SI{3}{\micro s}: errore di velocità [pu], errore d'angolo [\si{\degree}] e flusso vero [pu] a regime, $\Qpsi = \num{e-7}$.}
+\label{tab:interruttori}
+\begin{tabular}{@{}l *{2}{rrr}@{}}
+\toprule
+ & \multicolumn{3}{c}{mediato} & \multicolumn{3}{c}{a interruttori} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Caso & vel. & angolo & flusso & vel. & angolo & flusso \\
+\midrule
+\rows{table_switched}
+\bottomrule
+\end{tabular}
+\end{table}
+
 % =====================================================================================================
-\section{Revisione dell'EKF della libreria}
+\section{L'EKF della libreria}
 \label{sec:libreria}
 
-L'EKF di inv\_im è il blocco \code{ekf/extended\_kalman\_observer} di \code{inv\_im\_param.slx}, configurato da \code{ekf\_im\_setup} con $\alpha$, $\beta$, $\gamma$, $\sigma$, $\mu$, $L_m$, $J_{m,norm}$ e $\ts$ di \code{im\_setup}. Lo stato è lo stesso della Sez.~\ref{sec:stato}; la Jacobiana è scritta come $A(x) = A_1 + A_2 x_1 + A_3 x_2 + A_4 x_3 + A_5 x_4 + A_6 x_5$ e la predizione come $\xh_{k+1|k} = A_d(\xh_k)\,\xh_k + \ts\wb B u_k$. La Tab.~\ref{tab:libreria} riassume le differenze rispetto al modello corretto; le prime cinque sono errori, le altre scelte da rivedere.
+L'EKF di inv\_im è il blocco \code{ekf/extended\_kalman\_observer} di \code{inv\_im\_param.slx}, configurato dalla classe \code{ekf\_im\_setup}. La Rev.~00 di questa nota aveva trovato otto differenze rispetto al modello corretto (Tab.~\ref{tab:libreria}): le prime cinque erano errori, le altre scelte da rivedere. A novembre 2026 sono state corrette tutte nella classe (rev.~01), nella funzione \code{ekf\_im\_step} e nell'inizializzazione di inv\_im: il filtro di oggi è quello della Sez.~\ref{sec:ekf} e dell'Appendice~\ref{app:pseudocodice}. La tabella resta per leggere i risultati ottenuti prima.
 
-\begin{table}[H]
+\begin{table}[!htb]
 \centering\small
-\begin{tabular}{@{}R{0.6cm}R{6.6cm}R{8.3cm}@{}}
+\caption{EKF della libreria: errori della rev.~00, effetto e correzione nella rev.~01 (\code{ekf\_im\_setup}, \code{ekf\_im\_step}, \code{init\_model.m} di inv\_im).}
+\label{tab:libreria}
+\begin{tabular}{@{}R{0.35cm}R{5.0cm}R{5.9cm}R{4.3cm}@{}}
 \toprule
-& \textbf{Implementazione della libreria} & \textbf{Effetto e correzione} \\
+& \textbf{Libreria, rev.~00} & \textbf{Effetto} & \textbf{Libreria, rev.~01} \\
 \midrule
-1 & Riga meccanica con $\mu = L_m/(J_{m,norm}L_r)$ e $1/J_{m,norm}$, moltiplicata per $\ts\wb$; $J_{m,norm} = \tfrac12 J\omega_{mb}/T_{nom} = \SI{0.1437}{s}$ & Nel tempo normalizzato il coefficiente corretto è $\kr/(\taum\wb)$ con $\taum = J\omega_{mb}/T_b = \SI{0.2411}{s}$: il guadagno della coppia è $\taum\wb/J_{m,norm} = \num{632}$ volte troppo alto, quello di $T_L$ anche. Usare $\taum$ in secondi senza $\wb$, con la base di coppia $T_b$ \\
-2 & Predizione $A_d(\xh)\,\xh$, cioè Jacobiana per stato & I termini bilineari ($\omega\psi$, $\psi i$) compaiono due volte. Nelle righe elettriche il termine $A_6 x_5$ è scalato per $\ts$ invece che per $\ts\wb$, quindi la seconda copia vale $1/\wb$ della prima e l'errore è dello \SI{0.27}{\percent}; nella riga meccanica la coppia è raddoppiata (con il punto 1: \num{1265} volte). Usare $\xh + \ts f(\xh,u)$ con la \eqref{eq:f} \\
-3 & Predizione e covarianza con Eulero in avanti & Modo del flusso instabile sopra \num{0.28} pu (Sez.~\ref{sec:discretizzazione}). Usare la \eqref{eq:taylor2} \\
-4 & $\sigma$ e $R_s$ della sola macchina & L'induttore di uscita di inv\_im porta $\sigma$ da \num{0.172} a \num{0.306} (\num{1.78} volte) e $R_s$ da \num{0.0031} a \num{0.0059}: usare $\sigma_t$, $R_{s,t}$ e i $\beta$, $\gamma$ corrispondenti \\
-5 & Tensione $u_{ctrl}\cdot$\code{u\_im\_scale\_ekf} $= u_{ctrl}\,(2/3)^2 u_{dc,nom}/u_b$ & La modulazione dà $u_{dc}/\sqrt3$ per unità di controllo: la tensione data al filtro è $(2/3)^2\sqrt3 = \num{0.770}$ volte quella vera, e $u_{dc,nom} = \SI{1070}{V}$ (set \SI{690}{V}) contro \SI{1200}{V} della batteria toglie un altro \SI{11}{\percent}. L'EKF del PMSM nello stesso init usa già $\sqrt3/2\cdot2/3 = 1/\sqrt3$. Usare $u_{ctrl}\,u_{dc,mis}/(\sqrt3 u_b)$ \\
-6 & $Q = \tfrac{\ts}{10}\mathrm{diag}(\ts^2, \ts^2, \ts, \ts, 1, 1)$, $R = \ts I$ & $R = \num{1.25e-4}$ pu$^2$ (\SI{6.5}{A}) è 40 volte la varianza del rumore modellato; $Q_\omega = Q_{T_L} = \num{1.25e-5}$ per passo fa della velocità una passeggiata aleatoria rapida, che maschera in parte i punti 1 e 2 e passa rumore alla velocità. Ricavare $Q$ e $R$ da rumore e incertezze (Sez.~\ref{sec:covarianze}) \\
-7 & $\xh_0 = [0,0,1,1,0,0]\,\ts$, $P_0 = 0$ & Covarianza iniziale nulla: il filtro parte certo di uno stato sbagliato. Usare $P_0$ diagonale e il blocco durante la magnetizzazione \\
-8 & Switch encoder/sensorless con lo \code{Step} \code{time\_use\_im\_ekf} commentato & L'EKF non è mai entrato nell'anello. Prima prova consigliata: in parallelo all'encoder come in R1, poi in anello \\
+1 & Riga meccanica con $\mu = L_m/(J_{m,norm}L_r)$ e $1/J_{m,norm}$, moltiplicata per $\ts\wb$, con $J_{m,norm} = \tfrac12 J\omega_{mb}/T_{nom} = \SI{0.1437}{s}$ & Il coefficiente giusto è $\kr/(\taum\wb)$: i guadagni della coppia e di $T_L$ erano $\taum\wb/J_{m,norm} = \num{\val{gainM}}$ volte troppo alti & $\taum = \SI{0.2411}{s}$ con il tempo in secondi e la base di coppia $T_b$ \\
+\addlinespace
+2 & Predizione $A_d(\xh)\,\xh$, cioè Jacobiana per stato & I termini bilineari ($\omega\psi$, $\psi i$) compaiono due volte. Nella riga meccanica la coppia raddoppia (con il punto 1: \num{1265} volte); nelle righe elettriche la seconda copia era scalata per $\ts$ e non per $\ts\wb$, quindi l'errore è solo dello \SI{0.27}{\percent} & $\xh + \ts f(\xh,u)$ con la \eqref{eq:f} \\
+\addlinespace
+3 & Eulero in avanti & Smorzamento del flusso $\alpha_{eq}$ sbagliato a ogni velocità, negativo sopra \num{\val{euW}} pu (Sez.~\ref{sec:discretizzazione}) & Secondo ordine, \eqref{eq:taylor2} \\
+\addlinespace
+4 & $\sigma$ e $R_s$ della sola macchina & L'induttore di uscita porta $\sigma$ da \num{0.172} a \num{0.306} (\num{1.78} volte) e $R_s$ da \num{0.0031} a \num{0.0059} & $L_{Fi}$ e $R_{Fi}$ sono argomenti della classe \\
+\addlinespace
+5 & Tensione $u_{ctrl}\,(2/3)^2 u_{dc,nom}/u_b$ & Il fattore giusto è $1/\sqrt3$: $(2/3)^2\sqrt3 = \num{\val{scA}}$ volte la tensione vera. Con $u_{dc,nom} = \SI{1070}{V}$ contro i \SI{1200}{V} della batteria si arriva a \num{\val{scB}} volte & $u_{ctrl}\,u_{dc,mis}/(\sqrt3\,u_b)$, con il ritardo di due passi \\
+\addlinespace
+6 & $Q = \tfrac{\ts}{10}\,\mathrm{diag}(\ts^2, \ts^2, \ts, \ts, 1, 1)$, $R = \ts I$ & $R$ equivale a \SI{6.5}{A} efficaci, 40 volte la varianza del rumore; $Q_\omega = Q_{T_L} = \num{1.25e-5}$ fa della velocità una passeggiata aleatoria rapida, che copre in parte i punti 1 e 2 e lascia passare il rumore & $Q$ e $R$ da rumore e incertezze (Sez.~\ref{sec:covarianze}), ma con $\Qpsi = \num{e-10}$ \\
+\addlinespace
+7 & $\xh_0 = [0,0,1,1,0,0]\,\ts$, $P_0 = 0$ & Il filtro parte sicuro di uno stato sbagliato & $P_0 = \num{e-4}\,I$, $\hat\omega$ e $\hat T_L$ fermi in magnetizzazione \\
+\addlinespace
+8 & Passaggio all'EKF (\code{Step} \code{time\_use\_im\_ekf}) commentato & Il filtro non entrava mai nell'anello & \code{use\_im\_encoder = 0}: EKF nell'anello da \SI{0.5}{s} \\
 \bottomrule
 \end{tabular}
-\caption{EKF della libreria (\code{ekf\_im\_setup}, \code{inv\_im\_param.slx}): differenze rispetto al modello corretto, effetto e correzione.}
-\label{tab:libreria}
 \end{table}
 
-Con la scala di tensione corretta l'EKF della libreria, in anello aperto a velocità nominale, sbaglia l'angolo di \SI{4.61}{\degree} e la velocità di \num{-0.0132} pu (Sez.~\ref{sec:r1}). Il risultato non è peggiore perché la grande covarianza di processo sulla velocità lo trasforma in un osservatore adattativo ad alto guadagno, che insegue la velocità con le innovazioni di corrente qualunque sia la riga meccanica. Lo stesso meccanismo però scarica gli errori di modello sul modulo del flusso (\num{1.162} pu stimati contro \num{1.004} reali, \num{0.872} pu con la scala di inv\_im), e in un controllo senza sensore l'anello di flusso li trasformerebbe in errori di magnetizzazione reali. Correggere i punti 1--5 e ritarare $Q$ e $R$ porta all'EKF della Sez.~\ref{sec:ekf}.
+Nella libreria e in inv\_im (ramo dev, gennaio 2027) restano quattro punti:
+\begin{itemize}
+\item \emph{Covarianza del flusso}: \code{ekf\_im\_setup} ha ancora \code{q\_psi = 1e-10}, il valore della Rev.~00. Va portata a \num{e-7} (Sez.~\ref{sec:covarianze}). È una riga; senza, in rigenerazione a bassa velocità il filtro si comporta come nella parte sinistra della Fig.~\ref{fig:r4}.
+\item \emph{Tempo morto}: inv\_im non lo applica (nella maschera del PWM il parametro \code{dead\_time} vale zero e il blocco che lo genera è escluso) e non ha la compensazione. L'EKF vi riceve quindi una tensione quasi esatta: a bassa velocità il modello è ottimista.
+\item \emph{Flusso}: il riferimento di $i_{sx}$ è fisso al valore di regime $\psi_n/L_m$, senza anello di flusso, e il modulo stimato dall'EKF non è usato. Con $\taur = \SI{1.43}{s}$ il flusso è ancora sotto il \SI{30}{\percent} quando, a \SI{0.5}{s}, il controllo passa all'EKF.
+\item \emph{Angolo}: correnti e tensioni sono ruotate con lo stesso angolo. Manca sulla tensione l'anticipo di $\num{1.5}\,\ts\,\omega_\psi$, \SI{4}{\degree} a velocità nominale: a regime lo recuperano gli integrali dei PI, nei transitori accoppia i due assi.
+\end{itemize}
 
 % =====================================================================================================
 \section{Raccomandazioni}
 \label{sec:raccomandazioni}
 
 \begin{enumerate}
-\item \emph{FOC}: PI di corrente con lo zero sul polo e disaccoppiamento in avanti ($f_c = \SI{200}{Hz}$); anello di flusso con feed-forward, $k_p = 6$, $k_i = k_p/\taur$ e integrale bloccato in saturazione; uscita del PI di velocità come coppia, divisa per $\kr\hat\psi$; magnetizzazione completa prima della rampa; deflussaggio legato alla tensione; feed-forward della $u_{dc}$ misurata.
-\item \emph{Modello dell'EKF}: sei stati con la meccanica in $\taum$ e base di coppia $T_b$; parametri con l'induttore di uscita; predizione \eqref{eq:taylor2} (almeno per lo stato); aggiornamento di Joseph.
-\item \emph{Tensione}: scala $u_{dc,mis}/(\sqrt3 u_b)$, ritardo di un passo, tensione del regolatore senza la compensazione del tempo morto.
-\item \emph{Tempo morto}: compensazione in avanti sul segno delle correnti di riferimento con banda di pochi ampere, ampiezza verificata alla messa in servizio entro circa il \SI{10}{\percent}; a bassa velocità è il requisito più severo di tutto il sistema.
-\item \emph{Covarianze}: $R$ dal rumore e dalla quantizzazione; $Q_{T_L}$ come parametro di taratura principale; $P_0$ non nulla; blocco di $\hat\omega$ e $\hat T_L$ durante la magnetizzazione.
-\item \emph{Campo di funzionamento}: coppia nominale fino a circa il \SI{5}{\percent} della velocità (\SI{3}{Hz}); sotto, e in rigenerazione a bassa velocità, evitare il funzionamento prolungato vicino alla frequenza di statore nulla; un'inversione sotto carico va fatta rapidamente.
-\item \emph{Messa in servizio in inv\_im}: correggere \code{ekf\_im\_setup} e la scala di tensione, provare l'EKF in parallelo all'encoder (come R1), poi chiudere l'anello attivando lo switch.
+\item \emph{FOC}: PI di corrente con lo zero sul polo elettrico e disaccoppiamento in avanti ($f_c = \SI{200}{Hz}$); anello di flusso con feed-forward, $k_p = 6$, $k_i = k_p/\taur$ e integrale fermo in saturazione; uscita del PI di velocità come coppia, divisa per $\kr\hat\psi$; magnetizzazione completa prima della rampa; deflussaggio legato alla tensione; comando diviso per la $u_{dc}$ misurata.
+\item \emph{Modello dell'EKF}: sei stati con la meccanica in $\taum$ e base di coppia $T_b$; parametri con l'induttore di uscita; predizione dello stato al secondo ordine \eqref{eq:taylor2}; aggiornamento di Joseph.
+\item \emph{Tensione}: scala $u_{dc,mis}/(\sqrt3\,u_b)$; comando di due passi prima; tensione del regolatore senza la compensazione del tempo morto.
+\item \emph{Covarianze}: $R$ dal rumore e dalla quantizzazione; $\Qpsi = \num{e-7}$ per passo a \SI{8}{kHz}, mai così piccola da rendere esatta l'equazione del flusso; $Q_{T_L}$ come parametro che regola la prontezza; $P_0$ non nulla; $\hat\omega$ e $\hat T_L$ fermi durante la magnetizzazione.
+\item \emph{Tempo morto}: compensazione in avanti sul segno delle correnti di riferimento con una banda di pochi ampere, ampiezza verificata alla messa in servizio entro il \SI{10}{\percent}. È il requisito più severo di tutto il sistema.
+\item \emph{Campo di funzionamento}: coppia nominale da $\pm\SI{5}{\percent}$ della velocità (\SI{3}{Hz}) in su. In motore al \SI{3}{\percent} serve una compensazione quasi esatta. Lo zero sotto carico si attraversa in circa \SI{0.5}{s}; non ci si ferma sotto carico.
+\item \emph{Messa in servizio in inv\_im}: portare \code{q\_psi} a \num{e-7}; attivare il tempo morto nel PWM e aggiungere la compensazione; allungare la magnetizzazione; provare l'EKF in parallelo all'encoder (\mbox{\code{use\_im\_encoder = 1}}, come R1) e poi nell'anello con i profili R2, R3 e R4.
 \end{enumerate}
 
 \section{Punti aperti}
 \label{sec:aperti}
 
 \begin{itemize}
-\item La scala di tensione e la presenza dell'induttore nel modello della macchina di inv\_im vanno confermate in Simulink confrontando la tensione data al filtro con quella ai morsetti, in pu, a velocità nominale.
-\item Le prove sono su un modello mediato con tempo morto ideale: vanno ripetute sul modello a interruttori, dove l'ondulazione di corrente e le capacità dei dispositivi rendono l'errore di tempo morto dipendente dalla corrente.
-\item La saturazione magnetica non è modellata: a flusso nominale $L_m$ dipende da $i_{sx}$, e la Tab.~\ref{tab:sensibilita} mostra che \SI{10}{\percent} di errore su $L_m$ costano qualche grado. Una curva $L_m(\psi)$ nel modello del filtro è il passo successivo.
-\item Per allargare il margine sul tempo morto si può aggiungere allo stato l'ampiezza dell'errore di tensione o la resistenza di statore \cite{barut2008}, con un'analisi di osservabilità dedicata: a regime e a bassa velocità le due grandezze e la velocità non sono separabili senza variazioni del punto di lavoro.
-\item I guadagni proposti vanno riportati nei modelli (blocchi dei PI e struttura dell'anello di flusso, che richiede la modifica del sottosistema) e verificati con le simulazioni Simulink.
+\item \emph{Inverter reale}: il ponte a interruttori della Tab.~\ref{tab:interruttori} ha dispositivi ideali. Le capacità di uscita e le cadute dei semiconduttori fanno dipendere l'errore di tensione dalla corrente: le prove vanno ripetute in Simulink con il tempo morto attivo e poi al banco.
+\item \emph{Taratura di $\Qpsi$}: il valore è scelto per tentativi; fra \num{e-7} e \num{e-6} il comportamento cambia poco. Manca un'analisi della stabilità dell'anello completo in rigenerazione, come quella di \cite{hinkkanen2004} per l'osservatore di ordine pieno.
+\item \emph{Saturazione}: non è modellata. Un errore costante del \SI{10}{\percent} su $L_m$ pesa poco a regime (Tab.~\ref{tab:sensibilita}), ma con il flusso variabile (magnetizzazione, deflussaggio) $L_m$ cambia durante il transitorio: una curva $L_m(\psi)$ nel modello del filtro è il passo successivo.
+\item \emph{Errore di tensione come stato}: per allargare il margine sul tempo morto si può aggiungere al filtro l'ampiezza dell'errore di tensione o la resistenza di statore \cite{barut2008}. Serve un'analisi di osservabilità dedicata: a regime e a bassa velocità queste grandezze e la velocità non si separano senza variazioni del punto di lavoro.
+\item \emph{Modelli}: i guadagni proposti, l'anello di flusso, l'anticipo dell'angolo e la divisione per la $u_{dc}$ misurata sono da riportare in im\_analysis\_and\_design e in inv\_im e da verificare in Simulink.
 \end{itemize}
-
-\end{onehalfspace}
 
 % =====================================================================================================
 \appendix
@@ -587,11 +820,12 @@ A(x) =
 \qquad
 C = \begin{bmatrix} 1 & 0 & 0 & 0 & 0 & 0\\ 0 & 1 & 0 & 0 & 0 & 0\end{bmatrix}.
 \end{equation*}
-Valori per questa macchina e per $\ts = \SI{125}{\micro s}$: $\sigma_t = \num{0.30631}$, $R_{s,t} = \num{0.00589}$, $L_m = \num{2.1956}$, $L_r = \num{2.2833}$, $\kr = \num{0.9616}$, $\alpha = \num{0.001857}$, $\beta_t = \num{3.139}$, $\gamma_t = \num{0.03203}$, $\taum = \SI{0.2411}{s}$, $\wb = \SI{376.99}{rad/s}$; $R = \num{3.03e-6}\,I_2$; $Q = \mathrm{diag}(\num{9.47e-6}, \num{9.47e-6}, \num{e-10}, \num{e-10}, \num{e-10}, \num{e-6})$.
+Valori per questa macchina e per $\ts = \SI{125}{\micro s}$: $\sigma_t = \num{0.30631}$, $R_{s,t} = \num{0.00589}$, $L_m = \num{2.1956}$, $L_r = \num{2.2833}$, $\kr = \num{0.9616}$, $\alpha = \num{0.001857}$, $\beta_t = \num{3.139}$, $\gamma_t = \num{0.03203}$, $\taum = \SI{0.2411}{s}$, $\wb = \SI{376.99}{rad/s}$; $R = \num{3.03e-6}\,I_2$; $Q = \mathrm{diag}(\num{9.47e-6}, \num{9.47e-6}, \num{e-7}, \num{e-7}, \num{e-10}, \num{e-6})$.
 
 \section{Un passo del filtro in pseudocodice}
 \label{app:pseudocodice}
 
+\begin{spacing}{1.1}
 \begin{small}
 \begin{verbatim}
 % ingressi: x (6x1), P (6x6); u = [ua; ub]: tensione applicata in [k,k+1] (pu di ub);
@@ -617,12 +851,51 @@ K = Pp(:,1:2)/S;
 x = xp + K*(y - xp(1:2));
 IKC = eye(6);  IKC(:,1:2) = IKC(:,1:2) - K;
 P = IKC*Pp*IKC' + K*R*K';
+if hold, x(5:6) = 0; end
 % uscite: angolo = atan2(x(4), x(3)), modulo del flusso = hypot(x(3), x(4)),
 %         velocita' = x(5), coppia di carico = x(6)
 \end{verbatim}
 \end{small}
+\end{spacing}
 
-% =====================================================================================================
+\section{Correzioni rispetto alla Rev.~00}
+\label{app:correzioni}
+
+Modello, coefficienti, progetto degli anelli e algoritmo della Rev.~00 sono stati ricontrollati con un simulatore riscritto da zero e restano validi. La Tab.~\ref{tab:correzioni} elenca che cosa cambia.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Correzioni della Rev.~01.}
+\label{tab:correzioni}
+\begin{tabular}{@{}R{3.1cm}R{5.9cm}R{6.9cm}@{}}
+\toprule
+\textbf{Punto} & \textbf{Rev.~00} & \textbf{Rev.~01} \\
+\midrule
+Covarianza del flusso (Sez.~\ref{sec:covarianze}) & $\Qpsi = \num{e-10}$ & $\Qpsi = \num{e-7}$: con \num{e-10} in rigenerazione a bassa velocità la macchina si perde già con la compensazione al \SI{95}{\percent} \\
+\addlinespace
+R4 (Sez.~\ref{sec:r4}) & Prova fino a \SI{6}{s}: con gli errori di R3 l'inversione riesce, con \SI{9.7}{\degree} a $-\SI{5}{\percent}$ & Prova fino a \SI{12}{s}: con la stessa $\Qpsi$ la macchina si perde a \SI{\val{rfOlost}}{s}; con \num{e-7} tiene, con \SI{\val{rfLang}}{\degree} \\
+\addlinespace
+Eulero (Sez.~\ref{sec:discretizzazione}) & Modo del flusso instabile sopra \num{0.281} pu & Non è una soglia: lo smorzamento è sbagliato a ogni velocità, e l'errore di stima dipende da $\Qpsi$ (a velocità nominale \SI{\val{eoAang}}{\degree} con \num{e-10}; con \num{e-7} l'angolo è giusto e il flusso sovrastimato dell'\SI{8}{\percent}) \\
+\addlinespace
+Sensibilità (Sez.~\ref{sec:sensibilita}) & Medie prese poco dopo le rampe di carico; pesano il tempo morto e $L_m$ (fino a \SI{6.1}{\degree} per il \SI{10}{\percent}) & A regime pesa solo il tempo morto: $L_m$ $\pm\SI{10}{\percent}$ e resistenze $\pm\SI{30}{\percent}$ costano meno di \SI{1}{\degree} \\
+\addlinespace
+Limiti della compensazione (Sez.~\ref{sec:limiti}) & Dall'\SI{85}{\percent} al \SI{110}{\percent}, provati solo al \SI{5}{\percent} in motore & Mappa fra $-\SI{30}{\percent}$ e $+\SI{30}{\percent}$ della velocità; al \SI{5}{\percent} in motore dal \SI{90}{\percent} al \SI{115}{\percent} \\
+\addlinespace
+Ritardo della tensione (Sez.~\ref{sec:tensione}) & Un passo & Due passi rispetto al comando calcolato nello stesso passo del filtro \\
+\addlinespace
+Osservatore con encoder (Sez.~\ref{sec:osservatore}) & Errore proporzionale allo scorrimento, soprattutto a coppia elevata & Con $R_r$ $+\SI{30}{\percent}$ è massimo a circa \num{\val{encT}} pu di coppia (\SI{\val{encB}}{\degree}) e poi cala \\
+\addlinespace
+Gradino di carico (Sez.~\ref{sec:anellovelocita}) & Caduta $\Delta T/k_{p\omega}$: \num{0.13} pu per \num{0.6} pu & $2\Delta T/(\ee\,k_{p\omega})$: \num{\val{dipEq}} pu, \num{\val{dipSim}} in simulazione \\
+\addlinespace
+Coppia di riferimento (Sez.~\ref{sec:pu}, \ref{sec:osservabilita}) & Scorrimento e osservabilità a \num{1} pu, \num{1.2} volte la nominale & Alla coppia nominale: \SI{\val{slipHz}}{Hz} e \SI{\val{slipRpm}}{rpm} \\
+\addlinespace
+Libreria (Sez.~\ref{sec:libreria}) & Otto punti da correggere; tensione \num{0.770} volte quella vera & Corretti a novembre 2026, ne restano altri quattro; la tensione era \num{\val{scB}} volte quella vera contando anche la $u_{dc}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+\end{spacing}
 \begin{thebibliography}{99}
 \small
 \bibitem{blaschke1972} F.~Blaschke, ``The principle of field orientation as applied to the new transvector closed-loop control system for rotating-field machines,'' \emph{Siemens Review}, vol.~34, pp.~217--220, 1972.
@@ -641,8 +914,8 @@ P = IKC*Pp*IKC' + K*R*K';
 \bibitem{barut2008} M.~Barut, S.~Bogosyan, and M.~Gokasan, ``Experimental evaluation of braided EKF for sensorless control of induction motors,'' \emph{IEEE Trans. Ind. Electron.}, vol.~55, no.~2, pp.~620--632, Feb. 2008.
 \bibitem{ibarra2004} S.~Ibarra-Rojas, J.~Moreno, and G.~Espinosa-Pérez, ``Global observability analysis of sensorless induction motors,'' \emph{Automatica}, vol.~40, no.~6, pp.~1079--1085, 2004.
 \bibitem{holtz2002b} J.~Holtz and J.~Quan, ``Sensorless vector control of induction motors at very low speed using a nonlinear inverter model and parameter identification,'' \emph{IEEE Trans. Ind. Appl.}, vol.~38, no.~4, pp.~1087--1095, Jul./Aug. 2002.
-\bibitem{pwrdeadtime} pwr-control, \emph{Dead time in voltage source converters}, nota \path{research/power_electronics/dead_time} del repository repositories-documentation.
-\bibitem{pwrgfm} pwr-control, \emph{Grid-forming control in the synchronous dq frame: structure, continuous-time design and discrete implementation}, nota \path{research/power_electronics/grid_forming_control} del repository repositories-documentation, 2026.
+\bibitem{pwrdeadtime} \raggedright pwr-control, \emph{Dead time in voltage source converters}, nota \path{research/power_electronics/dead_time} del repository repositories-documentation.
+\bibitem{pwrgfm} pwr-control, \emph{Grid-forming control in the synchronous dq frame: structure, continuous-time design and \mbox{discrete} implementation}, nota \path{research/power_electronics/grid_forming_control} del repository repositories-documentation, 2026.
 \end{thebibliography}
 
 \end{document}
