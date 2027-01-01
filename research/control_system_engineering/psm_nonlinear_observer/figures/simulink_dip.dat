@@ -1,4 +1,4 @@
-% data, not a result of the scripts of the note: Simulink model inv_psm_sensorless (modelization-and-control, pull request 48, commit 85740d6), files
+% data, not a result of the scripts of the note: Simulink model inv_psm_sensorless (modelization-and-control, pull request 48, commit b4acc81), files
 % results/version_1_bemf_dip.csv and version_1_dip.csv, angle error, rotor - observer [deg]: library e, adaptive d; current [A] i, j
 t e d i j
 1.8 -0.021456 -0.26485 474.28 473.94

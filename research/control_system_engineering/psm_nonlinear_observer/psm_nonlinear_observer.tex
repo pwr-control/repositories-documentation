@@ -767,7 +767,7 @@ Vers. & Inverter & $U_h$ [V] & $1/T_h$ [Hz] & $N$ & $I_{hd}$ [A] & [A/\si{\degre
 \end{equation}
 dove $i_n$ è il rumore efficace della corrente su ciascun asse, risoluzione compresa. In dieci secondi il massimo è circa 4 volte $\delta_n$. Vale per i due osservatori, che hanno lo stesso anello.
 
-\textbf{Frequenza con il SiC.} $I_{hd}$ è proporzionale a $U_h\,T_h$: a pari tensione il rumore cresce come $\sqrt T/T_h$. Con il SiC si campiona \num{2.5} volte più spesso, quindi a \SI{500}{Hz} l'angolo è meno rumoroso che con l'IGBT; a \SI{1}{kHz} lo è di più, perché la corrente iniettata è la metà. Nelle partenze con la turbina, con la corrente al limite, l'errore massimo è \SI{\val{hfsa}}{\degree} con l'IGBT, \SI{\val{hfsc}}{\degree} con il SiC a \SI{500}{Hz} e \SI{\val{hfsb}}{\degree} a \SI{1}{kHz} (Python, mediana di 32 prove). A \SI{1}{kHz} senza l'errore del tempo morto resta \SI{\val{hfsd}}{\degree}, senza rumore scende a \SI{\val{hfse}}{\degree}: conta il rumore. La replica in C del modello \code{inv\_psm\_sensorless} (PR~48, commit \code{9ffc98a}) dà lo stesso risultato: da fermo \SIrange{1.9}{2.3}{\degree} a \SI{500}{Hz} e \SIrange{4.0}{4.7}{\degree} a \SI{1}{kHz}. Per questo anche con il SiC si inietta a \SI{500}{Hz}. Il margine del SiC serve quindi alla precisione; l'anello di corrente, finché l'iniezione è accesa, resta lento come con l'IGBT.
+\textbf{Frequenza con il SiC.} $I_{hd}$ è proporzionale a $U_h\,T_h$: a pari tensione il rumore cresce come $\sqrt T/T_h$. Con il SiC si campiona \num{2.5} volte più spesso, quindi a \SI{500}{Hz} l'angolo è meno rumoroso che con l'IGBT; a \SI{1}{kHz} lo è di più, perché la corrente iniettata è la metà. Nelle partenze con la turbina, con la corrente al limite, l'errore massimo è \SI{\val{hfsa}}{\degree} con l'IGBT, \SI{\val{hfsc}}{\degree} con il SiC a \SI{500}{Hz} e \SI{\val{hfsb}}{\degree} a \SI{1}{kHz} (Python, mediana di 32 prove). A \SI{1}{kHz} senza l'errore del tempo morto resta \SI{\val{hfsd}}{\degree}, senza rumore scende a \SI{\val{hfse}}{\degree}: conta il rumore. La replica in C del modello \code{inv\_psm\_sensorless} (PR~48, commit \code{b4acc81}) dà lo stesso risultato: da fermo \SIrange{1.9}{2.3}{\degree} a \SI{500}{Hz} e \SIrange{4.0}{4.7}{\degree} a \SI{1}{kHz}. Per questo anche con il SiC si inietta a \SI{500}{Hz}. Il margine del SiC serve quindi alla precisione; l'anello di corrente, finché l'iniezione è accesa, resta lento come con l'IGBT.
 
 I limiti del metodo sono tre.
 \begin{itemize}
@@ -1426,11 +1426,11 @@ Con la macchina da sola \code{bemf\_obsv} non parte da una parte delle posizioni
 \subsection{I due osservatori in Simulink}
 \label{sec:simulink}
 
-Il modello \code{inv\_psm\_sensorless} contiene il circuito completo, con DC link, moduli, macchina e turbina, e tutto il controllo in C. L'osservatore si sceglie con un parametro. Ascolto, regolatori, compensazione del tempo morto e supervisione sono gli stessi per i due; l'ascolto è una funzione del modello, con la stessa idea della \eqref{eq:ascolto}. I guadagni sono quelli delle Tab.~\ref{tab:parametri} e~\ref{tab:guadagni}; il regolatore riceve la velocità filtrata a \SI{2.5}{Hz}. Le prove usano la library al commit \code{bccd355}, che qui equivale a quello della Sez.~\ref{sec:fonti}: è cambiato solo l'ascolto, che il modello non usa. La Tab.~\ref{tab:simulink} riassume 36 prove: 28 con l'inverter IGBT e 8 con il SiC a \SI{10}{kHz}.
+Il modello \code{inv\_psm\_sensorless} contiene il circuito completo, con DC link, moduli, macchina e turbina, e tutto il controllo in C. L'osservatore si sceglie con un parametro. Ascolto, regolatori, compensazione del tempo morto e supervisione sono gli stessi per i due; l'ascolto è una funzione del modello, con la stessa idea della \eqref{eq:ascolto}. I guadagni sono quelli delle Tab.~\ref{tab:parametri} e~\ref{tab:guadagni}; il regolatore riceve la velocità filtrata a \SI{2.5}{Hz}. Le prove con l'IGBT usano la library al commit \code{bccd355}, quelle con il SiC il codice della Sez.~\ref{sec:fonti}. Qui i due sono equivalenti: è cambiato solo l'ascolto, che il modello non usa. La Tab.~\ref{tab:simulink} riassume 36 prove: 28 con l'inverter IGBT e 8 con il SiC a \SI{10}{kHz}.
 
 \begin{table}[!htb]
 \centering\small
-\caption{I due osservatori in Simulink, versioni 1 e 2 della macchina, inverter IGBT e, in basso, SiC (PR~48, commit \code{85740d6}): istante in cui si chiude l'anello di velocità, massimo errore d'angolo da \SI{0.1}{s} dopo, errore medio dell'ultimo mezzo secondo, errore della sola $\omh$ di Cignali alla fine [giri/min]. Con $\Rs$ dimezzata Cignali ha $\kpsi = \SI{0.7}{\pu}$ e $\omx = \SI{120}{rad/s}$.}
+\caption{I due osservatori in Simulink, versioni 1 e 2 della macchina, inverter IGBT e, in basso, SiC (PR~48, commit \code{b4acc81}): istante in cui si chiude l'anello di velocità, massimo errore d'angolo da \SI{0.1}{s} dopo, errore medio dell'ultimo mezzo secondo, errore della sola $\omh$ di Cignali alla fine [giri/min]. Con $\Rs$ dimezzata Cignali ha $\kpsi = \SI{0.7}{\pu}$ e $\omx = \SI{120}{rad/s}$.}
 \label{tab:simulink}
 \setlength{\tabcolsep}{3.6pt}
 \begin{tabular}{@{}l r rrrr rrrr rr@{}}
@@ -1466,7 +1466,7 @@ Caso & [s] & 1 & 2 & 1 & 2 & 1 & 2 & 1 & 2 & 1 & 2 \\
 
 \begin{itemize}
 \item \textbf{Partenza.} I due osservatori chiudono l'anello insieme, \SI{0.85}{s} da fermo, con lo stesso errore massimo, poco più di \SI{3}{\degree}, e la stessa corrente di picco.
-\item \textbf{SiC.} Il quadro è lo stesso, con errori fino a \SI{1}{\degree} più grandi per tutti e due. Queste prove hanno ancora l'iniezione a \SI{1}{kHz}: alla partenza conta il rumore di corrente, perché la corrente iniettata è la metà (Sez.~\ref{sec:hflimiti}).
+\item \textbf{SiC.} Alla partenza l'errore massimo è più piccolo che con l'IGBT, al più \SI{2.5}{\degree} con la library e \SI{2.2}{\degree} con Cignali, perché l'iniezione dà un angolo meno rumoroso (Sez.~\ref{sec:hflimiti}). All'arresto la library migliora per lo stesso motivo, da \num{4.0} a \SI{2.4}{\degree} nella versione 1. Cignali no: il suo massimo arriva prima, appena si chiude l'anello a \num{5}~giri/min, con l'iniezione ancora spenta.
 \item \textbf{Velocità.} A \num{15}~giri/min quella usata dal controllo è giusta entro \num{0.002}~giri/min con tutti e due. La sola $\omh$ di Cignali no: con $\Rs$ dimezzata e guadagni alti legge \num{14.42}~giri/min invece di \num{15.01}, il \SI{4.0}{\percent} in meno (Fig.~\ref{fig:simulink}a). È l'errore della Sez.~\ref{sec:velocita}, ritrovato nel circuito completo.
 \item \textbf{Angolo.} La library sbaglia meno nella ripresa al volo, all'arresto e con $\Rs$ sbagliata. In quest'ultimo caso \SI{1.2}{\degree} contro \SI{7.5}{\degree}, ma Cignali ha i guadagni alti. Nella partenza e nella frenata la differenza resta entro \SI{1}{\degree}.
 \item \textbf{Corrente nulla.} Se la sorgente manca, la corrente va quasi a zero mentre il rotore gira ancora. La tensione persa nel tempo morto allora non è ben nota e una parte dell'errore resta ferma nello statore, come l'offset della Sez.~\ref{sec:offset}. La library lo integra contro la correzione debole $\kf$ e l'angolo oscilla alla frequenza elettrica, fino a \SI{9}{\degree}; Cignali lo stima e resta entro \SI{1.5}{\degree} (Fig.~\ref{fig:simulink}b). In quel momento la coppia è nulla, e al ritorno della corrente l'oscillazione si smorza in \SI{0.3}{s}.
@@ -1476,7 +1476,7 @@ Quest'ultima differenza è in gran parte taratura. La Tab.~\ref{tab:nulla} ripet
 
 \begin{table}[!htb]
 \centering\small
-\caption{Massimo errore d'angolo [\si{\degree}] con la sorgente assente e la corrente quasi nulla, replica in C (PR~48, commit \code{2cd1a57}).}
+\caption{Massimo errore d'angolo [\si{\degree}] con la sorgente assente e la corrente quasi nulla, replica in C (PR~48, commit \code{b4acc81}).}
 \label{tab:nulla}
 \begin{tabular}{@{}lrrrr@{}}
 \toprule
@@ -1641,7 +1641,7 @@ k_\theta = 2\,\zeta\,\sqrt{\frac{T_a}{\wb\,i_I}}, \qquad \zeta = \num{0.5}, \qua
 \end{equation}
 cioè \SI{\val{kthr}}{s} con $T_a = \SI{\val{ta}}{s}$. Con un'inerzia dieci volte maggiore, rampa di \SI{0.02}{\pu\per s} e $k_\theta = \SI{\val{kthj}}{s}$ il passaggio arriva a \SI{\val{ifjho}}{s} con un errore di \SI{\val{ifjang}}{\degree}; con la rampa originale la coppia non basta e il rotore perde il passo.
 
-\textbf{In Simulink.} Nel modello \code{inv\_psm\_sensorless} (PR~48, commit \code{85740d6}), con rampa e tempi adatti alla turbina, l'anello si chiude dopo \SI{9.4}{s} da fermo e \SI{9.0}{s} con il rotore che gira a \num{-3}~giri/min, contro \SI{0.86}{s} e \SI{0.71}{s} con l'iniezione. Poi l'errore d'angolo resta entro \SI{0.8}{\degree}. All'arresto la velocità si ferma a \num{1.5}~giri/min: senza iniezione non può scendere sotto.
+\textbf{In Simulink.} Nel modello \code{inv\_psm\_sensorless} (PR~48, commit \code{b4acc81}), con rampa e tempi adatti alla turbina, l'anello si chiude dopo \SI{9.4}{s} da fermo e \SI{9.0}{s} con il rotore che gira a \num{-3}~giri/min, contro \SI{0.86}{s} e \SI{0.71}{s} con l'iniezione. Poi l'errore d'angolo resta entro \SI{0.8}{\degree}. All'arresto la velocità si ferma a \num{1.5}~giri/min: senza iniezione non può scendere sotto.
 
 Le altre prove di questa appendice usano una banda di corrente di $2\pi\cdot\SI{100}{rad/s}$ e un regolatore di velocità con guadagni \num{2} e \SI{4}{s^{-1}}, limite \SI{1.2}{\pu} e riferimento che dopo il passaggio sale di \SI{0.4}{\pu\per s}.
 
