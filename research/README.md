@@ -265,7 +265,7 @@ Magnetics and thermal:
   `ekf_im_step`, `inv_im`): errors corrected in November 2026 and what is left. `im_foc_ekf_analysis.py`
   computes the numbers and the data of the charts (about half a minute).
 - `psm_nonlinear_observer` — *Controllo sensorless del motore sincrono a magneti permanenti: osservatore della library,
-  iniezione di alta frequenza e confronto con l'osservatore di Cignali* (IT, rev. 01), on one of the six 288 kW, 15 rpm,
+  iniezione di alta frequenza e confronto con l'osservatore di Cignali* (IT, rev. 02), on one of the six 288 kW, 15 rpm,
   690 V systems of a direct-drive machine, with little and with strong saliency (L_q/L_d = 2.5). Complete equations in the
   form dx/dt = f(x, u) of the control of the `library`: observer `bemf_obsv`, its extension `bemf_obsv_ipm` (L_d ≠ L_q) and the
   regulators, with the link to the parameters of the code, a stability condition and the closed form of the steady-state
@@ -273,8 +273,9 @@ Magnetics and thermal:
   adaptive observer of G. Cignali's PhD thesis (Bologna 2013), and how to verify its asymptotic stability: Lyapunov
   function, persistence of excitation, then eigenvalues and maps of the initial conditions for the complete loop.
   Simulations and comparison: figures of the thesis repeated, start at rated load, wrong parameters, transients, voltage
-  offset; why the speed of the adaptive observer is wrong at steady state (14.5 rpm instead of 15) and how to
-  correct it. Each result says where it comes from: Python, C code of `library` and of `modelization-and-control`, Simulink.
+  offset, the two observers in the same Simulink model; why the speed of the adaptive observer is wrong at steady state
+  (14.5 rpm instead of 15) and how to correct it. Each result says where it comes from: Python, C code of `library` and of
+  `modelization-and-control`, Simulink.
   Four scripts compute the numbers and the data of the charts (less than a minute each):
   `psm_library_analysis.py`, `psm_comparison_analysis.py`, `psm_nonlinear_observer_analysis.py`, `psm_startup_analysis.py`;
   `test_vectors/` has inputs and states of the adaptive observer step by step, to check an implementation in C. Nothing was

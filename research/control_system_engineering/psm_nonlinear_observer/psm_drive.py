@@ -7,8 +7,8 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from numba import njit
-from psm_library_observer import (COUNT, DHF, FIND, IDH, IQH, IQS, LISTEN, NMAX, NR, NZ, PUSH, RUN, SIGN, STATE, TH, UHF, WEIGHT, WF, WH,
-                                  change, clip, inject, lib_par, lib_step, start, turn_angle)
+from psm_library_observer import (DHF, FIND, IDH, IQH, IQS, LISTEN, NMAX, NR, NZ, PUSH, RUN, SIGN, STATE, TH, UHF, WEIGHT, WF, WH,
+                                  clip, inject, lib_par, lib_step, start, turn_angle)
 from psm_observer import FPWM, TDEAD, UDC, dead, didt, obs_step
 
 INV = {'igbt': (.5/FPWM, TDEAD*FPWM, 500.), 'sic': (50e-6, 1.5e-6*10e3, 1000.)}   # sampling time [s], share of the DC link lost in the dead time, injection [Hz]
@@ -65,17 +65,11 @@ def drive(kind, m, mo, par, g, Ta, W, TL, reg, dv, sens, thr, w0, seed, ready, o
                 r[IDH], r[IQH] = idq.real, idq.imag; c = 1.
             rec[n] = (isab.real, isab.imag, us.real, us.imag, r[DHF], c, s[0], s[1], s[2].real, s[2].imag, s[3].real, s[3].imag, s[4].real, s[4].imag, s[5])
             s, _, _, _ = obs_step(s, isab, us, mo, g, wb, T, ver, r[DHF], c); wf = s[1] + s[5]/wb; r[WF] += g0*((s[1] if only else wf) - r[WF])
-            eq = ((emf - lq*(isab - il)/(wb*T))*np.conj(e)).imag; emf = us - rs*isab; il = isab
-            if st != RUN:
-                if st == LISTEN:                                      # same time as the library; the speed is not known yet: turning if there is a back-EMF
-                    r[WH] = abs(emf) if r[COUNT] > 100 else 0.; r[WH] = 0. if r[WH] < .15 else 1.
-                else:
-                    r[WH] = wf
-                r[TH] = turn_angle(s[0]); start(r, z, eq, isab, s[0] - th0, par)
-                if r[STATE] == FIND and st == LISTEN:
-                    s = (r[TH], 0., 0j, ph + 0j, 0j, 0.); r[WF] = 0.
-                elif r[STATE] == RUN and st == PUSH:
-                    iq = isab*np.exp(-1j*r[TH]); s = (r[TH], wf, iq, ph + ld*iq.real + 1j*lq*iq.imag, 0j, 0.)
+            ef = emf - lq*(isab - il)/(wb*T); emf = us - rs*isab; il = isab
+            if st != RUN:                                             # the same start as the library
+                r[WH] = wf; r[TH] = turn_angle(s[0]); start(r, z, ef, (ef*np.conj(e)).imag, isab, s[0] - th0, par)
+                if st == LISTEN or r[STATE] == RUN:                   # angle and speed come from the start: the other states as the magnets give them
+                    wf = r[WH]; iq = isab*np.exp(-1j*r[TH]); s = (r[TH], wf, iq, ph + ld*iq.real + 1j*lq*iq.imag, 0j, 0.)
             thn = s[0]; wpll = wf; wc = r[WF]; wh = s[1]
         if r[STATE] != RUN:
             xw = 0.; ref = 1j*r[IQS]
@@ -83,7 +77,7 @@ def drive(kind, m, mo, par, g, Ta, W, TL, reg, dv, sens, thr, w0, seed, ready, o
             y = kpw*(W[n] - wc) + xw; ist = clip(y, -imax, imax); xw += kiw*T*(W[n] - wc + (ist - y)/kpw); ref = mtpa(ist, mo)
         f = complex(r[IDH], r[IQH]); ec = ref - f; k = wcc/wb
         ud = k*(ld*ec.real + 1j*lq*ec.imag) + xI + 1j*wc*(ph + ld*f.real + 1j*lq*f.imag)
-        room = umax - (uh if r[STATE] != RUN or abs(r[WF]) < 1.1*w2 else 0.)
+        room = umax - (uh if r[STATE] == FIND or r[STATE] == PUSH or (r[STATE] == RUN and abs(r[WF]) < 1.1*w2) else 0.)   # for the injection
         if abs(ud) > room:
             ud *= room/abs(ud)
         else:

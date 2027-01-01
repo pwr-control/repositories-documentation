@@ -237,6 +237,18 @@ for n, mac in (('a', M85), ('b', M95)):
     for uh in (.8,):
         x = np.array(many([((0, mac), dict(PROFILE, thr=a, uh=uh)) for a in ANG], summary))
         print(f'library, Ld/Lq {mac.ld/mac.lq:.2f}, {uh*mac.ub:.0f} V: start at {x[:, 0].max():.2f} s, largest angle error {x[:, 1].max():.1f} deg, speed {x[:, 2].max():.1f} %'); val('lsat' + n, x[:, 1].max(), 1)
+TURN = (-1., -.6, -.3, .3, .6, 1.)                                    # rotor already turning [pu]
+
+
+def caught(r):
+    """angle error when the start ends, largest one from 50 ms later, largest current before"""
+    t, o = r; k, T = start_of(t, o)
+    return (np.inf,)*3 if k >= len(t) - 10 else (abs(o[k, 3]), abs(o[k + int(.05/T):, 3]).max(), np.hypot(o[:k, 8], o[:k, 9]).max())
+
+
+x = np.array(many([((0, MACH[v], inv), dict(speed=w, w0=w, ta=TW, tend=.8, thr=a)) for w in TURN for v, inv in LIST5 for a in range(0, 360, 45)], caught))
+print(f'library, rotor already turning from {TURN[0]} to {TURN[-1]} pu, {len(x)} runs: angle error {x[:, 0].max():.1f} deg when it becomes known, {x[:, 1].max():.1f} deg from 50 ms later; current before up to {x[:, 2].max():.2f} pu')
+val('catn', str(len(x))); val('cata', x[:, 0].max(), 1); val('catb', x[:, 1].max(), 1); val('cati', x[:, 2].max(), 2)
 a = many([((0, M2), dict(PROFILE, thr=120.))])[0]; t = a[0]
 q = slice(0, int(.6/t[1]), 16); dat('cmp_first', ['t', 'w', 'wh', 'e', 's', 'i'], [1e3*t[q], a[1][q, 0], a[1][q, 2], a[1][q, 3], a[1][q, 5], a[1][q, 10]])
 clock()

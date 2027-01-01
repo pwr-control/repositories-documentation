@@ -1,19 +1,19 @@
 """Observers of the library (repository pwr-control/library, C Caller bemf_obsv and bemf_obsv_ipm) for the note
 psm_nonlinear_observer: the same operations of the C code, in double precision, plus the equations in continuous time.
 
-lib_step is one call of bemf_obsv_ipm_process (commit bccd355). With ld = lq, hf_voltage = 0 and fb_compensation = 0 it is bemf_obsv_process.
+lib_step is one call of bemf_obsv_ipm_process (commit 2fb7d51). With ld = lq, hf_voltage = 0 and fb_compensation = 0 it is bemf_obsv_process.
 Everything is in per unit, in the frame of the stator (alpha + j beta), except the time [s] and the gains of the PLL.
 Compared with the C code compiled in double precision: the states of bemf_obsv are the same within 1e-12, those of bemf_obsv_ipm with the
-injection within 2e-6; without injection, near zero speed, the observer is not stable and the rounding differences grow up to 2e-2 rad.
+injection within 1e-7; without injection, near zero speed, the observer is not stable and the rounding differences grow up to 2e-2 rad.
 """
 import math
 import numpy as np
 from numba import njit
 
 LISTEN, FIND, PUSH, RUN = 0., 1., 2., 3.                              # start_state
-NZ, NR, NMAX = 7, 24, 64                                              # complex states, real states, samples of the buffers
+NZ, NR, NMAX = 9, 22, 64                                              # complex states, real states, samples of the buffers
 # real states
-TH, WH, WF, STATE, COUNT, TRAVEL, MW, ME, MWW, MWE, LEVEL, SIGN, HFN, DC, DS, QC, QS, UHF, IQS, DHF, WEIGHT, IDH, IQH, EPS = range(NR)
+TH, WH, WF, STATE, COUNT, TRAVEL, MXX, MXY, LEVEL, SIGN, HFN, DC, DS, QC, QS, UHF, IQS, DHF, WEIGHT, IDH, IQH, EPS = range(NR)
 
 
 def pll(ts, w1, w2):
@@ -33,7 +33,8 @@ def lib_par(m, wb, ts, fb_p=(.2, .2), p=(0., 0.), poles=(1., 4.), comp=None, fb_
 
 
 def lib_state(par):
-    """state after reset: z complex (psi_s, psi_r, psi_r of the next call, lq*i, u - rs*i, sum of i over a period, zero), r real, b buffers"""
+    """state after reset: z complex (psi_s, psi_r, psi_r of the next call, lq*i, u - rs*i, sum of i over a period, back-EMF filtered, means of the
+    straight line x and y), r real, b buffers"""
     r = np.zeros(NR); r[SIGN] = 1.; r[WEIGHT] = 1.; r[STATE] = LISTEN if par[15] > 0 else RUN
     return np.zeros(NZ, np.complex128), r, np.zeros((2, NMAX), np.complex128)
 
@@ -50,8 +51,32 @@ def turn_angle(x):
 
 
 @njit
-def change(r, state):
-    r[STATE] = state; r[COUNT] = 0.; r[IQS] = 0.; r[TRAVEL] = 0.; r[MW:MWE + 1] = 0.
+def change(r, z, state):
+    r[STATE] = state; r[COUNT] = 0.; r[IQS] = 0.; r[TRAVEL] = 0.; r[MXX] = r[MXY] = 0.; z[7] = z[8] = 0.
+
+
+@njit
+def line(z, r, g, x, y):
+    """one more sample of the straight line y = slope*x + constant, x and y vectors: means, gain g"""
+    z[7] += g*(x - z[7]); z[8] += g*(y - z[8]); r[MXX] += g*(abs(x)**2 - r[MXX]); r[MXY] += g*((x*np.conj(y)).real - r[MXY])
+
+
+@njit
+def slope(z, r, k, xx):
+    """slope of the line; k: 1 any constant, less than 1 a small constant is preferred; xx: change of x below which y tells nothing, squared"""
+    return (r[MXY] - k*(z[7]*np.conj(z[8])).real)/(r[MXX] - k*abs(z[7])**2 + xx)
+
+
+@njit
+def frame(r, th, w, i, par):
+    """the estimated frame goes to this angle at the next sample, with this speed; i: current at this sample"""
+    f = i*np.exp(-1j*(th - w*par[1]*par[0])); r[TH] = turn_angle(th); r[WH] = r[WF] = w; r[IDH], r[IQH] = f.real, f.imag
+
+
+@njit
+def flux_start(r, z, i, par):
+    """the angle is that of the magnets: the flux starts from them"""
+    change(r, z, RUN); z[1] = z[2] = par[5]*np.exp(1j*r[TH]); z[3] = par[4]*i; z[0] = z[1] + z[3]
 
 
 @njit
@@ -66,7 +91,7 @@ def lib_step(z, r, b, u, i, par):
     psi = z[0] + wb*ts*(u - rs*i - p*z[0] + fb*(pa*e - z[1] + 1j*kq*ea*e))                              # flux of the stator
     psir = z[0] - z[3]                                                                                  # two samples before it is used
     ufb = fb*ea - p*(z[0]*np.conj(e)).real
-    dfb = clip((0. if r[STATE] == LISTEN else fbc)*ufb/pa*wh/(wh*wh + max(.05, .7*fb*abs(kq))**2), -.25, .25)
+    dfb = clip(fbc*ufb/pa*wh/(wh*wh + max(.05, .7*fb*abs(kq))**2), -.25, .25)
     eps = turn_angle(np.arctan2(z[1].imag, z[1].real) + comp*wf + dfb - th); wgt = 1.
     if uh > 0:
         inject(r, z, b, i, idq, e, par)
@@ -78,7 +103,7 @@ def lib_step(z, r, b, u, i, par):
     z[4] = u - rs*i; z[0] = psi; z[3] = lq*i; z[1] = z[2]; z[2] = psir
     r[TH] = turn_angle(th + dth); r[WH] = wh2; r[WF] = wf + g0*(wh2 - wf)
     if r[STATE] != RUN:
-        start(r, z, (emf*np.conj(e)).imag, i, dth, par)
+        start(r, z, emf, (emf*np.conj(e)).imag, i, dth, par)
 
 
 @njit
@@ -97,33 +122,52 @@ def inject(r, z, b, i, idq, e, par):
 
 
 @njit
-def start(r, z, eq, i, dth, par):
-    """LISTEN: is the rotor turning? FIND: axis of the magnets by injection. PUSH: north or south, from the back-EMF eq against the speed"""
-    ts, wb, lq, ph, fb1, lstep, w2, iqp, whf = par[0], par[1], par[4], par[5], par[6], par[21], par[23], par[24], par[25]
-    r[COUNT] += 1; n = r[COUNT]; w = r[WH]
+def emf_angle(e, w):
+    """angle of the magnets that, turning at speed w, give the back-EMF e"""
+    return np.arctan2(e.real, -e.imag) if w < 0 else np.arctan2(-e.real, e.imag)
+
+
+@njit
+def listen(r, z, emf, i, par):
+    """is the rotor turning? With no current the back-EMF is a vector that turns plus a constant, the error of inverter and sensors: its
+    change in a sample, turned back by 90 degrees, is the straight line w*wb*ts*(e - constant)"""
+    h = par[1]*par[0]; g = min(4.*h, .5); delay = h/g + .5*h; wmin = max(par[23], .1); ph = par[5]; n = r[COUNT]
+    last = z[6]; z[6] = e = last + g*(emf - last); line(z, r, min(3./n, 1.), last, -1j*(e - last))      # weight: square of the time
+    if n*h*wmin < 4.:                                                 # in the meantime a frame for the regulators, the whole e along q
+        w = abs(e)/ph; w = -w if r[MXY] < 0 else w; frame(r, emf_angle(e, w) + w*delay, w, i, par)
+        return
+    k = slope(z, r, 1., 1e-6); w = k/h
+    if abs(w) > wmin:
+        e = e - z[7] + z[8]/k                                         # without the constant
+        if abs(e) > .75*wmin*ph:
+            frame(r, emf_angle(e, w) + w*delay, w, i, par); flux_start(r, z, i, par)
+            return
+    frame(r, .3, 0., i, par); change(r, z, FIND)
+
+
+@njit
+def start(r, z, emf, eq, i, dth, par):
+    """LISTEN: is the rotor turning? FIND: axis of the magnets by injection. PUSH: north or south, from the back-EMF eq along q against the speed"""
+    ts, ph, lstep, iqp, whf = par[0], par[5], par[21], par[24], par[25]
+    r[COUNT] += 1; n = r[COUNT]
     if r[STATE] == LISTEN:
-        if n*ts*wb*clip(fb1, .05, .25) > 4.:
-            if abs(w) > w2:
-                r[WF] = w; change(r, RUN)
-            else:
-                r[TH] = .3; r[WH] = 0.; r[WF] = 0.; change(r, FIND)
+        listen(r, z, emf, i, par)
         return
     if r[STATE] == FIND:
         if n*ts*whf > 12.:
-            change(r, PUSH)
+            change(r, z, PUSH)
         return
-    r[IQS] = iqp*min(1., n*lstep); r[TRAVEL] += dth
-    r[MW] += (w - r[MW])/n; r[ME] += (eq - r[ME])/n; r[MWW] += (w*w - r[MWW])/n; r[MWE] += (w*eq - r[MWE])/n
+    r[IQS] = iqp*min(1., n*lstep); r[TRAVEL] += dth; line(z, r, 1./n, r[WH] + 0j, eq + 0j)
     if abs(r[TRAVEL]) < .5:
         return
-    flux = (r[MWE] - .975*r[MW]*r[ME])/(r[MWW] - .975*r[MW]**2 + .01**2)
+    flux = slope(z, r, .975, .01**2)
     if abs(flux) < .5*ph:
         if abs(r[TRAVEL]) > 10.:
-            change(r, FIND)
+            change(r, z, FIND)
         return
     if flux < 0:                                                      # estimated d axis on the south: half a turn, same voltage
         r[SIGN] *= -1; r[UHF] *= -1; r[IDH] *= -1; r[IQH] *= -1; r[TH] += -np.pi if r[TH] > 0 else np.pi
-    change(r, RUN); z[1] = z[2] = ph*np.exp(1j*r[TH]); z[0] = z[1] + lq*i
+    flux_start(r, z, i, par)
 
 
 @njit

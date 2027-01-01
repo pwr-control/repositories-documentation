@@ -8,9 +8,11 @@
 %   psm_nonlinear_observer_analysis.py  macchina e stabilita' dell'osservatore di Cignali
 %   psm_startup_analysis.py             avviamento I-f e vettori di prova
 % (python3, numpy, scipy, numba). Le funzioni comuni sono in psm_observer.py, psm_library_observer.py e psm_drive.py.
-% Vengono da altre prove, con l'origine scritta nella prima riga: figures/cbench_*.dat, figures/replica_speed_error.dat e
-% figures/table_simulink.tex. I grafici sono disegnati qui con pgfplots (figures/style.tex).
+% Vengono da altre prove, con l'origine scritta nella prima riga: figures/cbench_*.dat, figures/replica_speed_error.dat,
+% figures/simulink_*.dat, figures/table_simulink.tex e figures/table_idle.tex. I grafici sono disegnati qui con pgfplots
+% (figures/style.tex).
 % Compilazione: pdflatex psm_nonlinear_observer.tex (tre volte, per i riferimenti).
+% Rev. 02 - gennaio 2027 - confronto in Simulink, nuovo ascolto di bemf_obsv_ipm, taratura contro l'offset di tensione
 % Rev. 01 - gennaio 2027 - controllo della library, iniezione, capitolo su Cignali, simulazioni e confronto
 % Rev. 00 - gennaio 2027 - prima emissione
 \documentclass[10pt,a4paper]{scrartcl}
@@ -92,14 +94,15 @@
 }
 \newcommand{\DocSubtitle}{Equazioni complete di \code{bemf\_obsv} e \code{bemf\_obsv\_ipm}, modello dell'iniezione, \\[6pt] controllo e osservatore della tesi di G.~Cignali, stabilità, \\[6pt] simulazioni e confronto}
 \newcommand{\DocAuthor}{Davide Bagnara}
-\newcommand{\DocRevision}{01}
+\newcommand{\DocRevision}{02}
 \newcommand{\DocDate}{Gennaio 2027}
 \newcommand{\DocAbstract}{%
-La nota descrive il controllo senza sensore di posizione di un motore sincrono a magneti permanenti da \SI{288}{kW}, \num{15}~giri/min e \SI{690}{V}, in due versioni: a bassa salienza e fortemente anisotropa. Contiene le equazioni complete del controllo della library, cioè l'osservatore \code{bemf\_obsv}, la sua estensione \code{bemf\_obsv\_ipm} e i regolatori; il modello dell'iniezione di alta frequenza usata per partire da fermi; il controllo e l'osservatore adattativo della tesi di G.~Cignali (Bologna, 2013), con la verifica della stabilità asintotica. I due osservatori sono poi confrontati sulla stessa macchina e con le figure della tesi. A regime la library non ha errore di velocità; l'osservatore di Cignali sì, quando $\Rs$ è sbagliata e i guadagni sono alti, e la nota ne dà la formula e il rimedio. Una modifica per ciascuno riduce l'errore d'angolo; resta quello dovuto a $L_q$. Cignali tollera meglio un offset di tensione. Con l'iniezione partono tutti e due da qualunque posizione, anche a pieno carico. I risultati sono simulazioni in Python, in C e in parte in Simulink: manca ancora la prova al banco.
+La nota descrive il controllo senza sensore di posizione di un motore sincrono a magneti permanenti da \SI{288}{kW}, \num{15}~giri/min e \SI{690}{V}, in due versioni: a bassa salienza e fortemente anisotropa. Contiene le equazioni complete del controllo della library, cioè l'osservatore \code{bemf\_obsv}, la sua estensione \code{bemf\_obsv\_ipm} e i regolatori; il modello dell'iniezione di alta frequenza usata per partire da fermi; il controllo e l'osservatore adattativo della tesi di G.~Cignali (Bologna, 2013), con la verifica della stabilità asintotica. I due osservatori sono poi confrontati sulla stessa macchina e con le figure della tesi. A regime la library non ha errore di velocità; l'osservatore di Cignali sì, quando $\Rs$ è sbagliata e i guadagni sono alti, e la nota ne dà la formula e il rimedio. Una modifica per ciascuno riduce l'errore d'angolo; resta quello dovuto a $L_q$. Cignali tollera meglio un offset di tensione. Con l'iniezione partono tutti e due da qualunque posizione, anche a pieno carico. I risultati sono simulazioni in Python, in C e in Simulink: manca ancora la prova al banco.
 }
 \newcommand{\RevisionHistory}{%
 	00 & Gennaio 2027 & Prima emissione. & \DocAuthor \\
 	01 & Gennaio 2027 & Controllo della library, modello dell'iniezione, capitolo sul controllo e sull'osservatore di Cignali, simulazioni e confronto. & \DocAuthor \\
+	02 & Gennaio 2027 & Confronto dei due osservatori in Simulink; nuovo ascolto di \code{bemf\_obsv\_ipm}; taratura della library contro l'offset di tensione. & \DocAuthor \\
 }
 \newcommand{\MetaLabelA}{Repository}
 \newcommand{\MetaValueAUrl}{https://github.com/pwr-control/repositories-documentation.git}
@@ -121,23 +124,23 @@ La nota descrive il controllo senza sensore di posizione di un motore sincrono a
 La nota descrive due osservatori senza sensore di posizione per lo stesso azionamento e li confronta. Il primo è quello della library, \code{bemf\_obsv}, con la sua estensione \code{bemf\_obsv\_ipm} per macchine con $L_d \neq L_q$. Il secondo è l'osservatore adattativo della tesi di G.~Cignali \cite{cignali2013}. Partono da fermi con la stessa iniezione di alta frequenza.
 
 \begin{itemize}
-\item \textbf{Velocità a regime.} Quella della library è esatta con qualunque parametro sbagliato, perché l'ingresso dell'integratore del PLL deve essere nullo. La $\omh$ di Cignali no: con $\Rs$ dimezzata e guadagni alti si leggono \num{\val{reprpm}}~giri/min invece di \num{15}. L'errore ha la formula \eqref{eq:errvel} e sparisce se si usa $\omh + x_0/p$, dove $x_0$ è l'integratore dell'allineamento (Sez.~\ref{sec:velocita}).
+\item \textbf{Velocità a regime.} Quella della library è esatta con qualunque parametro sbagliato, perché l'ingresso dell'integratore del PLL deve essere nullo. La $\omh$ di Cignali no: con $\Rs$ dimezzata e guadagni alti si leggono \num{\val{reprpm}}~giri/min invece di \num{15}, anche in Simulink. L'errore ha la formula \eqref{eq:errvel} e sparisce se si usa $\omh + x_0/p$, dove $x_0$ è l'integratore dell'allineamento (Sez.~\ref{sec:velocita}).
 \item \textbf{Angolo a regime.} Nelle forme di base i due osservatori sbagliano l'angolo allo stesso modo, perché contengono la stessa correzione del flusso. Due modifiche equivalenti lo riducono: \code{fb\_compensation} nella library, il termine $-\omh\,\xi$ in quello di Cignali. L'errore dovuto a $L_q$ resta in tutti e due (Sez.~\ref{sec:regime}).
 \item \textbf{Transitori.} La differenza è quasi solo taratura: con anelli ugualmente rapidi i due osservatori sono alla pari (Sez.~\ref{sec:transitori}).
-\item \textbf{Offset di tensione.} Qui è migliore Cignali, che stima l'errore costante del flusso. Con \SI{\val{offvolt}}{V} di offset alla velocità nominale l'angolo oscilla di \SI{\val{offcb}}{\degree} efficaci, contro \SI{\val{offlb}}{\degree} della library (Sez.~\ref{sec:offset}).
-\item \textbf{Partenza da fermo.} Con l'iniezione partono tutti e due da qualunque posizione, anche con il carico nominale. Senza iniezione, a vuoto, \code{bemf\_obsv} non parte da una parte delle posizioni del rotore; Cignali parte sempre con la macchina da sola ma non con la turbina, la library con la compensazione quasi sempre (Sez.~\ref{sec:vuoto}).
+\item \textbf{Offset di tensione.} Qui è migliore Cignali, che stima l'errore costante del flusso. Con \SI{\val{offvolt}}{V} di offset alla velocità nominale l'angolo oscilla di \SI{\val{offcb}}{\degree} efficaci, contro \SI{\val{offlb}}{\degree} della library. A corrente quasi nulla il tempo morto ha lo stesso effetto: in Simulink l'errore arriva a \SI{1.5}{\degree} con Cignali e a \SI{9}{\degree} con la library. Con una taratura adatta alla turbina la differenza si riduce molto (Sez.~\ref{sec:offset} e~\ref{sec:simulink}).
+\item \textbf{Partenza da fermo.} Con l'iniezione partono tutti e due da qualunque posizione, anche con il carico nominale, e in Simulink chiudono l'anello nello stesso istante. Senza iniezione, a vuoto, \code{bemf\_obsv} non parte da una parte delle posizioni del rotore; Cignali parte sempre con la macchina da sola ma non con la turbina, la library con la compensazione quasi sempre (Sez.~\ref{sec:vuoto}).
 \item \textbf{Stabilità.} Per la library, con macchina isotropa, rotore in moto e piccoli errori, basta $K_\omega < K_\theta^2/3$ fra i due guadagni del PLL; il resto è verificato in simulazione (Sez.~\ref{sec:libstab}). Per Cignali servono tre passi: funzione di Lyapunov con il lemma di Barbalat, eccitazione persistente, autovalori dell'anello completo (Sez.~\ref{sec:verifica}).
 \end{itemize}
 
-\textbf{Quale usare.} Per una macchina con dati noti conviene \code{bemf\_obsv\_ipm} con l'iniezione e \code{fb\_compensation}~$= 1$: ha meno stati e meno guadagni, la velocità è sempre giusta e l'errore d'angolo è il più piccolo. Quello di Cignali conviene se la tensione dell'inverter ha un offset che non si può togliere; va usato con il termine $-\omh\,\xi$, con la velocità $\omh + x_0/p$ e con gli anelli più veloci della Tab.~\ref{tab:guadagni}.
+\textbf{Quale usare.} Per una macchina con dati noti conviene \code{bemf\_obsv\_ipm} con l'iniezione e \code{fb\_compensation}~$= 1$: ha meno stati e meno guadagni, la velocità è sempre giusta e l'errore d'angolo è il più piccolo. Con l'iniezione è meglio $\kf = \num{0.4}$ del valore usato finora, \num{0.2}, e con la turbina conviene anche un PLL più lento (Sez.~\ref{sec:offset}). Quello di Cignali conviene se la tensione dell'inverter ha un errore costante che non si può togliere; va usato con il termine $-\omh\,\xi$, con la velocità $\omh + x_0/p$ e con gli anelli più veloci della Tab.~\ref{tab:guadagni}.
 
-I risultati vengono da simulazioni, in Python, in C e in parte in Simulink. Ogni figura e ogni tabella ne dichiara l'origine (Tab.~\ref{tab:origine}). Non c'è ancora una prova al banco.
+I risultati vengono da simulazioni, in Python, in C e in Simulink. Ogni figura e ogni tabella ne dichiara l'origine (Tab.~\ref{tab:origine}). Non c'è ancora una prova al banco.
 
 % =====================================================================================================
 \section{Fonti, origine dei risultati e simboli}
 \label{sec:fonti}
 
-\textbf{Library.} Le funzioni sono \code{bemf\_obsv} e \code{bemf\_obsv\_ipm} della repository \code{library}, nella cartella \code{ccaller} di \code{user\_defined\_functions}. La seconda è nella pull request~14, commit \code{bccd355}. Regolatori e valori dei parametri sono quelli del modello \code{inv\_psm}.
+\textbf{Library.} Le funzioni sono \code{bemf\_obsv} e \code{bemf\_obsv\_ipm} della repository \code{library}, nella cartella \code{ccaller} di \code{user\_defined\_functions}. La seconda è nella pull request~14, commit \code{2fb7d51}. Regolatori e valori dei parametri sono quelli del modello \code{inv\_psm}.
 
 \textbf{Tesi.} L'osservatore di Cignali è nel capitolo~2 di \cite{cignali2013}, il controllo di coppia nell'Appendice~B. Nella tesi l'idea dell'osservatore è attribuita a M.~Montanari e la prova di stabilità ad A.~Tilli. La tecnica è quella degli osservatori adattativi del motore asincrono \cite{schauder1992, montanari2004}. Lo stesso osservatore, nel riferimento stazionario e senza correzione del flusso né allineamento, è in \cite{tilli2014}; \cite{tilli2017} lo estende alla stima del tempo morto. L'osservatore del capitolo~3 della tesi, pubblicato in \cite{tilli2012}, è un altro e qui non si usa. Le equazioni della tesi sono riscritte e citate con il loro numero; gli errori di stampa trovati sono nell'Appendice~\ref{app:correzioni}.
 
@@ -151,14 +154,14 @@ I risultati vengono da simulazioni, in Python, in C e in parte in Simulink. Ogni
 \midrule
 Python & i due osservatori in doppia precisione, macchina, regolatori, rumore e risoluzione delle correnti; inverter mediato sul campione, con l'errore del tempo morto & i quattro script della cartella di questa nota \\ \addlinespace[3pt]
 Banco in C & il codice C dei due osservatori in singola precisione; ponte con portante, tempo morto e diodi, 32 passi per campione & \code{library}, PR~14, cartella \code{ccaller/check} \\ \addlinespace[3pt]
-Replica in C & il codice C di Cignali con tutto il circuito del modello \code{inv\_psm\_sensorless} a passi di \SI{1}{\micro s}, turbina e DC link & \code{modelization-and-control}, PR~48, cartella \code{check} \\ \addlinespace[3pt]
-Simulink & il modello \code{inv\_psm\_sensorless}, sedici casi, solo Cignali & stessa PR, cartella \code{results} \\ \addlinespace[3pt]
+Replica in C & il codice C dei due osservatori con tutto il circuito del modello \code{inv\_psm\_sensorless} a passi di \SI{1}{\micro s}, turbina e DC link & \code{modelization-and-control}, PR~48, cartella \code{check} \\ \addlinespace[3pt]
+Simulink & il modello \code{inv\_psm\_sensorless} con i due osservatori, 28 prove & stessa PR, cartella \code{results} \\ \addlinespace[3pt]
 Tesi & punti letti sulle Fig.~2.2 e 2.3 & \cite{cignali2013}, p.~31 e 32 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Il codice Python della library è stato confrontato con il C compilato in doppia precisione. Gli stati di \code{bemf\_obsv} coincidono a meno di \num{e-12}, quelli di \code{bemf\_obsv\_ipm} con l'iniezione a meno di \num{2e-6}. Senza iniezione, vicino a velocità nulla, l'osservatore non è stabile e gli arrotondamenti crescono fino a \num{0.02} radianti.
+Il codice Python della library è stato confrontato con il C compilato in doppia precisione. Gli stati di \code{bemf\_obsv} coincidono a meno di \num{e-12}, quelli di \code{bemf\_obsv\_ipm} con l'iniezione a meno di \num{e-7}. Senza iniezione, vicino a velocità nulla, l'osservatore non è stabile e gli arrotondamenti crescono fino a \num{0.02} radianti.
 
 \textbf{Simboli.} Le grandezze dei due assi sono scritte come un solo numero complesso, $x = x_d + \jj x_q$. L'apice $s$ indica il riferimento stazionario, $x^s = x_\alpha + \jj x_\beta$; senza apice la grandezza è nel riferimento dell'osservatore. Il simbolo $\hat x$ è la stima, $\tilde x = x - \hat x$ l'errore, $x^*$ il riferimento, $\overline{x}$ il coniugato. Il flusso di statore è $\psi$, quello allineato ai magneti $\varphi$. L'errore d'angolo è sempre $\delta = \theta - \hat\theta$, rotore meno osservatore, in gradi elettrici.
 
@@ -534,7 +537,7 @@ La prima parte, $d_d/(\omega\,\phia)$, c'è in tutti gli osservatori che usano s
 \delta_0 \approx \frac{2\,u_0}{(\kf + 2\,\kl)\,\phia} .
 \label{eq:offset}
 \end{equation}
-Con \num{0.08} l'oscillazione si riduce a poco più della metà. Il prezzo è alto: conviene $\kl = 0$ e togliere l'offset dove nasce.
+Con \num{0.08} l'oscillazione si riduce a poco più della metà. Il prezzo è alto: conviene $\kl = 0$. Raddoppiare $\kf$ ha lo stesso effetto sull'offset e non aggiunge quell'errore (Sez.~\ref{sec:offset}).
 
 % =====================================================================================================
 \section{Iniezione di alta frequenza}
@@ -661,7 +664,7 @@ La \eqref{eq:hfangolo} si annulla anche a \SI{180}{\degree}: l'iniezione trova l
 \toprule
 \textbf{Stato} & \textbf{Che cosa succede} & \textbf{Quando finisce} \\
 \midrule
-0, ascolto & corrente nulla, solo il flusso ($c = 1$, $\delta_f = 0$), iniezione spenta & dopo $4/(\kf\,\wb) = \SI{0.21}{s}$. Se $|\omh| > \omega_2$ il rotore gira già e si va a 3; se no $\hat\theta = \SI{0.3}{rad}$, $\omh = 0$ e si va a 1 \\ \addlinespace[3pt]
+0, ascolto & corrente nulla, iniezione spenta; $\hat\theta$ e $\omh$ dalla back-EMF, \eqref{eq:retta} & dopo $4/(\omega_2\,\wb) = \SI{0.21}{s}$. Se $|\omh| > \omega_2$ il rotore gira già e si va a 3; se no $\hat\theta = \SI{0.3}{rad}$, $\omh = 0$ e si va a 1 \\ \addlinespace[3pt]
 1, asse & solo l'iniezione ($c = 0$), corrente nulla & dopo $12/\omega_{As} = \SI{0.2}{s}$ \\ \addlinespace[3pt]
 2, polarità & $c = 0$, $i_q^*$ sale in dieci periodi a $i_{q0} = \SI{0.5}{\pu}$ e muove il rotore & quando il rotore ha girato di \SI{0.5}{rad} elettrici e la prova \eqref{eq:polarita} ha una risposta \\ \addlinespace[3pt]
 3, marcia & regolatori attivi, $c$ dalla \eqref{eq:peso} & -- \\
@@ -669,17 +672,37 @@ La \eqref{eq:hfangolo} si annulla anche a \SI{180}{\degree}: l'iniezione trova l
 \end{tabular}
 \end{table}
 
-Il verso si ricava dalla back-EMF mentre il rotore si muove. Lungo l'asse $q$ stimato
+\textbf{Rotore già in moto.} Con la corrente a zero la tensione è la back-EMF del rotore più una costante $e_0$, dovuta al tempo morto e all'offset dei sensori, che con il SiC arriva a \SI{0.05}{\pu}. La back-EMF ruota, la costante no: la derivata le separa.
 \begin{equation}
-e_q = \Im\left\{\left[u^s - r_s\,i^s - \frac{l_q}{\wb}\,\dpt{i^s}\right]\ee^{-\jj\hat\theta}\right\} = \pm\,\phia\,\omh + \text{costante},
+e^s = u^s - r_s\,i^s - \frac{l_q}{\wb}\,\dpt{i^s} = \jj\,\omega\,\phia\,\ee^{\jj\theta} + e_0
+\qquad\Longrightarrow\qquad
+-\frac{\jj}{\wb}\,\dpt{e^s} = \omega\left(e^s - e_0\right) .
+\label{eq:ascolto}
+\end{equation}
+È una retta: la pendenza è la velocità e lo zero è $e_0$. Il codice la trova con i minimi quadrati su $x = \tilde e$ e $y = -\jj\,\dot{\tilde e}/\wb$, dove $\tilde e$ è la $e^s$ filtrata:
+\begin{equation}
+\begin{aligned}
+\dpt{\tilde e} &= 4\,\wb\left(e^s - \tilde e\right), &
+\dpt{\langle x\rangle} &= \frac3t\left(x - \langle x\rangle\right), \\
+\omh &= \frac{\Re\left[\langle y\,\overline x\rangle - \langle y\rangle\,\overline{\langle x\rangle}\,\right]}{\langle|x|^2\rangle - |\langle x\rangle|^2}, &
+\hat e_0 &= \langle x\rangle - \frac{\langle y\rangle}{\omh}, \\
+\hat\theta &= \arg\frac{\tilde e - \hat e_0}{\jj\,\omh} + \omh\left(\frac14 + \frac{\wb T}2\right) . & &
+\end{aligned}
+\label{eq:retta}
+\end{equation}
+Le medie $\langle\cdot\rangle$ pesano i campioni in proporzione a $t^2$, perché all'inizio i regolatori stanno ancora annullando la corrente. L'ultimo termine compensa il ritardo del filtro e quello del campione. Il rotore gira se $|\omh| > \omega_2$ e $|\tilde e - \hat e_0| > \num{0.75}\,\omega_2\,\phm$. Durante l'ascolto i regolatori lavorano in un riferimento con tutta la $\tilde e$ lungo $q$, $\omh = \pm|\tilde e|/\phm$, e la corrente resta piccola: al più \SI{\val{cati}}{\pu} con il rotore a \SI{1}{\pu}. Con il rotore in moto fra \num{0.3} e \SI{1}{\pu}, nei due versi, l'angolo trovato sbaglia al più di \SI{\val{cata}}{\degree} in Python (\val{catn} prove). Sul banco in C, dove il ponte ha tempo morto e diodi, l'errore è al più di \SI{8}{\degree}, e di \SI{5}{\degree} da \SI{50}{ms} dopo.
+
+\textbf{Polarità.} Il verso si ricava ancora dalla back-EMF, mentre la corrente muove il rotore. Lungo l'asse $q$ stimato
+\begin{equation}
+e_q = \Im\left(e^s\,\ee^{-\jj\hat\theta}\right) = \pm\,\phia\,\omh + \text{costante},
 \label{eq:eq}
 \end{equation}
-con il segno più se l'asse stimato è sul nord. La costante raccoglie gli errori di $r_s$ e dell'inverter, che a corrente costante non cambiano. La pendenza si calcola con le medie $\langle\cdot\rangle$ su tutti i campioni dello stato 2:
+con il segno più se l'asse stimato è sul nord. La costante raccoglie gli errori di $r_s$ e dell'inverter, che a corrente costante non cambiano. Anche questa è una retta, e la pendenza si calcola con le medie su tutti i campioni dello stato 2, qui con pesi uguali:
 \begin{equation}
 b = \frac{\langle\omh\,e_q\rangle - \num{0.975}\,\langle\omh\rangle\langle e_q\rangle}{\langle\omh^2\rangle - \num{0.975}\,\langle\omh\rangle^2 + \num{0.01}^2} .
 \label{eq:polarita}
 \end{equation}
-Se $b > \phm/2$ l'angolo è giusto; se $b < -\phm/2$ si aggiunge $\pi$ a $\hat\theta$ e si cambia segno a $\sigma$, così la tensione iniettata non ha salti. In mezzo si aspetta ancora, e dopo \SI{10}{rad} si ricomincia dallo stato~1. Alla fine il flusso parte dal valore atteso, $\phihs = \phm\,\ee^{\jj\hat\theta}$ e $\psihs = \phihs + l_q\,i^s$.
+Se $b > \phm/2$ l'angolo è giusto; se $b < -\phm/2$ si aggiunge $\pi$ a $\hat\theta$ e si cambia segno a $\sigma$, così la tensione iniettata non ha salti. In mezzo si aspetta ancora, e dopo \SI{10}{rad} si ricomincia dallo stato~1. Quando si passa allo stato~3 il flusso parte dal valore atteso, $\phihs = \phm\,\ee^{\jj\hat\theta}$ e $\psihs = \phihs + l_q\,i^s$.
 
 Nella Fig.~\ref{fig:prima} l'iniezione trova in meno di \SI{0.1}{s} l'asse, ma dalla parte del sud, $\delta = \SI{180}{\degree}$. Poi la corrente muove il rotore e dopo \SI{0.5}{s} dall'inizio l'angolo è corretto.
 
@@ -1217,7 +1240,7 @@ Da 24 angoli iniziali l'aggancio, con meno di \SI{5}{\degree} e del \SI{2}{\perc
 \subsection{Partenza da fermo con carico e inversione}
 \label{sec:partenza}
 
-Con l'iniezione i due osservatori partono da tutte le posizioni provate: \num{\val{lsokl}} prove su \num{\val{lsnum}} ciascuno in Python e altrettante sul banco in C, con le due versioni, IGBT e SiC, dodici o ventiquattro angoli, la coppia nominale applicata a rotore fermo e un'inversione a $\pm\SI{0.3}{\pu}$. L'angolo è noto dopo circa \SI{0.5}{s}. Poi, con la macchina da sola, in Python non sbaglia più di \SI{\val{lsangl}}{\degree} con la library e di \SI{\val{lsanga}}{\degree} con Cignali: in tutti e due i casi è il ritardo \eqref{eq:hfaccel} al gradino di coppia.
+Con l'iniezione i due osservatori partono da tutte le posizioni provate: \num{\val{lsokl}} prove su \num{\val{lsnum}} ciascuno in Python e altrettante sul banco in C, con le due versioni, IGBT e SiC, dodici o ventiquattro angoli, la coppia nominale applicata a rotore fermo e un'inversione a $\pm\SI{0.3}{\pu}$. L'angolo è noto dopo circa \SI{0.5}{s} con la macchina da sola, entro \SI{0.8}{s} con la turbina. Poi, con la macchina da sola, in Python non sbaglia più di \SI{\val{lsangl}}{\degree} con la library e di \SI{\val{lsanga}}{\degree} con Cignali: in tutti e due i casi è il ritardo \eqref{eq:hfaccel} al gradino di coppia.
 
 \begin{figure}[!htb]
 \centering
@@ -1313,7 +1336,7 @@ Prova & prove & library & Cignali & Cignali veloce \\
 \end{tabular}
 \end{table}
 
-Conta la mediana. Il valore più grande dipende dall'istante del gradino: quando una corrente di fase passa per zero a bassa velocità il tempo morto nasconde la back-EMF, e capita con tutti e due. In 288 inversioni l'aggancio si è perso una volta, con Cignali e la macchina da sola, fermandosi da \SI{1}{\pu} senza carico.
+Conta la mediana. Il valore più grande dipende dall'istante del gradino: quando una corrente di fase passa per zero a bassa velocità il tempo morto nasconde la back-EMF, e capita con tutti e due. Nessuna delle 288 inversioni finisce con l'angolo perso. Con la macchina da sola e i guadagni scelti per la turbina, però, Cignali supera i \SI{90}{\degree} in 31 prove su 144, tutte arresti da \SI{1}{\pu}, e poi si riaggancia.
 
 \begin{figure}[!htb]
 \centering
@@ -1336,11 +1359,18 @@ Conta la mediana. Il valore più grande dipende dall'istante del gradino: quando
 \subsection{Offset di tensione}
 \label{sec:offset}
 
-Un offset di tensione fa ruotare un errore di flusso alla frequenza elettrica. La Tab.~\ref{tab:offset} ne riporta l'effetto con \SI{\val{offvolt}}{V}, lo \SI{0.5}{\percent} di $u_b$. Alla velocità nominale Cignali lo annulla, perché $\chih$ è proprio la stima di un errore costante del flusso. La library non ha questo stato: l'angolo oscilla a tutte le velocità, più o meno come dice la \eqref{eq:offset}, e $\kl = \num{0.08}$ riduce l'oscillazione soltanto a poco più della metà. È l'unico punto in cui la struttura di Cignali è migliore. Se nell'inverter l'offset conta, conviene toglierlo dalle tensioni o aggiungere alla library una stima dell'offset.
+Un offset di tensione fa ruotare un errore di flusso alla frequenza elettrica. La Tab.~\ref{tab:offset} ne riporta l'effetto con \SI{\val{offvolt}}{V}, lo \SI{0.5}{\percent} di $u_b$. Alla velocità nominale Cignali lo annulla, perché $\chih$ è proprio la stima di un errore costante del flusso. La library non ha questo stato: l'angolo oscilla a tutte le velocità, più o meno come dice la \eqref{eq:offset}. È l'unico punto in cui la struttura di Cignali è migliore.
+
+Con $\kl = \num{0.08}$ l'oscillazione si riduce a poco più della metà, ma si aggiunge un errore costante. È meglio cambiare gli altri guadagni.
+\begin{itemize}
+\item \textbf{Correzione del flusso più forte.} Con $\kf = \num{0.4}$ l'oscillazione si riduce come con $\kl$, senza quell'errore, e il resto quasi non cambia (Python): riescono ancora \val{kfok} partenze su \val{kfnum}, gli errori nei transitori sono gli stessi e quelli a regime della Tab.~\ref{tab:regime} variano al più di \SI{\val{kfreg}}{\degree}. L'errore si smorza con $K/2 = \SI{19}{s^{-1}}$ sopra $\kf/2 = \SI{0.2}{\pu}$, cioè dove il flusso lavora da solo; sotto è più lento, ma lì c'è l'iniezione. Perciò con l'iniezione conviene $\kf = 2\,\omega_2$.
+\item \textbf{PLL più lento.} Con la turbina la velocità cambia piano e i poli del PLL possono scendere da $\wb$ e $4\,\wb$ a $\wb/4$ e $\wb$. Alla velocità nominale restano \SI{\val{offsb}}{\degree} e lo \SI{\val{ofwsb}}{\percent} su $\omh$. Con la macchina da sola no: dopo la partenza l'errore sale a \SI{\val{kfsc}}{\degree}.
+\end{itemize}
+Se non basta, bisogna togliere l'offset dalle tensioni o aggiungere una sua stima.
 
 \begin{table}[!htb]
 \centering\small
-\caption{Oscillazione dell'angolo [\si{\degree} efficaci] e di $\omh$ [\si{\percent} efficace] con \SI{\val{offvolt}}{V} di offset, versione 1, generatore a corrente nominale (Python).}
+\caption{Oscillazione dell'angolo [\si{\degree} efficaci] e di $\omh$ [\si{\percent} efficace] con \SI{\val{offvolt}}{V} di offset, versione 1, generatore a corrente nominale (Python). Library con $\kl = 0$ e $c_f = 1$, salvo dove è scritto.}
 \label{tab:offset}
 \begin{tabular}{@{}lrrrr@{}}
 \toprule
@@ -1348,8 +1378,10 @@ Un offset di tensione fa ruotare un errore di flusso alla frequenza elettrica. L
 \cmidrule(lr){2-3}\cmidrule(l){4-5}
 Osservatore & angolo & $\omh$ & angolo & $\omh$ \\
 \midrule
-library, $\kl = 0$, $c_f = 1$ & \num{\val{offla}} & \num{\val{ofwla}} & \num{\val{offlb}} & \num{\val{ofwlb}} \\
-library, $\kl = \num{0.08}$, $c_f = 0$ & \num{\val{offpa}} & \num{\val{ofwpa}} & \num{\val{offpb}} & \num{\val{ofwpb}} \\
+library, $\kf = \num{0.2}$ & \num{\val{offla}} & \num{\val{ofwla}} & \num{\val{offlb}} & \num{\val{ofwlb}} \\
+library, $\kf = \num{0.4}$ & \num{\val{offka}} & \num{\val{ofwka}} & \num{\val{offkb}} & \num{\val{ofwkb}} \\
+library, $\kf = \num{0.4}$, PLL più lento & \num{\val{offsa}} & \num{\val{ofwsa}} & \num{\val{offsb}} & \num{\val{ofwsb}} \\
+library, $\kf = \num{0.2}$, $\kl = \num{0.08}$, $c_f = 0$ & \num{\val{offpa}} & \num{\val{ofwpa}} & \num{\val{offpb}} & \num{\val{ofwpb}} \\
 Cignali, forma B & \num{\val{offba}} & \num{\val{ofwba}} & \num{\val{offbb}} & \num{\val{ofwbb}} \\
 Cignali, forma C sfumata & \num{\val{offca}} & \num{\val{ofwca}} & \num{\val{offcb}} & \num{\val{ofwcb}} \\
 \bottomrule
@@ -1378,28 +1410,70 @@ Osservatore & vers.~1 & vers.~2 & regolatori & vers.~1 & vers.~2 \\
 
 Con la macchina da sola \code{bemf\_obsv} non parte da una parte delle posizioni. In una di queste il rotore resta fermo a \SI{\val{blinda}}{\degree} dall'asse stimato, trattenuto dalla corrente al limite, e l'osservatore non vede nulla. Cignali parte sempre; la library con la compensazione anche, tranne due posizioni con uno degli altri regolatori. Conferma l'impressione che si ha in macchina: a vuoto Cignali parte un po' meglio dell'osservatore di base della library. Con l'inerzia della turbina anche Cignali fallisce metà delle volte nella versione 1. La partenza sicura resta quella con l'iniezione.
 
-\subsection{Il modello in Simulink}
+\subsection{I due osservatori in Simulink}
 \label{sec:simulink}
 
-Il modello \code{inv\_psm\_sensorless} contiene il circuito completo, con DC link, moduli, macchina e turbina, e tutto il controllo in C. La Tab.~\ref{tab:simulink} riassume i dodici casi con inverter IGBT e osservatore di Cignali. Da ferma l'anello si chiude dopo \SI{2.1}{s} perché questo controllo ascolta più a lungo prima di iniettare. La velocità stimata alla fine coincide con quella vera entro \num{0.04}~giri/min e l'angolo entro \SI{0.6}{\degree}. Gli errori più grandi sono nei primi istanti della ripresa al volo e all'arresto. Con il SiC sono stati provati la partenza da ferma e l'arresto, con errori massimi di \num{3.5} e \SI{9.6}{\degree}.
+Il modello \code{inv\_psm\_sensorless} contiene il circuito completo, con DC link, moduli, macchina e turbina, e tutto il controllo in C. L'osservatore si sceglie con un parametro. Ascolto, regolatori, compensazione del tempo morto e supervisione sono gli stessi per i due; l'ascolto è una funzione del modello, con la stessa idea della \eqref{eq:ascolto}. I guadagni sono quelli delle Tab.~\ref{tab:parametri} e~\ref{tab:guadagni}; il regolatore riceve la velocità filtrata a \SI{2.5}{Hz}. Le prove usano la library al commit \code{bccd355}, che qui equivale a quello della Sez.~\ref{sec:fonti}: è cambiato solo l'ascolto, che il modello non usa. La Tab.~\ref{tab:simulink} riassume le 28 prove con l'inverter IGBT.
 
 \begin{table}[!htb]
 \centering\small
-\caption{Simulink, osservatore di Cignali, partenza con iniezione (PR~48, commit \code{cd45cd2}): istante in cui si chiude l'anello di velocità, massimo errore d'angolo da \SI{50}{ms} dopo, errore alla fine, velocità vera e stimata alla fine [giri/min].}
+\caption{I due osservatori in Simulink, IGBT, versioni 1 e 2 della macchina (PR~48, commit \code{36d570b}): istante in cui si chiude l'anello di velocità, massimo errore d'angolo da \SI{0.1}{s} dopo, errore medio dell'ultimo mezzo secondo, errore della sola $\omh$ di Cignali alla fine [giri/min]. Nell'ultimo caso Cignali ha $\kpsi = \SI{0.7}{\pu}$ e $\omx = \SI{120}{rad/s}$.}
 \label{tab:simulink}
-\setlength{\tabcolsep}{3.7pt}
-\begin{tabular}{@{}l rrrr rrrr@{}}
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{@{}l r rrrr rrrr rr@{}}
 \toprule
- & \multicolumn{4}{c}{Versione 1} & \multicolumn{4}{c}{Versione 2} \\
-\cmidrule(lr){2-5}\cmidrule(l){6-9}
-Caso & [s] & max [\si{\degree}] & fine [\si{\degree}] & velocità & [s] & max [\si{\degree}] & fine [\si{\degree}] & velocità \\
+ & & \multicolumn{4}{c}{errore massimo [\si{\degree}]} & \multicolumn{4}{c}{errore finale [\si{\degree}]} & \multicolumn{2}{c}{$\omh$} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-10}\cmidrule(l){11-12}
+ & chiuso & \multicolumn{2}{c}{library} & \multicolumn{2}{c}{Cignali} & \multicolumn{2}{c}{library} & \multicolumn{2}{c}{Cignali} & \multicolumn{2}{c}{Cignali} \\
+Caso & [s] & 1 & 2 & 1 & 2 & 1 & 2 & 1 & 2 & 1 & 2 \\
 \midrule
 \rows{table_simulink}
 \bottomrule
 \end{tabular}
 \end{table}
 
-L'osservatore della library non è ancora stato provato in Simulink: il confronto fra i due nello stesso modello è il passo successivo.
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.6cm}, frame, width=0.488\linewidth, height=6.8cm, xlabel={tempo [s]}, table/x=t]
+\nextgroupplot[title={(a) $\Rs$ del controllo dimezzata}, xmin=0, xmax=10, xtick={0,2,...,10}, minor x tick num=1, ymin=13.9, ymax=16.9, ytick={14,15,16}, minor y tick num=4, ylabel={velocità [giri/min]}]
+	\addplot[ln] table[y=m] {figures/simulink_speed.dat}; \addlegendentry{vera}
+	\addplot[only marks, sqf, every={8}{1}] table[y=h] {figures/simulink_speed.dat}; \addlegendentry{library}
+	\addplot[only marks, circo, every={8}{5}] table[y=x] {figures/simulink_speed.dat}; \addlegendentry{$\omh + x_0/p$, Cignali}
+	\addplot[ln, trio, every={8}{1}] table[y=w] {figures/simulink_speed.dat}; \addlegendentry{$\omh$, Cignali}
+\nextgroupplot[title={(b) sorgente assente da 2 a \SI{3}{s}}, xmin=1.8, xmax=3.6, xtick={2,2.5,3,3.5}, minor x tick num=4, ymin=-12, ymax=17, ytick={-10,-5,0,5,10}, minor y tick num=4, ylabel={errore d'angolo $\delta$ [\si{\degree}]}]
+	\addplot[ln, sqf, mark size=1.3pt] table[y=e] {figures/simulink_dip.dat}; \addlegendentry{library}
+	\addplot[ln, trio, every={3}{1}] table[y=d] {figures/simulink_dip.dat}; \addlegendentry{Cignali}
+	\draw[lnt] (axis cs:2,-12) -- (axis cs:2,11) (axis cs:3,-12) -- (axis cs:3,11);
+\end{groupplot}
+\end{tikzpicture}
+\caption{Simulink, versione 1, IGBT: il caso peggiore di ciascun osservatore. (a)~Generatore alla coppia nominale: la $\omh$ di Cignali si ferma a \num{14.42}~giri/min. (b)~Motore vicino alla velocità nominale; un punto ogni \SI{20}{ms}.}
+\label{fig:simulink}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{Partenza.} I due osservatori chiudono l'anello nello stesso istante, \SI{0.85}{s} da fermo, con lo stesso errore massimo, poco più di \SI{3}{\degree}, e la stessa corrente di picco.
+\item \textbf{Velocità.} A \num{15}~giri/min quella usata dal controllo è giusta entro \num{0.002}~giri/min con tutti e due. La sola $\omh$ di Cignali no: con $\Rs$ dimezzata e guadagni alti legge \num{14.42}~giri/min invece di \num{15.01}, il \SI{4.0}{\percent} in meno (Fig.~\ref{fig:simulink}a). È l'errore della Sez.~\ref{sec:velocita}, ritrovato nel circuito completo.
+\item \textbf{Angolo.} La library sbaglia meno nella ripresa al volo, all'arresto e con $\Rs$ sbagliata. In quest'ultimo caso \SI{1.2}{\degree} contro \SI{7.5}{\degree}, ma Cignali ha i guadagni alti. Nella partenza e nella frenata la differenza resta entro \SI{1}{\degree}.
+\item \textbf{Corrente nulla.} Se la sorgente manca, la corrente va quasi a zero mentre il rotore gira ancora. La tensione persa nel tempo morto allora non è ben nota e una parte dell'errore resta ferma nello statore, come l'offset della Sez.~\ref{sec:offset}. La library lo integra contro la correzione debole $\kf$ e l'angolo oscilla alla frequenza elettrica, fino a \SI{9}{\degree}; Cignali lo stima e resta entro \SI{1.5}{\degree} (Fig.~\ref{fig:simulink}b). In quel momento la coppia è nulla, e al ritorno della corrente l'oscillazione si smorza in \SI{0.3}{s}.
+\end{itemize}
+
+Quest'ultima differenza è in gran parte taratura. La Tab.~\ref{tab:nulla} ripete il caso nella replica in C con i guadagni della Sez.~\ref{sec:offset}: con quelli adatti alla turbina la library arriva vicino a Cignali. Con il SiC, dove il tempo morto pesa di più, resta un vantaggio di Cignali. Senza tempo morto la library sbaglia al più di \SI{0.6}{\degree}.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Massimo errore d'angolo [\si{\degree}] con la sorgente assente e la corrente quasi nulla, replica in C (PR~48, commit \code{2cd1a57}).}
+\label{tab:nulla}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{IGBT} & \multicolumn{2}{c}{SiC} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Osservatore & vers.~1 & vers.~2 & vers.~1 & vers.~2 \\
+\midrule
+\rows{table_idle}
+\bottomrule
+\end{tabular}
+\end{table}
 
 % =====================================================================================================
 \section{Come ripetere le prove in Simulink e al banco}
@@ -1420,12 +1494,12 @@ Le prove vanno fatte in quest'ordine, perché ciascuna isola un errore diverso.
 \label{sec:limiti}
 
 \begin{itemize}
-\item \textbf{Solo simulazioni.} Mancano la library in Simulink e qualunque prova al banco.
+\item \textbf{Solo simulazioni.} Manca qualunque prova al banco.
 \item \textbf{Stabilità in grande.} La prova vale per Cignali a velocità costante, con $\kpsi = 0$ e $L_d = L_q$. Negli altri casi, e per la library, ci sono gli autovalori e le simulazioni su griglia, non una dimostrazione.
 \item \textbf{$L_d$, $L_q$, $\Rs$ e inerzia sono ipotesi.} Sono all'inizio di \code{psm\_observer.py}: cambiandoli, gli script rifanno numeri, tabelle e grafici.
 \item \textbf{Le induttanze sono costanti.} In una macchina vera variano con la corrente, e la saturazione incrociata sposta l'asse trovato dall'iniezione.
 \item \textbf{I sei sistemi trifase sono considerati indipendenti.} Il loro accoppiamento magnetico cambia l'induttanza vista da ciascun inverter e va incluso prima di usare l'osservatore sulla macchina completa.
-\item \textbf{Offset di tensione nella library.} Non è stimato (Sez.~\ref{sec:offset}).
+\item \textbf{Offset di tensione nella library.} Non è stimato; la taratura ne riduce l'effetto (Sez.~\ref{sec:offset}).
 \item \textbf{Tempo morto.} È il disturbo che pesa di più a bassa velocità. L'estensione di \cite{tilli2017}, che stima la tensione persa, non è stata provata.
 \end{itemize}
 
