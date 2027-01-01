@@ -264,18 +264,21 @@ Magnetics and thermal:
   machine, steady-state sensitivity table) and state of the library EKF (`ekf_im_setup` rev. 01,
   `ekf_im_step`, `inv_im`): errors corrected in November 2026 and what is left. `im_foc_ekf_analysis.py`
   computes the numbers and the data of the charts (about half a minute).
-- `psm_nonlinear_observer` — *Osservatore adattativo del motore sincrono a magneti permanenti: verifica della
-  stabilità asintotica e partenza da velocità nulla* (IT, rev. 00): the adaptive observer of current, stator flux
-  and speed of `equazioni7.tex` (eq. 2.40 of G. Cignali's PhD thesis, Bologna 2013) on one of the six 288 kW,
-  15 rpm, 690 V systems of a direct-drive machine. How to verify its asymptotic stability: Lyapunov function,
-  persistence of excitation in closed form, then eigenvalues and maps of the initial conditions for the complete
-  loop, which the proof does not cover (flux correction and alignment); one more term at low speed, −ω̂ξ, makes it stable
-  for every positive gain. Two versions, with one inductance and with separate L_d and L_q (L_q/L_d = 2.5); start
-  from standstill with an I-f ramp or with high-frequency injection; discrete equations, gains, how to repeat the
-  checks in Simulink and on the bench, corrections to the sources. Machine data and observer are in
-  `psm_observer.py`; `psm_nonlinear_observer_analysis.py` and `psm_startup_analysis.py` compute the numbers and the
-  data of the charts (about half a minute each); `test_vectors/` has inputs and states of the observer step by step,
-  to check an implementation in C. Simulations in Python only; L_d, L_q, R_s and inertia are assumed values.
+- `psm_nonlinear_observer` — *Controllo sensorless del motore sincrono a magneti permanenti: osservatore della library,
+  iniezione di alta frequenza e confronto con l'osservatore di Cignali* (IT, rev. 01), on one of the six 288 kW, 15 rpm,
+  690 V systems of a direct-drive machine, with little and with strong saliency (L_q/L_d = 2.5). Complete equations in the
+  form dx/dt = f(x, u) of the control of the `library`: observer `bemf_obsv`, its extension `bemf_obsv_ipm` (L_d ≠ L_q) and the
+  regulators, with the link to the parameters of the code, a stability condition and the closed form of the steady-state
+  errors. Model of the high-frequency injection: signal, demodulation, polarity, passage to the back-EMF. Control and
+  adaptive observer of G. Cignali's PhD thesis (Bologna 2013), and how to verify its asymptotic stability: Lyapunov
+  function, persistence of excitation, then eigenvalues and maps of the initial conditions for the complete loop.
+  Simulations and comparison: figures of the thesis repeated, start at rated load, wrong parameters, transients, voltage
+  offset; why the speed of the adaptive observer is wrong at steady state (14.5 rpm instead of 15) and how to
+  correct it. Each result says where it comes from: Python, C code of `library` and of `modelization-and-control`, Simulink.
+  Four scripts compute the numbers and the data of the charts (less than a minute each):
+  `psm_library_analysis.py`, `psm_comparison_analysis.py`, `psm_nonlinear_observer_analysis.py`, `psm_startup_analysis.py`;
+  `test_vectors/` has inputs and states of the adaptive observer step by step, to check an implementation in C. Nothing was
+  measured on a motor; L_d, L_q, R_s and inertia are assumed values.
 - `im_sensorless_fan` — *Controllo sensorless di un motore asincrono per un ventilatore* (IT, preliminary):
   field-oriented control without speed sensor of a fan driven by any standard 22 kW, 4-pole induction motor.
   Six catalogue motors, how different they are and what the nameplate alone gives; the PMSM observer

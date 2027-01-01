@@ -1,0 +1,12 @@
+# C replica of the model inv_psm_sensorless (modelization-and-control, PR 48, commit 18110ae), file speed_error.csv: version 1, 15 r/min,
+# generator at rated torque, rs of the observer half of the true one: error of omega_hat [%] against k_psi [pu] for omega_chi 30, 60, 120 rad/s
+k a b c
+0.1 -0.1879 -0.3275 -0.6052
+0.2 -0.3706 -0.6426 -1.1916
+0.3 -0.5476 -0.9479 -1.7705
+0.4 -0.7165 -1.2500 -2.3327
+0.5 -0.8814 -1.5396 -2.8999
+0.6 -1.0445 -1.8317 -3.4622
+0.7 -1.2049 -2.1096 -4.0502
+0.85 -1.4387 -2.5443 -4.9338
+1.0 -1.6676 -2.9728 nan

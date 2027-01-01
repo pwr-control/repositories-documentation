@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-"""Companion script of the note psm_nonlinear_observer (pwr-control, repositories-documentation), rev. 00.
+"""Adaptive observer of G. Cignali: stability. Script of the note psm_nonlinear_observer (pwr-control).
 
-Adaptive observer of stator current, stator flux and speed of a PMSM: equations of equazioni7.tex, that is eq. (2.40) of the
-PhD thesis of G. Cignali (Bologna, 2013), and check of its asymptotic stability. Example: one three-phase system of
-the 1.1 MNm, 15 rpm motor whose data are in psm_observer.py. The script computes the numbers and the curves of the
-first part of the note (the second part, salient machine and start from standstill, is in psm_startup_analysis.py) and
-writes them in figures/:
+Observer of stator current, stator flux and speed of a PMSM, eq. (2.40) of the PhD thesis of G. Cignali (Bologna, 2013), and
+check of its asymptotic stability. Example: one three-phase system of
+the 1.1 MNm, 15 rpm motor whose data are in psm_observer.py. The script computes the gains, the numbers and the curves of
+sections 6 and 7 of the note (salient machine and I-f start: psm_startup_analysis.py) and writes them in figures/:
 
   values.tex      numbers printed in the note with \\val{name}
-  table_*.tex     rows of the tables
   *.dat           data of the charts, drawn by pgfplots in the note
 
 Three versions of the observer with flux correction (k_psi > 0), all with the sign of the speed law of the thesis (2.12):
@@ -24,7 +22,7 @@ import time
 import numpy as np
 from numba import njit, prange
 from scipy.optimize import brentq
-from psm_observer import (FIG, M1, KA, KAI, TS, WA, WG, WI, WX, dat, dead, didt, obs_step, rows, val, write_values)
+from psm_observer import (FIG, M1, KA, KAI, TS, WA, WG, WI, WX, dat, dead, didt, fm, obs_step, val, write_values)
 
 T_START = time.time()
 os.makedirs(FIG, exist_ok=True)
@@ -194,7 +192,6 @@ wd = np.linspace(.2, 1, 81); ld = np.array([limit(w, D, WA) for w in wd]); rd = 
 print(f'version D above 0.2 pu: smallest limit of k_psi {np.nanmin(ld):.3f} pu at {wd[np.nanargmin(ld)]:.2f} pu; with k_psi = 0.2 pu smallest rate {rd.min():.2f} 1/s at {wd[rd.argmin()]:.2f} pu')
 val('limD', np.nanmin(ld), 2); val('limDw', wd[np.nanargmin(ld)], 2); val('fademin', rd.min(), 1)
 ws = np.geomspace(.02, 1, 41)
-dat('rate', ['w', 'a', 'b', 'c', 'al', 'bl', 'cl'], [ws] + [[rate(quintic(w*WB, wx=x)) for w in ws] for x in (10., 30., 100.)] + [slow(ws*WB, x) for x in (10., 30., 100.)])
 with open(os.path.join(FIG, 'versions.dat'), 'w') as f:               # nan where the loop is unstable
     f.write('w a b c d e f\n')
     for w in ws:
@@ -269,7 +266,7 @@ for w in (.03, .05, .1, .2, .3, .5, 1.):                              # decay ra
         lam = rate(quintic(w*WB, wx=wx)); s = run_nominal(w, 14/lam, wh=.5, ang=0., wx=wx, h=1e-4 if w > .2 else 5e-4); v = np.log(s[:, 1]/s[0, 1])
         m = (v < -8) & (v > -24); line.append(-.5*np.polyfit(s[m, 0], v[m], 1)[0])
     pts.append(line)
-pts = np.array(pts); dat('rate_sim', ['w', 'a', 'b', 'c'], pts.T)
+pts = np.array(pts)
 err = max(abs(pts[k, 1 + m]/rate(quintic(pts[k, 0]*WB, wx=x)) - 1) for k in range(len(pts)) for m, x in enumerate((10., 30., 100.)))
 print(f'decay rate of the runs against the quintic: largest difference {100*err:.1f} %'); val('rateerr', 100*err, 1)
 
@@ -418,7 +415,6 @@ for v in (A, B, C, D):
           f'after 1.5 s largest angle error {abs(late[:, 3]).max():.1f} deg, speed error {abs(late[:, 2] - late[:, 1]).max()*100:.1f} % of rated; '
           f'from 9 to 14 s (0.08 pu) angle {abs(hold[:, 3]).max():.2f} deg, speed {abs(hold[:, 2] - hold[:, 1]).max()*100:.2f} % of rated; '
           f'speed for the control omega_hat + x0/wb: largest error {abs(late[:, 6] - late[:, 1]).max()*100:.2f} %, from 9 to 14 s {abs(hold[:, 6] - hold[:, 1]).max()*100:.3f} %'))
-    q = r[r[:, 0] < tl][::40]; dat('drive_' + NAME[v], ['t', 'w', 'wh', 'd'], q[:, :4].T)
     if np.isfinite(tl):
         val('tlost' + NAME[v], tl, 1)
     else:
@@ -437,18 +433,15 @@ def steady(w, ver, kpsi=.2, **kw):
 
 DT = M1.dt                                                           # dead-time voltage error per phase of inv_psm, pu
 val('dt', DT*UB, 1); val('dtpu', 100*DT, 1)
-fm = lambda x, n: '\\num{' + val('tmp', x, n) + '}'
 CASES = (('$R_s$ della macchina $+\\SI{30}{\\percent}$', dict(m=(1.3*M0[0], *M0[1:]))), ('$\\varphi_m$ della macchina $-\\SI{5}{\\percent}$', dict(m=(*M0[:3], .95))),
          ('$L_q$ della macchina $-\\SI{10}{\\percent}$', dict(m=(*M0[:2], .9*M0[2], 1.))), ('tempo morto compensato al \\SI{90}{\\percent}', dict(dv=.1*DT)),
          ('tempo morto non compensato', dict(dv=DT)))
-lines = []
 for name, kw in CASES:                                                # form of the thesis and recommended form
     cells = []
     for v in (B, D):
         for w in (.1, .3, 1.):
             e = steady(w, v, **kw); cells += ['\\multicolumn{2}{c}{persa}'] if e is None else [fm(e[0], 1), fm(e[1], 1)]
-    lines.append(name + ' & ' + ' & '.join(cells) + ' \\\\'); print(name, cells)
-rows('table_errors', lines)
+    print(name, cells)
 print('nominal parameters, version C: speed error %, angle deg', [tuple(round(float(x), 4) for x in steady(w, C)[:2]) for w in (.1, .3, 1.)])
 wf = max(abs(x[4]) for _, kw in CASES for v in (B, D) for w in (.1, .3, 1.) if (x := steady(w, v, **kw)) is not None)
 print(f'largest mean error of the speed for the control in the cases above: {wf:.2f} %'); val('wfall', wf, 1)

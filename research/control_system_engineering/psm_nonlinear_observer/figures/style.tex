@@ -1,10 +1,12 @@
 % Numbers, symbols and chart style of the note psm_nonlinear_observer.
 %
-% The numbers are written in values.tex and values_start.tex by the two Python scripts and printed with \val{name}.
+% The numbers are written in values*.tex by the Python scripts and printed with \val{name}.
 \newcommand{\setval}[2]{\expandafter\def\csname psm@#1\endcsname{#2}}
 \newcommand{\val}[1]{\ifcsname psm@#1\endcsname\csname psm@#1\endcsname\else??#1\fi}
 \input{figures/values}
 \input{figures/values_start}
+\input{figures/values_lib}
+\input{figures/values_cmp}
 \makeatletter\newcommand{\rows}[1]{\@@input figures/#1.tex }\makeatother           % rows of a table written by a script
 
 % Charts in the manner of the solid state physics papers of the 1980s and 90s: black only, closed frame, ticks inside
