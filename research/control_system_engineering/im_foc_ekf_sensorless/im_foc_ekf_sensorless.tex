@@ -672,7 +672,7 @@ Gli stessi errori di R3 dicono quanto conta la rapidità. Da $+\SI{5}{\percent}$
 
 La Fig.~\ref{fig:mappa} riporta, a coppia nominale e velocità costante, per quali ampiezze della compensazione la macchina tiene, con tutti gli altri parametri esatti. Con $\Qpsi = \num{e-10}$ in rigenerazione fra $-\SI{20}{\percent}$ e $-\SI{3}{\percent}$ della velocità basta scendere al \SI{95}{\percent} per perderla, mentre una compensazione abbondante, fino al \SI{120}{\percent}, non fa danni. Il residuo è infatti in fase con la corrente, come la caduta su una resistenza: una compensazione scarsa equivale a una resistenza di statore più alta di quella del modello, ed è questo il verso che in rigenerazione destabilizza la stima. Con $\Qpsi = \num{e-7}$ la macchina tiene dal \SI{70}{\percent} al \SI{130}{\percent} a tutte le velocità di rigenerazione provate tranne $-\SI{3}{\percent}$, dove il limite inferiore è l'\SI{85}{\percent}.
 
-In motore i due valori di $\Qpsi$ danno limiti simili, perché lì si perde la macchina per un'altra via, quella di R3b: al \SI{5}{\percent} della velocità servono fra il \SI{90}{\percent} e il \SI{110}{\percent}, al \SI{3}{\percent} il \SI{95}{\percent} non basta già più.
+In motore i due valori di $\Qpsi$ danno limiti simili, perché lì si perde la macchina per un'altra via, quella di R3b: al \SI{5}{\percent} della velocità la macchina tiene dal \SI{90}{\percent} al \SI{110}{\percent} con \num{e-10} e dal \SI{90}{\percent} al \SI{115}{\percent} con \num{e-7}; al \SI{3}{\percent} il \SI{95}{\percent} non basta già più.
 
 \begin{figure}[!htb]
 \centering
@@ -914,8 +914,8 @@ Libreria (Sez.~\ref{sec:libreria}) & Otto punti da correggere; tensione \num{0.7
 \bibitem{barut2008} M.~Barut, S.~Bogosyan, and M.~Gokasan, ``Experimental evaluation of braided EKF for sensorless control of induction motors,'' \emph{IEEE Trans. Ind. Electron.}, vol.~55, no.~2, pp.~620--632, Feb. 2008.
 \bibitem{ibarra2004} S.~Ibarra-Rojas, J.~Moreno, and G.~Espinosa-Pérez, ``Global observability analysis of sensorless induction motors,'' \emph{Automatica}, vol.~40, no.~6, pp.~1079--1085, 2004.
 \bibitem{holtz2002b} J.~Holtz and J.~Quan, ``Sensorless vector control of induction motors at very low speed using a nonlinear inverter model and parameter identification,'' \emph{IEEE Trans. Ind. Appl.}, vol.~38, no.~4, pp.~1087--1095, Jul./Aug. 2002.
-\bibitem{pwrdeadtime} pwr-control, \emph{Dead time in voltage source converters}, nota \path{research/power_electronics/dead_time} del repository repositories-documentation.
-\bibitem{pwrgfm} pwr-control, \emph{Grid-forming control in the synchronous dq frame: structure, continuous-time design and discrete implementation}, nota \path{research/power_electronics/grid_forming_control} del repository repositories-documentation, 2026.
+\bibitem{pwrdeadtime} \raggedright pwr-control, \emph{Dead time in voltage source converters}, nota \path{research/power_electronics/dead_time} del repository repositories-documentation.
+\bibitem{pwrgfm} pwr-control, \emph{Grid-forming control in the synchronous dq frame: structure, continuous-time design and \mbox{discrete} implementation}, nota \path{research/power_electronics/grid_forming_control} del repository repositories-documentation, 2026.
 \end{thebibliography}
 
 \end{document}
