@@ -114,7 +114,7 @@ Applicato alle equazioni, il metodo dà questi risultati.
 \begin{itemize}
 \item \textbf{Segno.} In \code{equazioni7.tex} il segno meno davanti a $1/\gamma$ è quello dell'equazione dell'errore. Nell'osservatore va il più, come nella (2.12) della tesi. Con il meno l'osservatore diverge.
 \item \textbf{Angolo.} Il file non dice da quale flusso si ricava l'angolo. Con il flusso $\psih$ non corretto (forma A) l'anello è instabile sotto \SI{\val{wlim}}{\pu} di velocità. Con il flusso corretto da $\chih$ (forma B, quella della tesi) è stabile, ma a \SI{0.05}{\pu} impiega \SI{\val{tb5}}{s} a ridurre l'errore al \SI{5}{\percent}, e con $\Rs$ sbagliata del \SI{30}{\percent} perde l'orientamento a \SI{0.1}{\pu}.
-\item \textbf{Forma raccomandata (C).} È la forma B con il termine $-\omh\,\xi$ aggiunto nell'equazione di $\chih$. È stabile per qualunque guadagno positivo, a \SI{0.05}{\pu} impiega \SI{\val{tc5}}{s} invece di \SI{\val{tb5}}{s} e a regime l'errore di velocità resta nullo anche con parametri sbagliati. Serve a bassa velocità: sopra \SI{0.4}{\pu} il termine si toglie, perché amplificherebbe gli scostamenti di tensione.
+\item \textbf{Forma raccomandata (C).} È la forma B con il termine $-\omh\,\xi$ aggiunto nell'equazione di $\chih$. È stabile per qualunque guadagno positivo, a \SI{0.05}{\pu} impiega \SI{\val{tc5}}{s} invece di \SI{\val{tb5}}{s} e a regime l'errore di velocità resta nullo anche con parametri sbagliati. Serve a bassa velocità: sopra \SI{0.4}{\pu} il termine si toglie, perché amplificherebbe gli scostamenti di tensione. Nella forma finale resta quindi un limite, $\kpsi < \SI{\val{limD}}{\pu}$, quasi quattro volte il valore usato.
 \item \textbf{Due versioni.} La versione 1 usa una sola induttanza e vale per il motore con $L_d/L_q = \num{\val{ratm}}$. La versione 2 usa $L_d$ e $L_q$ distinte: per il motore con $L_q/L_d = \num{\val{sal}}$ serve, perché con una sola induttanza l'anello è instabile in generatore sotto \SI{\val{xlowb}}{\pu} (Sez.~\ref{sec:anisotropa}).
 \item \textbf{Partenza da fermo.} A velocità nulla l'eccitazione manca e l'osservatore da solo non può convergere. La versione 1 parte con un avviamento I-f, la versione 2 con iniezione di alta frequenza, entrambi innestati sullo stesso anello di allineamento (Sez.~\ref{sec:partenza}).
 \end{itemize}
@@ -519,6 +519,8 @@ A \SI{0.35}{\pu\per s} sono \SI{\val{rwc}}{\percent} e \SI{\val{rdc}}{\degree} a
 
 Il termine aggiunto ha un prezzo. Uno scostamento di tensione produce in $\xi$ un'ondulazione alla frequenza elettrica, che la forma C riporta in $\omh$ moltiplicata per la velocità. Con uno scostamento di \SI{\val{offv}}{V} ($\num{0.5}\,\%$ di $u_b$) l'ondulazione di $\omh$ alla velocità nominale è \SI{\val{offCcs}}{\percent} efficace, contro \SI{\val{offBcs}}{\percent} della forma B. Ad alta velocità però B è già ben smorzata. La scelta finale è quindi sfumare il termine: intero sotto \SI{0.2}{\pu}, nullo sopra \SI{0.4}{\pu}, lineare in mezzo. Così alla velocità nominale l'ondulazione torna a \SI{\val{offDcs}}{\percent}. Questa è la \textbf{forma C sfumata}, usata da qui in avanti.
 
+Sotto \SI{0.2}{\pu} la forma sfumata coincide con la C. Sopra, la stabilità per qualunque guadagno non vale più: il limite più basso è $\kpsi = \SI{\val{limD}}{\pu}$, a \SI{\val{limDw}}{\pu} di velocità, quasi quattro volte il valore usato. Con $\kpsi = \SI{0.2}{\pu}$ la rapidità, sopra \SI{0.2}{\pu} di velocità, è almeno \SI{\val{fademin}}{s^{-1}}; il minimo è alla velocità nominale.
+
 \subsection{Verifica non lineare}
 \label{sec:mappe}
 
@@ -544,7 +546,7 @@ Gli autovalori valgono per errori piccoli. La Fig.~\ref{fig:mappe} riporta, per 
 \label{fig:mappe}
 \end{figure}
 
-Con i guadagni nominali la stessa prova da \num{\val{ictot}} condizioni iniziali, con l'angolo ogni \SI{15}{\degree} su tutto il giro e la velocità stimata da $-1$ a \num{2.5} volte quella vera, dà a \SI{0.1}{\pu}: A \num{\val{icAb}}, B \num{\val{icBb}} (in \SI{\val{ictBb}}{s} al più), C \num{\val{icCb}} su \num{\val{ictot}} (in \SI{\val{ictCb}}{s}). A \num{0.3} e \SI{1}{\pu} convergono tutte e tre le forme da tutte le condizioni, C in meno di \SI{1}{s}.
+Con i guadagni nominali la stessa prova da \num{\val{ictot}} condizioni iniziali, con l'angolo ogni \SI{15}{\degree} su tutto il giro e la velocità stimata da $-1$ a \num{2.5} volte quella vera, dà a \SI{0.1}{\pu}: A \num{\val{icAb}}, B \num{\val{icBb}} (in \SI{\val{ictBb}}{s} al più), C \num{\val{icCb}} su \num{\val{ictot}} (in \SI{\val{ictCb}}{s}). A \num{0.3} e \SI{1}{\pu} convergono tutte e tre le forme da tutte le condizioni, C in meno di \SI{1}{s}. Anche la forma C sfumata, con il peso calcolato su $\omh$, converge da tutte le condizioni alle tre velocità: in \num{\val{ictDb}}, \num{\val{ictDc}} e \SI{\val{ictDd}}{s} al più.
 
 \subsection{Osservatore discreto nel drive}
 \label{sec:drive}
@@ -660,7 +662,7 @@ Se la macchina gira già, sopra circa \SI{0.15}{\pu}, non serve nessuno dei due 
 \label{sec:if}
 
 \begin{enumerate}
-\item \textbf{Allineamento.} Corrente di \SI{0.7}{\pu} ad angolo fisso per \SI{1}{s}. Il rotore si porta sul vettore; secondo la posizione iniziale può fare una breve rotazione all'indietro, come in \cite{fatu2008}.
+\item \textbf{Allineamento.} Corrente di \SI{0.7}{\pu}, raggiunta in \SI{0.2}{s}, ad angolo fisso per \SI{1}{s}. Il rotore si porta sul vettore; secondo la posizione iniziale può fare una breve rotazione all'indietro, come in \cite{fatu2008}.
 \item \textbf{Rampa.} Il vettore di corrente ruota con velocità $\omega_I$, che sale di \SI{0.2}{\pu\per s} fino a \SI{0.2}{\pu}. Il suo angolo è corretto di $-k_\theta\,p\,(\omh - \omega_I)$, che smorza l'oscillazione del rotore attorno al vettore. Con $c = 0$ e $\hat\delta_s = \theta_I - \theta_0$ il riferimento dell'osservatore segue l'angolo $\theta_I$ del vettore.
 \item \textbf{Rilascio.} A \SI{0.15}{\pu} $c$ passa a 1: il riferimento dell'osservatore lascia il vettore di corrente e va sul magnete, mentre la corrente è ancora imposta.
 \item \textbf{Passaggio al controllo vettoriale.} Avviene quando per \SI{0.3}{s} di fila valgono insieme $\big||\hat\varepsilon/\omh| - \phm\big| < \SI{0.25}{\pu}$, $|\omega_f - \omega_I| < \SI{0.03}{\pu}$ e $|\hat\delta| < \SI{0.05}{rad}$. Riferimenti e integratori di corrente sono ruotati nel nuovo riferimento; poi $i_d$ va a zero con costante di tempo \SI{0.1}{s}.
@@ -703,7 +705,7 @@ cioè \SI{\val{kthr}}{s} con $T_a = \SI{\val{ta}}{s}$. Con un'inerzia dieci volt
 i_{qh} = \frac{U_h}{2\,\omega_h}\left(\frac1{L_d} - \frac1{L_q}\right)\sin 2\delta\,\sin\omega_h t ,
 \label{eq:hf}
 \end{equation}
-qui di ampiezza \SI{\val{hfmq}}{A} per $\sin 2\delta$, \SI{\val{hfmdeg}}{A} per grado: meno del passo di \SI{\val{lsb}}{A} dell'acquisizione a 12 bit, e si misura solo grazie alla media sui 16 campioni. La demodulazione toglie da $i_q$ la media mobile su un periodo, moltiplica per $\sin\omega_h t$ e media ancora su un periodo; il risultato, $\hat\delta_s \approx \frac12\sin 2\delta$, entra nella \eqref{eq:partenza} con $k_{As} = \SI{\val{xkas}}{s^{-1}}$ e $k_{Ais} = \SI{\val{xkais}}{s^{-2}}$.
+qui di ampiezza \SI{\val{hfmq}}{A} per $\sin 2\delta$, \SI{\val{hfmdeg}}{A} per grado: meno del passo di \SI{\val{lsb}}{A} dell'acquisizione a 12 bit, e si misura solo grazie alla media sui 16 campioni. La demodulazione toglie da $i_q$ la media mobile su un periodo, moltiplica per $\sin\omega_h t$ e media ancora su un periodo; il risultato, $\hat\delta_s \approx \frac12\sin 2\delta$ (formule nell'App.~\ref{app:prove}), entra nella \eqref{eq:partenza} con $k_{As} = \SI{\val{xkas}}{s^{-1}}$ e $k_{Ais} = \SI{\val{xkais}}{s^{-2}}$.
 
 \textbf{Polarità.} La \eqref{eq:hf} si annulla anche a \SI{180}{\degree}: l'iniezione dà l'asse, non il verso del magnete. Il verso si decide con un impulso $i_q = \SI{0.5}{\pu}$ di \SI{30}{ms}. Il rotore si muove di \SI{\val{hfturn}}{\degree} meccanici e si confrontano due velocità: $\omega_f$, che segue l'asse, e $\omh$, che viene dalla forza elettromotrice. Se l'asse è rovesciato hanno segno opposto: si aggiunge $\pi$ a $\theta_0$ e si cambiano di segno gli stati di corrente. Il metodo non usa la saturazione, come fanno invece quelli ricordati in \cite{andreescu2008}, ma richiede un rotore libero di muoversi.
 
@@ -857,6 +859,22 @@ Nei passi 6 e 7 $\psih$, $\chih$ e $\omh$ sono i valori di inizio periodo. Il pe
 
 La velocità per il regolatore è $\omega_f = \omh + x_0/\wb$. La correzione della polarità (Sez.~\ref{sec:hf}) è $\theta_0 \leftarrow \theta_0 + \pi$, $\omh \leftarrow \omega_f$, $x_0 \leftarrow 0$, $\chih \leftarrow 0$, $\ih \leftarrow -\ih$; cambiano segno anche gli integratori di corrente e i filtri della demodulazione.
 
+\subsection{Demodulazione e regolatori delle prove}
+\label{app:prove}
+
+Queste scelte servono per ripetere le prove delle Sez.~\ref{sec:drive} e \ref{sec:partenza}. I valori sono in per unit.
+
+\textbf{Iniezione.} Con $N = 16$ campioni per periodo, $a = 2\pi/N$ e $\langle\cdot\rangle$ per la media mobile su $N$ campioni, la tensione aggiunta al passo $n$ è $U_h\cos(a\,n)$ e la demodulazione è
+\begin{equation}
+\hat\delta_s = \frac{1}{K_s}\,\Big\langle 2\,\big(i_q - \langle i_q\rangle\big)\,\sin\!\big[a\,(n - \tfrac32)\big]\Big\rangle, \qquad K_s = \frac{U_h\,\omega_T}{2\sin(a/2)}\left(\frac1{l_d} - \frac1{l_q}\right),
+\label{eq:demod}
+\end{equation}
+limitata a $\pm\num{0.5}$. Il ritardo di un campione e mezzo viene dal periodo di calcolo e dalla tensione costante nel periodo. L'iniezione si spegne e si riaccende in \SI{20}{ms}, con $K_s$ proporzionale all'ampiezza.
+
+\textbf{Regolatori di corrente.} Sono PI nel riferimento dell'osservatore, con guadagni $\omega_c\,l_d/\wb$ e $\omega_c\,l_q/\wb$, parte integrale $\omega_c\,r_s$, disaccoppiamento fra gli assi e feedforward della forza elettromotrice. La banda $\omega_c$ è $2\pi\cdot\SI{100}{rad/s}$, e $2\pi\cdot\SI{50}{rad/s}$ nella partenza con iniezione. La tensione calcolata è ruotata di $\theta_0 + \num{1.5}\,\omz\,\omega_T$ per compensare il ritardo. Con l'iniezione attiva i regolatori ricevono la media $\langle i\rangle$, così non rispondono al segnale a \SI{500}{Hz}; l'osservatore riceve invece corrente e tensione complete.
+
+\textbf{Regolatore di velocità.} È un PI sull'errore di $\omega_f$. Versione 1: guadagni \num{2} e \SI{4}{s^{-1}}, limite di corrente \SI{1.2}{\pu}, riferimento che dopo il passaggio sale di \SI{0.4}{\pu\per s}. Versione 2: guadagni \num{5} e \SI{30}{s^{-1}}, limite \SI{1.35}{\pu}, riferimenti $i_d$ e $i_q$ in MTPA. Il guadagno proporzionale va scalato con l'inerzia.
+
 
 % =====================================================================================================
 \section{Correzioni alle fonti}
@@ -868,15 +886,15 @@ I passaggi sono stati rifatti per intero. La Tab.~\ref{tab:correzioni} raccoglie
 \centering\small
 \caption{Punti da correggere, trovati rifacendo i passaggi. Il file \code{equazioni7.tex} non è stato modificato.}
 \label{tab:correzioni}
-\begin{tabular}{@{}R{4.0cm}R{5.4cm}R{6.6cm}@{}}
+\begin{tabular}{@{}R{4.4cm}R{5.0cm}R{6.6cm}@{}}
 \toprule
 \textbf{Dove} & \textbf{Com'è scritto} & \textbf{Come deve essere} \\
 \midrule
-\code{equazioni7.tex}, righe 83 e 113 & $\dot{\omh} = -\frac1\gamma[\dots]$ & $\dot{\omh} = +\frac1\gamma[\dots]$ \\
+\code{equazioni7.tex}, righe 83, 113 & $\dot{\omh} = -\frac1\gamma[\dots]$ & $\dot{\omh} = +\frac1\gamma[\dots]$ \\
 righe 81--82 e 122--123 & equazione di $\chih$ senza $\xi$ & con $-\omh\,\xi$ (forma C, proposta di questa nota) \\
 riga 108, per unit & $p\,\omh\,\psih_q$ & $\omh\,\psih_q$ \\
 righe 107--123, per unit & derivate senza $1/\wb$ & $\frac1{\wb}\frac{\dif}{\dif t}$, come nella \eqref{eq:componenti} \\
-riga 70 & assi statorici & assi che ruotano a $\omz$; manca la legge di $\omz$, \eqref{eq:delta} \\
+riga 70 & assi statorici & assi che ruotano a $\omz$, con la legge \eqref{eq:delta} \\
 riga 100 & $\varepsilon_{sd}$, $\varepsilon_{sq}$ & $\xi_{sd}$, $\xi_{sq}$ \\
 righe 105 e 118 & stessa etichetta \code{nlobs\_pu\_1} & due etichette diverse \\
 \midrule
@@ -892,10 +910,11 @@ Tesi, (2.47)--(2.51) & $k_i = (R + k_p)\,\omega_{pLF}$ & $k_i = (R + k_p)\,\omeg
 
 \FloatBarrier
 \begin{thebibliography}{99}\small
+\setlength{\itemsep}{0pt}\setlength{\parskip}{1pt plus 1pt}
 \bibitem{cignali2013} G.~Cignali, \emph{Nonlinear Observers for Sensorless Control of Permanent Magnet Synchronous Motors}, tesi di dottorato, Alma Mater Studiorum, Università di Bologna, 2013. \url{https://amsdottorato.unibo.it/id/eprint/5585/}
-\bibitem{tilli2014} A.~Tilli, C.~Conficoni, and G.~Cignali, ``Globally asymptotically stable reconstruction of flux, rotor position and speed for permanent magnets machines,'' \emph{Mediterranean Conf. on Control and Automation (MED)}, 2014, pp.~1211--1216.
+\bibitem{tilli2014} A.~Tilli, C.~Conficoni, and G.~Cignali, ``Globally asymptotically stable reconstruction of flux, rotor position and speed for permanent magnets machines,'' \emph{Mediterr. Conf. Control Autom.}, 2014, pp.~1211--1216.
 \bibitem{tilli2017} A.~Tilli, C.~Conficoni, and A.~Bosso, ``A UGAS sensorless observer for permanent magnets synchronous machines including estimation and compensation of dead-times effects,'' \emph{IFAC-PapersOnLine}, vol.~50, no.~1, pp.~1891--1897, 2017.
-\bibitem{tilli2012} A.~Tilli, G.~Cignali, C.~Conficoni, and C.~Rossi, ``A synchronous coordinates approach in position and speed estimation for permanent magnet synchronous machines,'' \emph{Mediterranean Conf. on Control and Automation (MED)}, 2012, pp.~487--492.
+\bibitem{tilli2012} A.~Tilli, G.~Cignali, C.~Conficoni, and C.~Rossi, ``A synchronous coordinates approach in position and speed estimation for permanent magnet synchronous machines,'' \emph{Mediterr. Conf. Control Autom.}, 2012, pp.~487--492.
 \bibitem{schauder1992} C.~Schauder, ``Adaptive speed identification for vector control of induction motors without rotational transducers,'' \emph{IEEE Trans. Ind. Appl.}, vol.~28, no.~5, pp.~1054--1061, 1992.
 \bibitem{montanari2004} M.~Montanari, A.~Tilli, and S.~Peresada, ``Sensorless control of induction motor with adaptive speed-flux observer,'' \emph{IEEE Conf. on Decision and Control (CDC)}, 2004, pp.~201--206.
 \bibitem{grauers1996} A.~Grauers, \emph{Design of Direct-driven Permanent-magnet Generators for Wind Turbines}, Ph.D. thesis, Chalmers University of Technology, Göteborg, 1996. \url{https://research.chalmers.se/en/publication/1044}
@@ -905,7 +924,7 @@ Tesi, (2.47)--(2.51) & $k_i = (R + k_p)\,\omega_{pLF}$ & $k_i = (R + k_p)\,\omeg
 \bibitem{narendra1989} K.~S.~Narendra and A.~M.~Annaswamy, \emph{Stable Adaptive Systems}. Prentice Hall, 1989.
 \bibitem{boldea2008} I.~Boldea, M.~C.~Paicu, and G.-D.~Andreescu, ``Active flux concept for motion-sensorless unified AC drives,'' \emph{IEEE Trans. Power Electron.}, vol.~23, no.~5, pp.~2612--2618, 2008.
 \bibitem{chen2000} Z.~Chen, M.~Tomita, S.~Ichikawa, S.~Doki, and S.~Okuma, ``Sensorless control of interior permanent magnet synchronous motor by estimation of an extended electromotive force,'' \emph{IEEE IAS Annual Meeting}, 2000, vol.~3, pp.~1814--1819.
-\bibitem{fatu2008} M.~Fatu, R.~Teodorescu, I.~Boldea, G.-D.~Andreescu, and F.~Blaabjerg, ``I-f starting method with smooth transition to EMF based motion-sensorless vector control of PM synchronous motor/generator,'' \emph{IEEE Power Electronics Specialists Conf. (PESC)}, 2008, pp.~1481--1487.
+\bibitem{fatu2008} M.~Fatu, R.~Teodorescu, I.~Boldea, G.-D.~Andreescu, and F.~Blaabjerg, ``I-f starting method with smooth transition to EMF based motion-sensorless vector control of PM synchronous motor/generator,'' \emph{IEEE Power Electron. Spec. Conf. (PESC)}, 2008, pp.~1481--1487.
 \bibitem{jang2003} J.-H.~Jang, S.-K.~Sul, J.-I.~Ha, K.~Ide, and M.~Sawamura, ``Sensorless drive of surface-mounted permanent-magnet motor by high-frequency signal injection based on magnetic saliency,'' \emph{IEEE Trans. Ind. Appl.}, vol.~39, no.~4, pp.~1031--1039, 2003.
 \bibitem{jang2004} J.-H.~Jang, J.-I.~Ha, M.~Ohto, K.~Ide, and S.-K.~Sul, ``Analysis of permanent-magnet machine for sensorless control based on high-frequency signal injection,'' \emph{IEEE Trans. Ind. Appl.}, vol.~40, no.~6, pp.~1595--1604, 2004.
 \bibitem{andreescu2008} G.-D.~Andreescu, C.~I.~Pitic, F.~Blaabjerg, and I.~Boldea, ``Combined flux observer with signal injection enhancement for wide speed range sensorless direct torque control of IPMSM drives,'' \emph{IEEE Trans. Energy Convers.}, vol.~23, no.~2, pp.~393--402, 2008.

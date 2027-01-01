@@ -59,10 +59,11 @@ print(f'current of rated torque in version 2: {a1:.3f} pu; largest x_q with i_d 
 # ---------------------------------------------------------------------------------------------------------------------
 @njit
 def fsal(x, w, i, m, o, g, wb, ver, c):
-    """x: e_d e_q chi~_d chi~_q w~ psi~_d psi~_q delta x0 [pu], time in seconds; c: weight of the EMF angle, 1 - c: of the injection"""
+    """x: e_d e_q chi~_d chi~_q w~ psi~_d psi~_q delta x0 [pu], time in seconds; c: weight of the EMF angle, 1 - c: of the injection;
+    ver: weight of the term -omega_hat*xi, negative: faded out between 0.2 and 0.4 pu of omega_hat"""
     rs, ld, lq, ph = m; _, lod, loq, pho = o; kp, ki, gi, kpsi, kA, kAi, kAs, kAis = g
     e, ch, wt, ps, d, x0 = x[0] + 1j*x[1], x[2] + 1j*x[3], x[4], x[5] + 1j*x[6], x[7], x[8]
-    wh = w - wt; ir = i*np.exp(-1j*d); pa = (ph + (ld - lq)*ir.real)*np.exp(1j*d); psi = lq*i + pa      # machine turned by delta
+    wh = w - wt; ver = ver if ver >= 0 else min(1., max(0., (.4 - abs(wh))/.2)); ir = i*np.exp(-1j*d); pa = (ph + (ld - lq)*ir.real)*np.exp(1j*d); psi = lq*i + pa      # machine turned by delta
     psih = psi - ps; chh = w*ps - ch; ih = i - e; v = (wh*(psih - loq*i) + chh)*(1. if wh >= 0 else -1.)
     da = c*np.arctan2(v.imag, v.real); ds = (1 - c)*.5*np.sin(2*d); w0 = wh + (kA*da + kAs*ds)/wb + x0; dd = w - w0
     u = (ld - lq)*dd*ir.imag*np.exp(1j*d) + 1j*dd*pa + rs*i + 1j*w0*psi                                 # voltage that keeps i constant
@@ -94,8 +95,8 @@ def settle(X0, w, i, m, o, g, wb, T, h):
     for n in prange(len(X0)):
         x = X0[n].copy(); ts = 0.; d = 0.
         for k in range(int(T/h)):
-            a = fsal(x, w, i, m, o, g, wb, 1., 1.); b = fsal(x + h/2*a, w, i, m, o, g, wb, 1., 1.)
-            c = fsal(x + h/2*b, w, i, m, o, g, wb, 1., 1.); e = fsal(x + h*c, w, i, m, o, g, wb, 1., 1.)
+            a = fsal(x, w, i, m, o, g, wb, -1., 1.); b = fsal(x + h/2*a, w, i, m, o, g, wb, -1., 1.)
+            c = fsal(x + h/2*b, w, i, m, o, g, wb, -1., 1.); e = fsal(x + h*c, w, i, m, o, g, wb, -1., 1.)
             x = x + h/6*(a + 2*b + 2*c + e); d = abs(np.degrees(np.arctan2(np.sin(x[7]), np.cos(x[7]))))
             if d > 1. or abs(x[4]/w) > .01:
                 ts = (k + 1)*h

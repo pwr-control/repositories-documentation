@@ -15,7 +15,7 @@ Three versions of the observer with flux correction (k_psi > 0), all with the si
   A   frame aligned with the angle of psi_hat - Ls*i
   B   frame aligned with the angle of psi_hat + chi_hat/omega_hat - Ls*i, eq. (2.22), (2.23) and (2.45) of the thesis
   C   as B, with the term -omega_hat*xi added to the chi equation (proposed in the note)
-  D   as C, with the term faded out between 0.2 and 0.4 pu of speed (only in section 6)
+  D   as C, with the term faded out between 0.2 and 0.4 pu of estimated speed ("C sfumata" in the note)
 
 Run: python3 psm_nonlinear_observer_analysis.py   (numpy, scipy, numba; about half a minute on four cores)
 """
@@ -29,7 +29,7 @@ from psm_observer import (FIG, M1, KA, KAI, TS, WA, WG, WI, WX, dat, dead, didt,
 T_START = time.time()
 os.makedirs(FIG, exist_ok=True)
 RNG = np.random.default_rng(1)
-A, B, C, D = 0., 1., 2., 3.                                           # 1 + c: as B, with the term -c*omega_hat*xi
+A, B, C, D = 0., 1., 2., 3.                                           # 1 + c up to 2: as B, with the term -c*omega_hat*xi
 NAME = {A: 'A', B: 'B', C: 'C', D: 'D'}
 
 
@@ -123,15 +123,15 @@ def slow(we, wx=WX, wg=WG):
 @njit
 def ferr(x, we, a, kp, ki, gam, kpsi, kA, kAi, ver, rs, ls, pp, phi):
     """error system of the complete loop, psi* = phi_m + Ls*i. x: e_d e_q chi~_d chi~_q w~ psi~_d psi~_q delta x0;
-    a: electrical acceleration [rad/s^2], present only in the machine; ver: 0 A, 1 B, 2 C, 1 + c between B and C"""
+    a: electrical acceleration [rad/s^2], present only in the machine; ver: 0 A, 1 B, 2 C, 1 + c between B and C, 3 D"""
     e, ch, wt, ps, d, x0 = x[0] + 1j*x[1], x[2] + 1j*x[3], x[4], x[5] + 1j*x[6], x[7], x[8]
-    w = we/pp; wh = w - wt
+    w = we/pp; wh = w - wt; c = max(ver - 1, 0.) if ver <= 2 else min(1., max(0., (.4 - abs(pp*wh)/WB)/.2))
     f = phi*np.exp(1j*d) - ps                                         # phi_hat = psi_hat - Ls*i
     xi = -kpsi*(f - phi); chh = w*ps - ch
     v = f if ver == 0 else (wh*f + chh)*(1. if wh >= 0 else -1.)
     dh = np.arctan2(v.imag, v.real); w0 = pp*wh + kA*dh + x0
     de = (-(rs + kp)*e - 1j*pp*(wt*f + ch))/ls
-    dch = -1j*w0*ch - 1j*ki*e - (w - max(ver - 1, 0.)*wh)*xi + a/pp*ps
+    dch = -1j*w0*ch - 1j*ki*e - (w - c*wh)*xi + a/pp*ps
     dwt = a/pp - (f*np.conj(e)).imag/gam
     dps = -1j*w0*ps - xi
     return np.array([de.real, de.imag, dch.real, dch.imag, dwt, dps.real, dps.imag, we - w0, kAi*dh])
@@ -190,6 +190,9 @@ wl = brentq(lambda w: loop_rate(w, A), .1, .2); val('wlim', wl, 2)
 print(f'version A with k_psi = 0.2 pu: unstable below {wl:.3f} pu')
 part = min((loop_rate(w, B + c, k*WB), k, w, c) for w in np.geomspace(.01, 1, 25) for k in (.01, .05, .1, .15, .2) for c in np.arange(0, 1.01, .1))
 print(f'term -c*omega_hat*xi with c from 0 to 1, k_psi up to 0.2 pu: smallest rate {part[0]:.2e} 1/s (k_psi {part[1]}, speed {part[2]:.2f}, c {part[3]:.1f})')
+wd = np.linspace(.2, 1, 81); ld = np.array([limit(w, D, WA) for w in wd]); rd = np.array([loop_rate(w, D) for w in wd])
+print(f'version D above 0.2 pu: smallest limit of k_psi {np.nanmin(ld):.3f} pu at {wd[np.nanargmin(ld)]:.2f} pu; with k_psi = 0.2 pu smallest rate {rd.min():.2f} 1/s at {wd[rd.argmin()]:.2f} pu')
+val('limD', np.nanmin(ld), 2); val('limDw', wd[np.nanargmin(ld)], 2); val('fademin', rd.min(), 1)
 ws = np.geomspace(.02, 1, 41)
 dat('rate', ['w', 'a', 'b', 'c', 'al', 'bl', 'cl'], [ws] + [[rate(quintic(w*WB, wx=x)) for w in ws] for x in (10., 30., 100.)] + [slow(ws*WB, x) for x in (10., 30., 100.)])
 with open(os.path.join(FIG, 'versions.dat'), 'w') as f:               # nan where the loop is unstable
@@ -304,17 +307,18 @@ def settle_all(items, ver):
 
 print('\n=== 5. complete loop, nonlinear runs ===')
 SW, SK = (.03, .05, .07, .1, .15, .2, .3, .5, .7, 1.), (.02, .03, .05, .07, .1, .14, .2, .3, .5, .7, 1., 1.5, 2.5)
-for v in (A, B, C):
+for v in (A, B, C, D):
     it = [(w*WB, np.radians(60), .5, k*WB, 30. if w <= .1 else 10.) for w in SW for k in SK]
     r = settle_all(it, v); ok = (r[:, 0] < 3) & (r[:, 1] < .03)
     lin = np.array([loop_rate(i[0]/WB, v, i[3]) for i in it])
-    with open(os.path.join(FIG, f'plane_{NAME[v]}.dat'), 'w') as f:
-        f.write('w k s\n' + ''.join(f"{i[0]/WB:.4g} {i[3]/WB:.4g} {'o' if o else 'x'}\n" for i, o in zip(it, ok)))
+    if v != D:
+        with open(os.path.join(FIG, f'plane_{NAME[v]}.dat'), 'w') as f:
+            f.write('w k s\n' + ''.join(f"{i[0]/WB:.4g} {i[3]/WB:.4g} {'o' if o else 'x'}\n" for i, o in zip(it, ok)))
     dis = [(round(i[0]/WB, 3), round(i[3]/WB, 3), round(float(q), 3)) for i, o, q in zip(it, ok, lin) if o != (q > 0)]
     print(f'version {NAME[v]}: {ok.sum()} of {len(ok)} points converge, {(lin > 0).sum()} stable eigenvalues; points where run and eigenvalues disagree (w, k_psi, rate): {dis}')
     val('pl' + NAME[v], str(ok.sum())); val('pls' + NAME[v], str((lin > 0).sum())); val('pltot', str(len(ok)))
 DEL, RAT = np.radians(np.arange(-180, 180, 15)), np.arange(-1, 2.51, .25)
-for v in (A, B, C):
+for v in (A, B, C, D):
     for k, w in (('b', .1), ('c', .3), ('d', 1.)):
         r = settle_all([(w*WB, d, q, KPSI, 15.) for d in DEL for q in RAT], v); ok = (r[:, 0] < 1) & (r[:, 1] < .01)
         print(f'  version {NAME[v]}, {w:.1f} pu: {ok.sum()} of {len(ok)} initial conditions converge' + (

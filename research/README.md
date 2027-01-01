@@ -269,7 +269,7 @@ Magnetics and thermal:
   and speed of `equazioni7.tex` (eq. 2.40 of G. Cignali's PhD thesis, Bologna 2013) on one of the six 288 kW,
   15 rpm, 690 V systems of a direct-drive machine. How to verify its asymptotic stability: Lyapunov function,
   persistence of excitation in closed form, then eigenvalues and maps of the initial conditions for the complete
-  loop, which the proof does not cover (flux correction and alignment); one more term, −ω̂ξ, makes that loop stable
+  loop, which the proof does not cover (flux correction and alignment); one more term at low speed, −ω̂ξ, makes it stable
   for every positive gain. Two versions, with one inductance and with separate L_d and L_q (L_q/L_d = 2.5); start
   from standstill with an I-f ramp or with high-frequency injection; discrete equations, gains, how to repeat the
   checks in Simulink and on the bench, corrections to the sources. Machine data and observer are in
