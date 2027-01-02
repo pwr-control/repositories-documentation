@@ -1,0 +1,1699 @@
+% psm_nonlinear_observer.tex
+% Controllo sensorless del motore sincrono a magneti permanenti: osservatore della library (bemf_obsv e bemf_obsv_ipm) con
+% i suoi regolatori, iniezione di alta frequenza, controllo e osservatore di G. Cignali (tesi di dottorato, Bologna 2013),
+% verifica della stabilita', simulazioni e confronto.
+% Template pwr-control (AAA_template_latex_settings). Numeri, tabelle e dati dei grafici sono scritti in figures/ da
+%   psm_library_analysis.py             osservatore della library e iniezione
+%   psm_comparison_analysis.py          confronto fra i due osservatori e con le figure della tesi
+%   psm_nonlinear_observer_analysis.py  macchina e stabilita' dell'osservatore di Cignali
+%   psm_startup_analysis.py             avviamento I-f e vettori di prova
+% (python3, numpy, scipy, numba). Le funzioni comuni sono in psm_observer.py, psm_library_observer.py e psm_drive.py.
+% Vengono da altre prove, con l'origine scritta nella prima riga: figures/cbench_*.dat, figures/replica_speed_error.dat,
+% figures/simulink_*.dat, figures/table_simulink.tex e figures/table_idle.tex. I grafici sono disegnati qui con pgfplots
+% (figures/style.tex).
+% Compilazione: pdflatex psm_nonlinear_observer.tex (tre volte, per i riferimenti).
+% Rev. 02 - gennaio 2027 - confronto in Simulink, nuovo ascolto di bemf_obsv_ipm, taratura contro l'offset di tensione
+% Rev. 01 - gennaio 2027 - controllo della library, iniezione, capitolo su Cignali, simulazioni e confronto
+% Rev. 00 - gennaio 2027 - prima emissione
+\documentclass[10pt,a4paper]{scrartcl}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\PassOptionsToPackage{main=italian}{babel}   % settings.tex carica babel con [british]: l'italiano diventa la lingua principale
+\input{../../../AAA_template_latex_settings/settings}
+\usepackage{placeins}
+% il documento sta tre livelli sotto la radice del repository: percorso del logo di settings.tex corretto qui
+\geometry{left=2.0cm, right=2.0cm, headheight=26pt, headsep=14pt}\setlength{\headwidth}{\textwidth}
+\rhead{\includegraphics[height=0.75cm]{../../../AAA_template_latex_settings/pwr-control_logo_doc.png}}
+\rfoot{\small Rev.~\DocRevision}
+\hypersetup{urlcolor=black, pdftitle={Controllo sensorless del motore sincrono a magneti permanenti: osservatore della library, iniezione di alta frequenza e confronto con l'osservatore di Cignali}, pdfauthor={pwr-control}}
+\newcolumntype{R}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{L}{>{\RaggedRight\arraybackslash}X}
+
+\sisetup{output-decimal-marker={,}, per-mode=symbol, range-phrase={--}, range-units=single, list-final-separator={ e },
+         exponent-product=\cdot}
+\DeclareSIUnit\pu{pu}
+\setlist{nosep}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\allowdisplaybreaks
+\setlength{\emergencystretch}{3em}
+\renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.7}\renewcommand{\textfraction}{0.08}\renewcommand{\floatpagefraction}{0.8}
+\captionsetup{width=0.94\textwidth, font=small}
+\captionsetup[table]{position=top, skip=6pt}
+\makeatletter\addto\extrasitalian{\widowpenalty=10000 \clubpenalty=10000 \@clubpenalty=\clubpenalty}\makeatother   % niente righe isolate
+
+% --- abbreviazioni (non si usano \dd, \abs, \norm, \vec, \grad, \tr, \var, \order, \dv, \wr: occupate da physics/LaTeX) ---
+\newcommand{\jj}{\mathrm{j}}
+\newcommand{\ee}{\mathrm{e}}
+\newcommand{\dif}{\mathrm{d}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\wb}{\omega_b}
+\newcommand{\Rs}{R_s}
+\newcommand{\Ls}{L_s}
+\newcommand{\phm}{\varphi_m}
+\newcommand{\phih}{\hat\varphi}
+\newcommand{\psih}{\hat\psi}
+\newcommand{\chih}{\hat\chi}
+\newcommand{\omh}{\hat\omega}
+\newcommand{\ih}{\hat{i}}
+\newcommand{\ie}{\tilde{i}}
+\newcommand{\psie}{\tilde\psi}
+\newcommand{\chie}{\tilde\chi}
+\newcommand{\ome}{\tilde\omega}
+\newcommand{\omz}{\omega_0}
+\newcommand{\omel}{\omega_e}
+\newcommand{\omi}{\omega_i}
+\newcommand{\omx}{\omega_\chi}
+\newcommand{\omg}{\omega_\gamma}
+\newcommand{\kpsi}{k_\psi}
+\newcommand{\kA}{k_A}
+\newcommand{\kAi}{k_{Ai}}
+\newcommand{\phia}{\varphi_a}
+\newcommand{\psihs}{\hat\psi^{\,s}}
+\newcommand{\phihs}{\hat\varphi^{\,s}}
+\newcommand{\kf}{k_f}
+\newcommand{\kl}{k_l}
+\newcommand{\Kt}{K_\theta}
+\newcommand{\Kom}{K_\omega}
+\newcommand{\tc}{\tau_c}
+\newcommand{\dpt}[1]{\frac{\dif #1}{\dif t}}
+\DeclareMathOperator{\sgn}{sgn}
+\DeclareMathOperator{\sinc}{sinc}
+\renewcommand{\Re}{\operatorname{Re}}
+\renewcommand{\Im}{\operatorname{Im}}
+\input{figures/style}
+
+% =============================================================
+%  DATI DEL DOCUMENTO (frontespizio: AAA_template_latex_settings/titlepage.tex)
+% =============================================================
+\newcommand{\DocCategory}{Nota tecnica}
+\newcommand{\DocField}{Elettronica di potenza e sistemi di controllo}
+\newcommand{\DocTitle}{%
+	{\fontsize{19}{23}\selectfont\bfseries Controllo sensorless del motore \\[6pt] sincrono a magneti permanenti} \\[12pt]
+	{\fontsize{15}{20}\selectfont\bfseries osservatore della library, iniezione di alta frequenza \\[6pt] e confronto con l'osservatore di Cignali}
+}
+\newcommand{\DocSubtitle}{Equazioni complete di \code{bemf\_obsv} e \code{bemf\_obsv\_ipm}, modello dell'iniezione, \\[6pt] controllo e osservatore della tesi di G.~Cignali, stabilità, \\[6pt] simulazioni e confronto}
+\newcommand{\DocAuthor}{Davide Bagnara}
+\newcommand{\DocRevision}{02}
+\newcommand{\DocDate}{Gennaio 2027}
+\newcommand{\DocAbstract}{%
+La nota descrive il controllo senza sensore di posizione di un motore sincrono a magneti permanenti da \SI{288}{kW}, \num{15}~giri/min e \SI{690}{V}, in due versioni: a bassa salienza e fortemente anisotropa. Contiene le equazioni complete del controllo della library, cioè l'osservatore \code{bemf\_obsv}, la sua estensione \code{bemf\_obsv\_ipm} e i regolatori; il modello dell'iniezione di alta frequenza usata per partire da fermi; il controllo e l'osservatore adattativo della tesi di G.~Cignali (Bologna, 2013), con la verifica della stabilità asintotica. I due osservatori sono poi confrontati sulla stessa macchina e con le figure della tesi. A regime la library non ha errore di velocità; l'osservatore di Cignali sì, quando $\Rs$ è sbagliata e i guadagni sono alti, e la nota ne dà la formula e il rimedio. Una modifica per ciascuno riduce l'errore d'angolo; resta quello dovuto a $L_q$. Cignali tollera meglio un offset di tensione. Con l'iniezione partono tutti e due da qualunque posizione, anche a pieno carico. I risultati sono simulazioni in Python, in C e in Simulink: manca ancora la prova al banco.
+}
+\newcommand{\RevisionHistory}{%
+	00 & Gennaio 2027 & Prima emissione. & \DocAuthor \\
+	01 & Gennaio 2027 & Controllo della library, modello dell'iniezione, capitolo sul controllo e sull'osservatore di Cignali, simulazioni e confronto. & \DocAuthor \\
+	02 & Gennaio 2027 & Confronto dei due osservatori in Simulink; nuovo ascolto di \code{bemf\_obsv\_ipm}; taratura della library contro l'offset di tensione. & \DocAuthor \\
+}
+\newcommand{\MetaLabelA}{Repository}
+\newcommand{\MetaValueAUrl}{https://github.com/pwr-control/repositories-documentation.git}
+\newcommand{\MetaValueALabel}{repositories-documentation.git (research/control\_system\_engineering)}
+\newcommand{\MetaLabelB}{Strumenti}
+\newcommand{\MetaValueB}{Python 3, numpy, scipy, numba (sette file \code{psm\_*.py} nella cartella della nota)}
+
+\begin{document}
+\input{../../../AAA_template_latex_settings/titlepage}
+\RedeclareSectionCommand[tocbeforeskip=3pt plus 1pt]{section}
+{\small\tableofcontents}                                            % indice in una pagina
+\newpage
+\begin{spacing}{1.5}
+
+% =====================================================================================================
+\section{Risultato in breve}
+\label{sec:breve}
+
+La nota descrive due osservatori senza sensore di posizione per lo stesso azionamento e li confronta. Il primo è quello della library, \code{bemf\_obsv}, con la sua estensione \code{bemf\_obsv\_ipm} per macchine con $L_d \neq L_q$. Il secondo è l'osservatore adattativo della tesi di G.~Cignali \cite{cignali2013}. Partono da fermi con la stessa iniezione di alta frequenza.
+
+\begin{itemize}
+\item \textbf{Velocità a regime.} Quella della library è esatta con qualunque parametro sbagliato, perché l'ingresso dell'integratore del PLL deve essere nullo. La $\omh$ di Cignali no: con $\Rs$ dimezzata e guadagni alti si leggono \num{\val{reprpm}}~giri/min invece di \num{15}, anche in Simulink. L'errore ha la formula \eqref{eq:errvel} e sparisce se si usa $\omh + x_0/p$, dove $x_0$ è l'integratore dell'allineamento (Sez.~\ref{sec:velocita}).
+\item \textbf{Angolo a regime.} Nelle forme di base i due osservatori sbagliano l'angolo allo stesso modo, perché contengono la stessa correzione del flusso. Due modifiche equivalenti lo riducono: \code{fb\_compensation} nella library, il termine $-\omh\,\xi$ in quello di Cignali. L'errore dovuto a $L_q$ resta in tutti e due (Sez.~\ref{sec:regime}).
+\item \textbf{Transitori.} La differenza è quasi solo taratura: con anelli ugualmente rapidi i due osservatori sono alla pari, tranne dove la corrente si annulla (Sez.~\ref{sec:transitori}).
+\item \textbf{Offset di tensione.} Qui è migliore Cignali, che stima l'errore costante del flusso. Con \SI{\val{offvolt}}{V} di offset alla velocità nominale l'angolo oscilla di \SI{\val{offcb}}{\degree} efficaci, contro \SI{\val{offlb}}{\degree} della library. A corrente quasi nulla il tempo morto ha lo stesso effetto: in Simulink l'errore arriva a \SI{1.5}{\degree} con Cignali e a \SI{9}{\degree} con la library. Con una taratura adatta alla turbina la differenza si riduce molto (Sez.~\ref{sec:offset} e~\ref{sec:simulink}).
+\item \textbf{Partenza da fermo.} Con l'iniezione partono tutti e due da qualunque posizione, anche con il carico nominale, e in Simulink chiudono l'anello nello stesso istante. Senza iniezione, a vuoto, \code{bemf\_obsv} non parte da una parte delle posizioni del rotore; Cignali parte sempre con la macchina da sola ma non con la turbina, la library con la compensazione quasi sempre (Sez.~\ref{sec:vuoto}). Con il SiC conviene iniettare a \SI{500}{Hz} invece che a \SI{1}{kHz}: l'errore d'angolo della partenza si dimezza (Sez.~\ref{sec:hflimiti}).
+\item \textbf{Stabilità.} Per la library, con macchina isotropa, rotore in moto e piccoli errori, basta $K_\omega < K_\theta^2/3$ fra i due guadagni del PLL; il resto è verificato in simulazione (Sez.~\ref{sec:libstab}). Per Cignali servono tre passi: funzione di Lyapunov con il lemma di Barbalat, eccitazione persistente, autovalori dell'anello completo (Sez.~\ref{sec:verifica}).
+\end{itemize}
+
+\textbf{Quale usare.} Per una macchina con dati noti conviene \code{bemf\_obsv\_ipm} con l'iniezione e \code{fb\_compensation}~$= 1$: ha meno stati e meno guadagni, la velocità è sempre giusta e l'errore d'angolo è il più piccolo. Con l'iniezione è meglio $\kf = \num{0.4}$ del valore usato finora, \num{0.2}, e con la turbina conviene anche un PLL più lento (Sez.~\ref{sec:offset}). Quello di Cignali conviene se la tensione dell'inverter ha un errore costante che non si può togliere; va usato con il termine $-\omh\,\xi$, con la velocità $\omh + x_0/p$ e con gli anelli più veloci della Tab.~\ref{tab:guadagni}.
+
+I risultati vengono da simulazioni, in Python, in C e in Simulink. Ogni figura e ogni tabella ne dichiara l'origine (Tab.~\ref{tab:origine}). Non c'è ancora una prova al banco.
+
+% =====================================================================================================
+\section{Fonti, origine dei risultati e simboli}
+\label{sec:fonti}
+
+\textbf{Library.} Le funzioni sono \code{bemf\_obsv} e \code{bemf\_obsv\_ipm} della repository \code{library}, nella cartella \code{ccaller} di \code{user\_defined\_functions}. La seconda è nella pull request~14, commit \code{2fb7d51}. Regolatori e valori dei parametri sono quelli del modello \code{inv\_psm}.
+
+\textbf{Tesi.} L'osservatore di Cignali è nel capitolo~2 di \cite{cignali2013}, il controllo di coppia nell'Appendice~B. Nella tesi l'idea dell'osservatore è attribuita a M.~Montanari e la prova di stabilità ad A.~Tilli. La tecnica è quella degli osservatori adattativi del motore asincrono \cite{schauder1992, montanari2004}. Lo stesso osservatore, nel riferimento stazionario e senza correzione del flusso né allineamento, è in \cite{tilli2014}; \cite{tilli2017} lo estende alla stima del tempo morto. L'osservatore del capitolo~3 della tesi, pubblicato in \cite{tilli2012}, è un altro e qui non si usa. Le equazioni della tesi sono riscritte e citate con il loro numero; gli errori di stampa trovati sono nell'Appendice~\ref{app:correzioni}.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Origine dei risultati. L'osservatore di Cignali è ovunque nella forma C sfumata della Sez.~\ref{sec:modifiche}, salvo dove è scritto altrimenti.}
+\label{tab:origine}
+\begin{tabular}{@{}R{2.9cm}R{8.1cm}R{5.0cm}@{}}
+\toprule
+\textbf{Origine} & \textbf{Che cosa contiene} & \textbf{Dove} \\
+\midrule
+Python & i due osservatori in doppia precisione, macchina, regolatori, rumore e risoluzione delle correnti; inverter mediato sul campione, con l'errore del tempo morto & i quattro script della cartella di questa nota \\ \addlinespace[3pt]
+Banco in C & il codice C dei due osservatori in singola precisione; ponte con portante, tempo morto e diodi, 32 passi per campione & \code{library}, PR~14, cartella \code{ccaller/check} \\ \addlinespace[3pt]
+Replica in C & il codice C dei due osservatori con tutto il circuito del modello \code{inv\_psm\_sensorless} a passi di \SI{1}{\micro s}, turbina e DC link & \code{modelization-and-control}, PR~48, cartella \code{check} \\ \addlinespace[3pt]
+Simulink & il modello \code{inv\_psm\_sensorless} con i due osservatori, 39 prove & stessa PR, cartella \code{results} \\ \addlinespace[3pt]
+Tesi & punti letti sulle Fig.~2.2 e 2.3 & \cite{cignali2013}, p.~31 e 32 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Il codice Python della library è stato confrontato con il C compilato in doppia precisione. Gli stati di \code{bemf\_obsv} coincidono a meno di \num{e-12}, quelli di \code{bemf\_obsv\_ipm} con l'iniezione a meno di \num{e-7}. Senza iniezione, vicino a velocità nulla, l'osservatore non è stabile e gli arrotondamenti crescono fino a \num{0.02} radianti.
+
+\textbf{Simboli.} Le grandezze dei due assi sono scritte come un solo numero complesso, $x = x_d + \jj x_q$. L'apice $s$ indica il riferimento stazionario, $x^s = x_\alpha + \jj x_\beta$; senza apice la grandezza è nel riferimento dell'osservatore. Il simbolo $\hat x$ è la stima, $\tilde x = x - \hat x$ l'errore, $x^*$ il riferimento, $\overline{x}$ il coniugato. Il flusso di statore è $\psi$, quello allineato ai magneti $\varphi$. L'errore d'angolo è sempre $\delta = \theta - \hat\theta$, rotore meno osservatore, in gradi elettrici.
+
+\textbf{Unità.} Le Sez.~\ref{sec:library} e~\ref{sec:iniezione} sono in per unit con il tempo in secondi, come il codice: le minuscole $r_s$, $l_d$, $l_q$ sono i parametri in per unit, $\omega$ è la velocità elettrica divisa per $\wb$ e $\phm = 1$. Le Sez.~\ref{sec:cignali} e~\ref{sec:verifica} sono nelle unità della tesi: $\omega$ è la velocità meccanica, $p$ il numero di coppie polari, $\omel = p\,\omega$. La forma in per unit di Cignali è nell'Appendice~\ref{app:codice}.
+
+% =====================================================================================================
+\section{Macchina, inverter e modello}
+\label{sec:macchina}
+
+\subsection{Dati}
+\label{sec:dati}
+
+La macchina è uno dei sei sistemi trifase di una macchina a presa diretta da \SI{1100}{kNm} a \num{15}~giri/min, con \num{120} poli e avvolgimento per la classe \SI{690}{V}. Coppia, corrente, velocità e numero di poli sono dati. Il flusso dei magneti si ricava da coppia e corrente con $i_d = 0$:
+\begin{equation}
+\phm = \frac{T}{\frac32\,p\,\hat I} = \frac{\SI{\val{tb}}{kNm}}{\frac32 \cdot 60 \cdot \SI{\val{ib}}{A}} = \SI{\val{phim}}{Vs},
+\label{eq:flusso}
+\end{equation}
+cioè una back-EMF di \SI{\val{emfll}}{V} efficaci concatenati alla velocità nominale.
+
+\textbf{Induttanze e resistenza sono valori assunti}, pari a dieci volte quelli dichiarati dal costruttore, che corrispondono a \SI{\val{lddecpu}}{\pu} e \SI{\val{lqdecpu}}{\pu} di reattanza e allo \SI{\val{rsdecpu}}{\percent} di perdite nel rame: troppo poco per una macchina lenta con molti poli. Per generatori a presa diretta ottimizzati da \SI{30}{kW} a \SI{3}{MW} Grauers \cite{grauers1996} trova reattanze da circa \num{0.75} a \SI{1.05}{\pu} e, a \SI{500}{kW}, perdite nel rame del \SI{4.5}{\percent}. La tensione mette il limite superiore: con $i_d = 0$ i \SI{690}{V} bastano solo se $x_q < \SI{\val{xqmax}}{\pu}$. I valori della Tab.~\ref{tab:dati} stanno fra i due estremi.
+
+La versione anisotropa è la stessa macchina con $L_q = \num{\val{sal}}\,L_d$. Con $i_d = 0$ richiederebbe \SI{\val{unb}}{V}; con la massima coppia per ampere (MTPA) ne bastano \num{\val{unc}}.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Dati delle due versioni. Gli osservatori vedono la macchina in serie con l'induttore d'uscita dell'inverter: usano quindi i valori della terza parte.}
+\label{tab:dati}
+\newcommand{\due}[1]{\multicolumn{2}{@{}R{10.1cm}@{}}{#1}}
+\begin{tabular}{@{}R{6.1cm}@{\hspace{5mm}}R{5.0cm}@{\hspace{4mm}}R{4.7cm}@{}}
+\toprule
+\textbf{Voce} & \textbf{Versione 1} & \textbf{Versione 2 (anisotropa)} \\
+\midrule
+Coppia, corrente efficace, potenza & \due{\SI{\val{tb}}{kNm}, \SI{\val{irms}}{A}, \SI{\val{prat}}{kW}} \\
+Velocità, coppie polari, frequenza & \due{\num{15} giri/min, $p = 60$, \SI{\val{fb}}{Hz}} \\
+Basi & \due{$u_b = \SI{\val{ub}}{V}$, $i_b = \SI{\val{ib}}{A}$ (di picco), $\wb = \SI{\val{wb}}{rad/s}$, $Z_b = \SI{\val{zb}}{\ohm}$, $L_b = \SI{\val{lb}}{mH}$} \\
+\midrule
+$\Rs$ & \due{\SI{\val{rsm}}{m\ohm} (\SI{\val{rsmpu}}{\pu})} \\
+$L_d$ & \due{\SI{\val{ldm}}{mH} (\SI{\val{ldmpu}}{\pu})} \\
+$L_q$ & \SI{\val{lqm}}{mH} (\SI{\val{lqmpu}}{\pu}) & \SI{\val{lqxm}}{mH} (\SI{\val{lqxmpu}}{\pu}) \\
+$L_d/L_q$ & \num{\val{ratm}} & \num{\val{ratxm}} \\
+Corrente alla coppia nominale [pu] & $i_d = 0$, $i_q = 1$ & $i_d = \num{\val{xidn}}$, $i_q = \num{\val{xiqn}}$ (MTPA) \\
+Tensione concatenata e $\cos\varphi$ a pieno carico & \SI{\val{una}}{V}, \num{\val{pfa}} & \SI{\val{unc}}{V}, \num{\val{pfc}} \\
+\midrule
+Con l'induttore (\SI{0.23}{mH}, \SI{1.8}{m\ohm}): $\Rs$, $L_d$ & \due{\SI{\val{rs}}{m\ohm} (\SI{\val{rspu}}{\pu}), \SI{\val{ld}}{mH} (\SI{\val{ldpu}}{\pu})} \\
+Con l'induttore: $L_q$, $L_d/L_q$ & \SI{\val{lq}}{mH} (\SI{\val{lqpu}}{\pu}), \num{\val{rat}} & \SI{\val{lqx}}{mH} (\SI{\val{lqxpu}}{\pu}), \num{\val{ratx}} \\
+\midrule
+Inverter IGBT & \due{DC link \SI{1070}{V}, PWM \SI{4}{kHz} con doppio aggiornamento ($T = \SI{125}{\micro s}$), tempo morto \SI{3}{\micro s} (\SI{\val{dt}}{V} di errore)} \\
+Inverter SiC & \due{stesso DC link, PWM \SI{10}{kHz} ($T = \SI{50}{\micro s}$), tempo morto \SI{1.5}{\micro s}} \\
+Inerzia (ipotesi), tempo da fermo alla velocità nominale con la coppia nominale & \due{macchina da sola \SI{25}{t.m^2} per sistema, $T_a = \SI{\val{ta}}{s}$; con la turbina $T_a = \SI{4.5}{s}$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+L'inerzia non è nota. La macchina da sola è il caso difficile per un osservatore, perché la velocità cambia in fretta; con la turbina le variazioni sono venti volte più lente.
+
+\subsection{Modello}
+\label{sec:modello}
+
+Nel riferimento stazionario e in per unit la macchina è
+\begin{equation}
+\begin{aligned}
+\frac1{\wb}\,\dpt{\psi^s} &= u^s - r_s\,i^s, & \qquad \psi^s &= l_q\,i^s + \phia\,\ee^{\jj\theta}, \qquad \phia = \phm - (l_q - l_d)\,i_d, \\
+\dpt{\theta} &= \wb\,\omega, & \qquad T_a\,\dpt{\omega} &= \phia\,i_q - m_L,
+\end{aligned}
+\label{eq:macchina}
+\end{equation}
+con $i_d + \jj i_q = i^s\,\ee^{-\jj\theta}$ nel riferimento del rotore e $m_L$ coppia di carico. Il flusso di statore è la somma di un termine proporzionale alla corrente, con la sola $l_q$, e di uno allineato al magnete: $\phia$ è il flusso attivo di \cite{boldea2008}. \cite{chen2000} applica la stessa scomposizione alla back-EMF. Tolto $l_q\,i^s$, quello che resta ha l'angolo del rotore con qualunque corrente. I due osservatori si reggono su questo.
+
+Il flusso $\psi^s$ è l'integrale di una tensione nota, ma il suo valore iniziale non lo è, e un errore costante di tensione fa derivare l'integrale. I due osservatori si distinguono per come trattano questo errore.
+
+% =====================================================================================================
+\section{Il controllo della library}
+\label{sec:library}
+
+\subsection{Schema}
+\label{sec:schema}
+
+La Fig.~\ref{fig:controllo} mostra il controllo completo. L'osservatore riceve corrente e tensione nel riferimento stazionario e dà ai regolatori l'angolo $\hat\theta$, la velocità filtrata $\omega_f$ e la corrente senza iniezione. Lo schema è lo stesso con l'osservatore di Cignali: cambia solo il blocco in basso.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[>={Stealth[length=5pt]}, font=\footnotesize, line width=0.6pt,
+  blk/.style={draw, minimum height=10mm, minimum width=13mm, inner sep=3pt, align=center},
+  sum/.style={draw, circle, minimum size=4mm, inner sep=0pt}, sgn/.style={font=\scriptsize, inner sep=1.5pt}]
+\node[sum] (s1) at (0,0) {};
+\node[blk] (pw) at (1.5,0) {PI di velocità\\\eqref{eq:pivel}};
+\node[blk] (mt) at (3.65,0) {MTPA\\\eqref{eq:mtpa}};
+\node[sum] (s2) at (5.1,0) {};
+\node[blk] (pi) at (6.7,0) {PI di corrente\\\eqref{eq:picor}};
+\node[sum] (s3) at (8.3,0) {};
+\node[blk] (rot) at (9.7,0) {$\ee^{\jj\hat\theta_u}$};
+\node[blk] (inv) at (12.0,0) {PWM e\\inverter};
+\node[blk] (mac) at (14.7,0) {macchina\\\eqref{eq:macchina}};
+\node[blk, minimum width=56mm, minimum height=13mm] (obs) at (9.85,-3.0) {osservatore \eqref{eq:libipm}\\con iniezione \eqref{eq:demod}, \eqref{eq:uh}};
+\draw[->] (-1.0,0) node[above, xshift=2mm]{$\omega^*$} -- (s1);
+\draw[->] (s1) -- (pw); \draw[->] (pw) -- node[above]{$i_s^*$} (mt); \draw[->] (mt) -- node[above]{$i^*$} (s2);
+\draw[->] (s2) -- node[above]{$e$} (pi); \draw[->] (pi) -- node[above, pos=0.4]{$u$} (s3); \draw[->] (s3) -- (rot);
+\draw[->] (rot) -- node[above]{$u^s$} (inv); \draw[->] (inv) -- (mac);
+\fill (10.8,0) circle (1.3pt); \draw[->] (10.8,0) -- node[right, pos=0.6]{$u^s$} (10.8,-2.35);
+\fill (13.3,0) circle (1.3pt); \draw[->] (13.3,0) -- node[right, pos=0.3]{$i^s$} (13.3,-3.0) -- (obs.east);
+\draw[->] (9.7,-2.35) -- node[right, pos=0.4]{$\hat\theta$} (rot.south);
+\draw[->] (8.3,-2.35) -- node[right, pos=0.4]{$u_h$} (s3.south);
+\draw[->] (obs.west |- 0,-2.8) -- node[above, pos=0.35]{$i_f$} (5.1,-2.8) -- (s2.south);
+\draw[->] (obs.west |- 0,-3.3) -- node[above, pos=0.7]{$\omega_f$} (0,-3.3) -- (s1.south);
+\node[sgn, anchor=north west] at (s1.south east) {$-$};
+\node[sgn, anchor=north west] at (s2.south east) {$-$};
+\end{tikzpicture}
+\caption{Controllo completo. La tensione $u_h$ dell'iniezione si somma sull'asse $d$ stimato; $i_f$ è la corrente senza l'iniezione; $\hat\theta_u$ è $\hat\theta$ con l'anticipo della \eqref{eq:picor}.}
+\label{fig:controllo}
+\end{figure}
+
+\subsection{L'osservatore \code{bemf\_obsv}}
+\label{sec:bemf}
+
+È scritto per una macchina isotropa, $l_d = l_q = l_s$. Il flusso di statore si ottiene integrando la tensione, l'angolo viene dal flusso dei magneti con un PLL:
+\begin{equation}
+\begin{aligned}
+\frac1{\wb}\,\dpt{\psihs} &= u^s - r_s\,i^s - \kl\,\psihs + \kf\left(\phm\,\ee^{\jj\hat\theta} - \phihs\right), &
+\phihs &= \psihs - l_s\,i^s, \\
+\dpt{\hat\theta} &= \wb\,\omh + \Kt\,\varepsilon, &
+\varepsilon &= \arg\!\left(\phihs\,\ee^{-\jj\hat\theta}\right) + \tc\,\omega_f, \\
+\dpt{\omh} &= \frac{\Kom}{\wb}\,\varepsilon, &
+\dpt{\omega_f} &= \omega_{lp}\left(\omh - \omega_f\right).
+\end{aligned}
+\label{eq:lib}
+\end{equation}
+In componenti, come nel codice, gli stati sono cinque:
+\begin{equation}
+\begin{aligned}
+\dot{\hat\psi}_\alpha &= \wb\left[u_\alpha - r_s\,i_\alpha - \kl\,\psih_\alpha + \kf\left(\phm\cos\hat\theta - \psih_\alpha + l_s\,i_\alpha\right)\right], \\
+\dot{\hat\psi}_\beta &= \wb\left[u_\beta - r_s\,i_\beta - \kl\,\psih_\beta + \kf\left(\phm\sin\hat\theta - \psih_\beta + l_s\,i_\beta\right)\right], \\
+\dot{\hat\theta} &= \wb\,\omh + \Kt\,\varepsilon, \qquad \dot{\omh} = \frac{\Kom}{\wb}\,\varepsilon, \qquad \dot\omega_f = \omega_{lp}\left(\omh - \omega_f\right), \\
+\varepsilon &= \operatorname{atan2}\!\left(\psih_\beta - l_s\,i_\beta,\; \psih_\alpha - l_s\,i_\alpha\right) + \tc\,\omega_f - \hat\theta \qquad \text{ridotto fra $-\pi$ e $\pi$}.
+\end{aligned}
+\label{eq:libcomp}
+\end{equation}
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[>={Stealth[length=5pt]}, font=\footnotesize, line width=0.6pt,
+  blk/.style={draw, minimum height=8mm, minimum width=10mm, inner sep=3pt, align=center},
+  sum/.style={draw, circle, minimum size=4mm, inner sep=0pt}, sgn/.style={font=\scriptsize, inner sep=1.5pt}]
+\node[sum] (a) at (0.6,0) {};
+\node[blk] (int) at (2.1,0) {$\displaystyle\wb\!\int$};
+\node[sum] (b) at (3.7,0) {};
+\node[blk] (arg) at (5.9,0) {$\arg$};
+\node[sum] (c) at (7.4,0) {};
+\node[blk] (kw) at (9.9,1.3) {$\displaystyle\frac{\Kom}{\wb}\!\int$};
+\node[blk] (wb) at (12.0,1.3) {$\wb$};
+\node[blk] (kt) at (10.9,0) {$\Kt$};
+\node[sum] (d) at (13.1,0) {};
+\node[blk] (i2) at (14.4,0) {$\displaystyle\int$};
+\node[sum] (f) at (4.5,-1.7) {};
+\node[blk] (kf) at (2.4,-1.7) {$\kf$};
+\node[blk] (ref) at (6.3,-1.7) {$\phm\,\ee^{\jj\hat\theta}$};
+\draw[->] (-0.6,0) node[above, xshift=2mm]{$u^s$} -- (a);
+\draw[->] (0.6,1.1) node[above]{$r_s\,i^s$} -- (a.north); \node[sgn, anchor=south west] at (a.north east) {$-$};
+\draw[->] (a) -- (int); \draw[->] (int) -- node[above, pos=0.55]{$\psihs$} (b);
+\draw[->] (3.7,1.1) node[above]{$l_s\,i^s$} -- (b.north); \node[sgn, anchor=south west] at (b.north east) {$-$};
+\draw[->] (b) -- node[above, pos=0.68]{$\phihs$} (arg); \draw[->] (arg) -- (c);
+\fill (4.5,0) circle (1.3pt); \draw[->] (4.5,0) -- (f.north); \node[sgn, anchor=south west] at (f.north east) {$-$};
+\draw[->] (ref) -- (f); \draw[->] (f) -- (kf); \draw[->] (kf) -| (a.south);
+\draw (c) -- node[above, pos=0.5]{$\varepsilon$} (8.6,0); \fill (8.6,0) circle (1.3pt);
+\draw[->] (8.6,0) |- (kw.west); \draw[->] (8.6,0) -- (kt.west);
+\draw[->] (kw) -- node[above]{$\omh$} (wb); \draw[->] (wb.east) -| (d.north); \draw[->] (kt) -- (d);
+\draw[->] (d) -- (i2); \draw (i2.east) -- (15.6,0) node[above]{$\hat\theta$}; \fill (15.4,0) circle (1.3pt);
+\draw[->] (15.4,0) |- (ref.east); \fill (7.4,-1.7) circle (1.3pt); \draw[->] (7.4,-1.7) -- (c.south); \node[sgn, anchor=north west] at (c.south east) {$-$};
+\draw[densely dotted] (7.95,-0.95) rectangle (15.15,2.1); \node[anchor=north east] at (15.1,2.05) {PLL};
+\end{tikzpicture}
+\caption{Struttura di \code{bemf\_obsv}. Il riquadro è il PLL, cioè un osservatore di Luenberger del doppio integratore. Non sono disegnati il termine $\kl$, il filtro della velocità e il compenso $\tc\,\omega_f$.}
+\label{fig:library}
+\end{figure}
+
+Il PLL (Fig.~\ref{fig:library}) è lo stesso oggetto che nella library si chiama \emph{double integrator observer}: un osservatore di Luenberger di $\dot\theta = \wb\,\omega$, $\dot\omega = 0$, con la misura $\arg\phihs$ e i guadagni $\Kt$ e $\Kom/\wb$. I suoi poli sono le radici di $s^2 + \Kt\,s + \Kom$, qui a $\wb$ e $4\,\wb$.
+
+Il termine in $\kf$ tira il flusso stimato verso un vettore di ampiezza $\phm$ lungo l'angolo stimato. Poiché l'angolo è quello del flusso stesso, corregge solo l'ampiezza: toglie la deriva dell'integratore senza sapere dov'è il rotore. Il termine in $\kl$ fa decadere il flusso. I due guadagni possono cambiare con la velocità: valgono \code{fb\_p\_1}, \code{p\_1} per $|\omega_f| \le \num{0.25}$, \code{fb\_p\_2}, \code{p\_2} per $|\omega_f| \ge \num{0.75}$ e sono interpolati in mezzo.
+
+\subsection{L'estensione \code{bemf\_obsv\_ipm}}
+\label{sec:ipm}
+
+Con $l_d \neq l_q$ il flusso da seguire è quello attivo, che dipende dalla corrente. Con $i_d + \jj i_q = i^s\,\ee^{-\jj\hat\theta}$ si definiscono
+\begin{equation}
+\phia = \phm - (l_q - l_d)\,i_d, \qquad \kappa = \frac{(l_q - l_d)\,i_q}{\phia}, \qquad
+\phihs = \psihs - l_q\,i^s, \qquad e_\varphi = \phia - \Re\!\left(\phihs\,\ee^{-\jj\hat\theta}\right),
+\label{eq:attivo}
+\end{equation}
+cioè il flusso attivo atteso, la sua sensibilità all'angolo, il flusso attivo stimato e l'errore di ampiezza. Nel codice $\phia$ non scende sotto $\num{0.2}\,\phm$. L'osservatore diventa
+\begin{equation}
+\begin{aligned}
+\frac1{\wb}\,\dpt{\psihs} &= u^s - r_s\,i^s - \kl\,\psihs + \kf\left[\phia\,\ee^{\jj\hat\theta} - \phihs + \jj\kappa\,e_\varphi\,\ee^{\jj\hat\theta}\right], \\
+\dpt{\hat\theta} &= \wb\,\omh + \left[c\,\Kt + (1-c)\,K_{\theta h}\right]\varepsilon, \\
+\dpt{\omh} &= \frac1{\wb}\left[c\,\Kom + (1-c)\,K_{\omega h}\right]\varepsilon, \qquad
+\dpt{\omega_f} = \omega_{lp}\left(\omh - \omega_f\right), \\
+\varepsilon &= c\left[\arg\!\left(\phihs\,\ee^{-\jj\hat\theta}\right) + \tc\,\omega_f + \delta_f\right] + (1-c)\,\delta_h .
+\end{aligned}
+\label{eq:libipm}
+\end{equation}
+L'angolo $\delta_h$ è la misura dell'iniezione e il peso $c$ vale 1 quando l'iniezione è spenta (Sez.~\ref{sec:iniezione}). Con $l_d = l_q$, $c = 1$ e $\delta_f = 0$ si ritorna alla \eqref{eq:lib}. Le novità sono tre.
+
+\textbf{Induttanza $l_q$.} Nel flusso attivo entra solo $l_q$, non la media delle due.
+
+\textbf{Termine in $\kappa$.} Il flusso atteso $\phia$ dipende da $i_d$, e quindi dall'angolo stimato: se questo sbaglia, sbaglia anche il riferimento. Il termine $\jj\kappa\,e_\varphi$ toglie questa reazione. Senza, l'osservatore è instabile in motore per $0 < \omega < \kf\,\kappa$: fino a \SI{\val{lkinsta}}{\pu} nella versione 1 e \SI{\val{lkinstb}}{\pu} nella versione 2, con \SI{1.35}{\pu} di corrente.
+
+\textbf{Compensazione $\delta_f$ (\code{fb\_compensation}).} Le correzioni $\kf$ e $\kl$ equivalgono a una tensione $u_f$ che la macchina non ha. A velocità costante la sua parte lungo il flusso gira il flusso stimato di $u_f/(\omega\,\phia)$. Questo angolo è noto e si può restituire:
+\begin{equation}
+\delta_f = c_f\,\frac{u_f}{\phia}\,\frac{\omh}{\omh^2 + \omega_k^2}, \qquad
+u_f = \kf\,e_\varphi - \kl\Re\!\left(\psihs\,\ee^{-\jj\hat\theta}\right), \qquad
+\omega_k = \max\left(\num{0.05};\; \num{0.7}\,\kf\,|\kappa|\right),
+\label{eq:comp}
+\end{equation}
+con $|\delta_f| \le \SI{0.25}{rad}$ e $c_f = 1$. Sotto la velocità $\omega_k$ la compensazione si spegne da sola. Il secondo valore di $\omega_k$ serve in generatore, dove la compensazione toglie guadagno al PLL: così ne resta sempre più di un quarto.
+
+\subsection{Regolatori}
+\label{sec:regolatori}
+
+Il regolatore di velocità è un PI con limite e ricalcolo dell'integratore; $i_s^*$ è la corrente con segno:
+\begin{equation}
+y = k_{p\omega}\left(\omega^* - \omega_f\right) + x_\omega, \qquad i_s^* = \operatorname{sat}\!\left(y, \pm i_{max}\right), \qquad
+\dpt{x_\omega} = k_{i\omega}\left[\omega^* - \omega_f + \frac{i_s^* - y}{k_{p\omega}}\right].
+\label{eq:pivel}
+\end{equation}
+La corrente si divide fra gli assi con la massima coppia per ampere:
+\begin{equation}
+i_d^* = a - \sqrt{a^2 + \tfrac12\,i_s^{*2}}, \qquad a = \frac{\phm}{4\,(l_q - l_d)}, \qquad i_q^* = \sgn(i_s^*)\,\sqrt{i_s^{*2} - i_d^{*2}} .
+\label{eq:mtpa}
+\end{equation}
+I regolatori di corrente sono PI nel riferimento stimato. Con $i^* = i_d^* + \jj i_q^*$ e $e = i^* - i_f$
+\begin{equation}
+\begin{aligned}
+u &= \frac{\omega_c}{\wb}\left(l_d\,e_d + \jj\,l_q\,e_q\right) + x_i + \jj\,\omega_f\left(\phm + l_d\,i_{f,d} + \jj\,l_q\,i_{f,q}\right), \qquad
+\dpt{x_i} = \omega_c\,r_s\,e, \\
+u^s &= (u + u_h)\,\ee^{\jj\hat\theta_u}, \qquad \hat\theta_u = \hat\theta + \tfrac32\,\omh\,\wb T .
+\end{aligned}
+\label{eq:picor}
+\end{equation}
+Se $|u|$ supera il limite il vettore si accorcia senza cambiare angolo e $x_i$ si ferma. L'anticipo di un campione e mezzo compensa il ritardo del calcolo e del PWM.
+
+Queste sono le forme usate nelle prove. Il modello \code{inv\_psm} usa blocchi della library più semplici: \code{dqvector\_pi} è $u = k_p\,e + x_i$, $\dot x_i = k_i\,e$, con $u$ riferita a $u_{dc}/\sqrt3$, gli stessi guadagni sui due assi e senza disaccoppiamento né feedforward; il regolatore di velocità dà direttamente $i_q^*$ e il blocco MTPA ne ricava $i_d^*$, fra \SI{-0.35}{\pu} e zero.
+
+\subsection{Il controllore in una sola equazione}
+\label{sec:completo}
+
+Mettendo insieme \eqref{eq:libipm}, \eqref{eq:pivel} e \eqref{eq:picor}, il controllore è un sistema $\dot x = f(x, v)$ con ingressi $v = (i^s, \omega^*)$, uscita $u^s$ e otto stati reali:
+\begin{equation}
+x = \begin{bmatrix} \psih_\alpha & \psih_\beta & \hat\theta & \omh & \omega_f & x_{i,d} & x_{i,q} & x_\omega \end{bmatrix}^T .
+\label{eq:stati}
+\end{equation}
+Scritto per esteso, con l'iniezione spenta ($c = 1$, $u_h = 0$, $i_f = i$) e fuori dai limiti:
+\begin{equation}
+\begin{aligned}
+\dot{\hat\psi}_\alpha &= \wb\left\{u_\alpha - r_s\,i_\alpha - \kl\,\psih_\alpha + \kf\left[\phia\cos\hat\theta - \psih_\alpha + l_q\,i_\alpha - \kappa\,e_\varphi\sin\hat\theta\right]\right\}, \\
+\dot{\hat\psi}_\beta &= \wb\left\{u_\beta - r_s\,i_\beta - \kl\,\psih_\beta + \kf\left[\phia\sin\hat\theta - \psih_\beta + l_q\,i_\beta + \kappa\,e_\varphi\cos\hat\theta\right]\right\}, \\
+\dot{\hat\theta} &= \wb\,\omh + \Kt\,\varepsilon, \hspace{22mm}
+\dot{\omh} = \Kom\,\varepsilon/\wb, \hspace{15mm} \dot\omega_f = \omega_{lp}\left(\omh - \omega_f\right), \\
+\dot x_{i,d} &= \omega_c\,r_s\left(i_d^* - i_d\right), \hspace{16.5mm}
+\dot x_{i,q} = \omega_c\,r_s\left(i_q^* - i_q\right), \qquad \dot x_\omega = k_{i\omega}\left(\omega^* - \omega_f\right),
+\end{aligned}
+\label{eq:libfull}
+\end{equation}
+con le funzioni degli stati e degli ingressi
+\begin{equation}
+\begin{aligned}
+\varepsilon &= \operatorname{atan2}\!\left(\psih_\beta - l_q\,i_\beta,\; \psih_\alpha - l_q\,i_\alpha\right) - \hat\theta + \tc\,\omega_f + \delta_f , \\
+i_d &= i_\alpha\cos\hat\theta + i_\beta\sin\hat\theta, \qquad i_q = i_\beta\cos\hat\theta - i_\alpha\sin\hat\theta, \\
+u_d &= \tfrac{\omega_c}{\wb}\,l_d\left(i_d^* - i_d\right) + x_{i,d} - \omega_f\,l_q\,i_q, \qquad
+u_q = \tfrac{\omega_c}{\wb}\,l_q\left(i_q^* - i_q\right) + x_{i,q} + \omega_f\left(\phm + l_d\,i_d\right), \\
+u_\alpha &= u_d\cos\hat\theta_u - u_q\sin\hat\theta_u, \qquad u_\beta = u_d\sin\hat\theta_u + u_q\cos\hat\theta_u .
+\end{aligned}
+\label{eq:libout}
+\end{equation}
+Anche $\phia$, $\kappa$, $e_\varphi$, $\delta_f$ e i riferimenti $i_d^*$, $i_q^*$ sono funzioni degli stati, date dalle \eqref{eq:attivo}, \eqref{eq:comp}, \eqref{eq:pivel} e \eqref{eq:mtpa}.
+
+\subsection{Dalle equazioni al codice}
+\label{sec:codice}
+
+La Tab.~\ref{tab:parametri} collega i simboli ai parametri delle funzioni. Il codice integra con Eulero esplicito a passo $T$ (\code{ts}). I due guadagni del PLL sono passati già moltiplicati per il passo: \code{kalman\_theta}~$= \Kt T$ e \code{kalman\_omega}~$= \Kom T$. Cambiando $T$ vanno quindi ricalcolati.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Simboli, parametri del codice e valori. L'ultima colonna è quella usata nelle prove di questa nota.}
+\label{tab:parametri}
+\begin{tabular}{@{}R{2.5cm}R{5.3cm}R{2.8cm}R{5.0cm}@{}}
+\toprule
+\textbf{Simbolo} & \textbf{Parametro} & \textbf{\code{inv\_psm}} & \textbf{Questa nota} \\
+\midrule
+$\kf$ & \code{fb\_p\_1}, \code{fb\_p\_2} & \num{0.2} & \num{0.2} \\
+$\kl$ & \code{p\_1}, \code{p\_2} & \num{0.08} & 0 \\
+$\Kt T$, $\Kom T$ & \code{kalman\_theta}, \code{kalman\_omega} & poli a $\wb$ e $4\,\wb$ & stessi poli: \num{\val{lktc}} e \num{\val{lkwc}} a \SI{125}{\micro s} \\
+$\tc$ & \code{phase\_compensation\_omega} & 0 & $2\,\wb T$ \\
+$\omega_{lp}/2\pi$ & \code{omega\_flt\_fcut} & \SI{1}{Hz} & \SI{20}{Hz} \\
+\midrule
+$c_f$ & \code{fb\_compensation} (solo \code{ipm}) & -- & 1 \\
+$U_h$, $\omega_h/2\pi$ & \code{hf\_voltage}, \code{hf\_frequency} & -- & Tab.~\ref{tab:hf} \\
+$\omega_{As}$ & \code{hf\_pll\_omega} & -- & \SI{60}{rad/s} \\
+$\omega_1$, $\omega_2$ & \code{omega\_hf\_1}, \code{omega\_hf\_2} & -- & \num{0.1} e \SI{0.2}{\pu} \\
+$i_{q0}$ & \code{i\_q\_push} & -- & \SI{0.5}{\pu} \\
+\midrule
+$k_{p\omega}$, $k_{i\omega}$, $i_{max}$ & PI di velocità & \num{2.5}; \SI{18}{s^{-1}}; \num{1.4} & 5; \SI{30}{s^{-1}}; \num{1.35} \\
+$k_p$, $k_i$ oppure $\omega_c$ & PI di corrente & \num{0.25}; \SI{35}{s^{-1}} & $\omega_c = 2\pi\cdot\SI{50}{rad/s}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Nel codice ci sono tre particolari che le equazioni continue non mostrano.
+\begin{itemize}
+\item \textbf{Ritardo del flusso.} Il flusso $\phihs$ che entra nell'arcotangente e nella correzione $\kf$ è quello di due campioni prima. Il compenso $\tc = 2\,\wb T$ rimette l'angolo al suo posto; con $\tc = 0$, il valore di \code{inv\_psm}, l'errore è \SI{\val{lnocomp}}{\degree} alla velocità nominale con \SI{125}{\micro s}.
+\item \textbf{Tensione.} L'ingresso $u^s$ è la tensione applicata dal campione attuale al successivo, cioè il riferimento calcolato al campione prima, con l'iniezione e senza la compensazione del tempo morto.
+\item \textbf{Angolo in uscita.} $\hat\theta$ è già l'angolo al campione successivo: per la tensione si aggiunge ancora mezzo passo, $\frac12\omh\,\wb T$.
+\end{itemize}
+Le \eqref{eq:libipm} e il codice danno lo stesso risultato. In un transitorio di \SI{0.5}{s} che parte da \SI{52}{\degree} di errore la differenza massima è \SI{\val{lcda}}{\degree} con $T = \SI{125}{\micro s}$, \SI{\val{lcdb}}{\degree} con un quarto del passo e \SI{\val{lcdc}}{\degree} con un sedicesimo: è solo l'errore di Eulero.
+
+\subsection{Stabilità e taratura}
+\label{sec:libstab}
+
+A velocità costante, nel riferimento del rotore, l'errore ha quattro stati: due componenti di flusso, angolo e velocità. Con $K = \kf\wb$, $\omel = \wb\,\omega$ e $\kl = 0$ il polinomio caratteristico è
+\begin{equation}
+\begin{aligned}
+P(s) ={}& s^2\left[s^2 + 2K\,s + K^2 + \omel^2 + \kappa K\omel\right] \\
+&+ (\Kt\,s + \Kom)\left[\left(1 + \tfrac{g\,\kappa K}{\omel}\right)s^2 + K\left(1 + \kappa^2 + \tfrac{g\,\kappa K}{\omel}\right)s + \omel^2 + g\,K\left(\kappa\,\omel + K\right)\right],
+\end{aligned}
+\label{eq:libpoly}
+\end{equation}
+con $g = c_f\,\omega^2/(\omega^2 + \omega_k^2)$: coincide con lo jacobiano calcolato numericamente. Per la macchina isotropa senza compensazione si riduce a
+\begin{equation}
+P(s) = s^4 + (2K + \Kt)\,s^3 + \left(K^2 + \omel^2 + \Kt K + \Kom\right)s^2 + \left(\Kt\,\omel^2 + \Kom K\right)s + \Kom\,\omel^2 .
+\label{eq:libpolys}
+\end{equation}
+Dal criterio di Routh, con $\omel \neq 0$, segue una condizione sufficiente che non dipende dalla velocità né da $\kf$:
+\begin{equation}
+\Kom < \tfrac13\,\Kt^2 .
+\label{eq:libcond}
+\end{equation}
+Qui il rapporto $\Kom/\Kt^2$ è \num{\val{lratio}}. A velocità nulla il termine noto si annulla e con esso la stabilità asintotica: da fermo serve l'iniezione.
+
+Se il PLL è molto più veloce del flusso restano le radici di $s^2 + K\,s + \omel^2$. La rapidità di convergenza è quindi $K/2$ sopra $\omega = \kf/2$ e $\omel^2/K$ sotto. Con $\kf = \num{0.2}$ sono \SI{9.4}{s^{-1}}: l'errore scende al \SI{5}{\percent} in circa \SI{0.3}{s}, a qualunque velocità sopra \SI{0.1}{\pu} (Fig.~\ref{fig:librate}). La compensazione mantiene questa rapidità anche più in basso.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[frame, width=0.74\linewidth, height=6.8cm, xmin=0.02, xmax=1, ymin=0.01, ymax=100,
+	xtick={0.02,0.05,0.1,0.2,0.5,1}, xticklabels={0{,}02,0{,}05,0{,}1,0{,}2,0{,}5,1}, xlabel={velocità [pu]}, ylabel={rapidità $\lambda$ [\si{s^{-1}}]}, legend pos=south east]
+	\addplot[ln, sqf, every={5}{1}] table[x=w, y=c] {figures/lrate.dat}; \addlegendentry{library con compensazione}
+	\addplot[ln, circf, every={5}{3}] table[x=w, y=n] {figures/lrate.dat}; \addlegendentry{library senza}
+	\addplot[ln, trio, every={5}{2}] table[x=w, y=a] {figures/lrate.dat}; \addlegendentry{Cignali, forma C sfumata}
+	\addplot[ln, diao, every={5}{4}] table[x=w, y=b] {figures/lrate.dat}; \addlegendentry{Cignali, tesi (forma B)}
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Rapidità di convergenza dei due osservatori a velocità costante, autovalori delle equazioni linearizzate (Python), versione 1 a vuoto. L'errore si riduce al \SI{5}{\percent} in $3/\lambda$. Cignali con i guadagni della Tab.~\ref{tab:guadagni}.}
+\label{fig:librate}
+\end{figure}
+
+La stabilità in grande è verificata in simulazione, non dimostrata. Il codice è stato fatto partire da \num{\val{lican}} condizioni iniziali, con l'angolo ogni \SI{15}{\degree} e la velocità stimata da $-1$ a \num{2.5} volte quella vera, per le due versioni, in motore e in generatore a corrente nominale. A \num{0.1}, \num{0.3} e \SI{1}{\pu} converge sempre, in \num{\val{lictan}}, \num{\val{lictbn}} e \SI{\val{lictcn}}{s} al più; con la compensazione in \num{\val{lictac}}, \num{\val{lictbc}} e \SI{\val{lictcc}}{s}.
+
+\subsection{Errori a regime}
+\label{sec:liberr}
+
+A regime l'integratore del PLL ha ingresso nullo, quindi $\varepsilon = 0$ e $\omh$ è la velocità vera. Nessun errore di parametro la può spostare, perché nella \eqref{eq:libipm} i parametri agiscono solo sull'angolo.
+
+Sia $d$ la tensione che il modello non conosce: errore di resistenza, errore di $l_q$ e tensione $u_e$ persa nell'inverter,
+\begin{equation}
+d = (r_s - \hat r_s)\,i + u_e + \jj\,\omega\,(l_q - \hat l_q)\,i .
+\label{eq:d}
+\end{equation}
+Con $\kl = 0$ l'errore d'angolo è
+\begin{equation}
+\delta = \frac{1}{\omega\,\phia}\left\{d_d + (1 - g)\,\kf\left[\hat\varphi_a - \phia - \frac{d_q - \kappa\,d_d}{\omega}\right]\right\}.
+\label{eq:libdelta}
+\end{equation}
+La prima parte, $d_d/(\omega\,\phia)$, c'è in tutti gli osservatori che usano solo la back-EMF: contiene l'errore di $l_q$, che nessuna modifica toglie. La seconda viene da $\kf$: contiene l'errore di $\phm$ e la caduta lungo $q$, che con carico è la più grande. Con la compensazione $g \to 1$ e sparisce. La formula torna con le simulazioni entro \SI{\val{lstdiff}}{\degree}.
+
+\textbf{Perché $\kl = 0$.} Il termine $\kl$ tiene il flusso vicino a zero e aggiunge un errore anche con dati esatti: a vuoto, con \num{0.08}, \SI{\val{lleaka}}{\degree} alla velocità nominale e \SI{\val{lleakb}}{\degree} a \SI{0.3}{\pu}. Serve contro un offset di tensione $u_0$, che dà all'angolo un'oscillazione di ampiezza circa
+\begin{equation}
+\delta_0 \approx \frac{2\,u_0}{(\kf + 2\,\kl)\,\phia} .
+\label{eq:offset}
+\end{equation}
+Con \num{0.08} l'oscillazione si riduce a poco più della metà. Il prezzo è alto: conviene $\kl = 0$. Raddoppiare $\kf$ ha lo stesso effetto sull'offset e non aggiunge quell'errore (Sez.~\ref{sec:offset}).
+
+% =====================================================================================================
+\section{Iniezione di alta frequenza}
+\label{sec:iniezione}
+
+A rotore fermo la back-EMF è nulla: con corrente costante la tensione non dipende dalla posizione e nessuno dei due osservatori può trovare l'angolo. Non è un limite di taratura. L'iniezione misura l'angolo in un altro modo, dalla differenza fra $l_d$ e $l_q$ \cite{jang2003, jang2004}. Questa è la descrizione completa del segnale, della misura e della partenza usati da \code{bemf\_obsv\_ipm}; le prove con l'osservatore di Cignali usano la stessa iniezione.
+
+\subsection{Modello della macchina alla frequenza di iniezione}
+\label{sec:hfmodello}
+
+Sull'asse $d$ stimato si aggiunge alla tensione dei regolatori
+\begin{equation}
+u_h(t) = g_h\,\sigma\,U_h\cos\omega_h t, \qquad \dpt{g_h} = \pm\frac{1}{10\,T_h}, \quad 0 \le g_h \le 1,
+\label{eq:uh}
+\end{equation}
+con $\omega_h = 2\pi/T_h$. Il livello $g_h$ accende e spegne il segnale in dieci periodi, $\sigma = \pm1$ è il segno che serve dopo la scelta della polarità (Sez.~\ref{sec:hfpartenza}).
+
+Nella \eqref{eq:macchina}, scritta nel riferimento stimato, si separano le grandezze alla frequenza $\omega_h$. In un periodo $\delta$ quasi non cambia, il flusso dei magneti non vi contribuisce e resta
+\begin{equation}
+\begin{aligned}
+\frac1{\wb}\,\mathbf L(\delta)\,\dpt{}\begin{bmatrix} i_{hd} \\ i_{hq} \end{bmatrix} &= \begin{bmatrix} u_h \\ 0 \end{bmatrix} - r_s\begin{bmatrix} i_{hd} \\ i_{hq} \end{bmatrix} - \omh\begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}\mathbf L(\delta)\begin{bmatrix} i_{hd} \\ i_{hq} \end{bmatrix}, \\
+\mathbf L(\delta) &= \begin{bmatrix} l_\Sigma - l_\Delta\cos2\delta & -l_\Delta\sin2\delta \\ -l_\Delta\sin2\delta & l_\Sigma + l_\Delta\cos2\delta \end{bmatrix}, \qquad l_\Sigma = \frac{l_q + l_d}2, \quad l_\Delta = \frac{l_q - l_d}2 .
+\end{aligned}
+\label{eq:hfmatrice}
+\end{equation}
+Il termine resistivo vale $r_s\,\wb/(\omega_h\,l_d)$ rispetto a quello induttivo, cioè lo \SI{0.5}{\percent} a \SI{500}{Hz}. Quello di rotazione vale $\omh\,\wb/\omega_h$, lo \SI{0.6}{\percent} a \SI{0.2}{\pu}, e dà sull'asse $q$ una corrente in quadratura, che la demodulazione scarta. Trascurati i due termini,
+\begin{equation}
+\dpt{i_{hd}} = \wb\,u_h\left(\frac{\cos^2\delta}{l_d} + \frac{\sin^2\delta}{l_q}\right), \qquad
+\dpt{i_{hq}} = \wb\,u_h\,\frac{\sin2\delta}2\left(\frac1{l_d} - \frac1{l_q}\right) .
+\label{eq:hf}
+\end{equation}
+La corrente lungo $q$ compare solo se l'asse stimato non è sul magnete e ha il segno dell'errore. Il rapporto fra le due correnti dà l'angolo senza conoscere ampiezza e ritardo della tensione:
+\begin{equation}
+\delta_h = \frac{l_q}{l_q - l_d}\,\frac{i_{hq}}{i_{hd}} = \frac{l_q\sin\delta\cos\delta}{l_q\cos^2\delta + l_d\sin^2\delta} \;\approx\; \delta .
+\label{eq:hfangolo}
+\end{equation}
+
+\textbf{Ampiezze.} La tensione è costante in ogni passo e un periodo ha $N = T_h/T$ campioni, con $N$ multiplo di 4. Le ampiezze delle due correnti sono quindi
+\begin{equation}
+I_{hd} = \frac{U_h\,\wb T}{2\,l_d\sin(\pi/N)}, \qquad I_{hq} = I_{hd}\left(1 - \frac{l_d}{l_q}\right)|\delta| .
+\label{eq:hfampiezza}
+\end{equation}
+
+\subsection{Demodulazione}
+\label{sec:hfdemod}
+
+La corrente misurata contiene quella di carico e quella iniettata. La media $i_m^s$ sull'ultimo periodo dà la prima; la differenza, ruotata nel riferimento stimato, dà la seconda. La prima armonica della seconda si estrae con altre due medie su un periodo:
+\begin{equation}
+\begin{aligned}
+\dpt{i_m^s} &= \frac{i^s(t) - i^s(t - T_h)}{T_h}, &
+r_d + \jj\,r_q &= \sigma\left(i^s - i_m^s\right)\ee^{-\jj\hat\theta}, \\
+\dpt{D} &= \frac2{T_h}\left[r_d(t) - r_d(t - T_h)\right]\ee^{-\jj\omega_h t}, &
+\dpt{Q} &= \frac2{T_h}\left[r_q(t) - r_q(t - T_h)\right]\ee^{-\jj\omega_h t}, \\
+\delta_h &= \operatorname{sat}\left[\frac{l_q}{l_q - l_d}\,\frac{\Re(Q\,\overline D)}{\max\left(|D|^2,\;(\num{0.2}\,I_{hd})^2\right)},\;\pm\SI{0.5}{rad}\right].
+\end{aligned}
+\label{eq:demod}
+\end{equation}
+Gli stati dell'iniezione sono quindi tre numeri complessi, $i_m^s$, $D$ e $Q$, più $g_h$; nel codice sono somme mobili su $N$ campioni. La parte reale di $Q\,\overline D$ tiene solo la corrente lungo $q$ in fase con quella lungo $d$.
+
+La media si toglie nel riferimento stazionario. In quello stimato ogni oscillazione di $\hat\theta$ ruoterebbe la corrente di carico, molto più grande di quella iniettata: con il carico nominale e $l_q \gg l_d$ l'angolo oscillerebbe a metà della frequenza di iniezione.
+
+I regolatori ricevono la media, così non rispondono al segnale. Il suo ritardo, mezzo periodo, si compensa ruotandola:
+\begin{equation}
+i_f = (1 - g_h)\,i^s\,\ee^{-\jj\hat\theta} + g_h\,i_m^s\,\ee^{-\jj\hat\theta}\left[1 + \jj\,\tfrac12\,(T_h - T)\,\wb\,\omh\right].
+\label{eq:if}
+\end{equation}
+Con l'iniezione accesa il limite di tensione dei regolatori scende di $U_h$.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[>={Stealth[length=5pt]}, font=\footnotesize, line width=0.6pt,
+  blk/.style={draw, minimum height=9mm, minimum width=12mm, inner sep=3pt, align=center},
+  sum/.style={draw, circle, minimum size=4mm, inner sep=0pt}, sgn/.style={font=\scriptsize, inner sep=1.5pt}]
+\node[blk] (mean) at (1.9,-1.5) {media su $T_h$};
+\node[sum] (s) at (3.9,0) {};
+\node[blk] (rot) at (5.5,0) {$\sigma\,\ee^{-\jj\hat\theta}$};
+\node[blk] (dd) at (8.6,0.75) {prima armonica};
+\node[blk] (qq) at (8.6,-0.75) {prima armonica};
+\node[blk] (ang) at (11.4,0) {rapporto\\\eqref{eq:demod}};
+\node[blk] (pll) at (14.0,0) {PLL\\\eqref{eq:libipm}};
+\node[blk] (ff) at (5.5,-2.7) {$\ee^{-\jj\hat\theta}$, \eqref{eq:if}};
+\draw[->] (-0.3,0) node[above, xshift=2mm]{$i^s$} -- (s);
+\fill (0.5,0) circle (1.3pt); \draw[->] (0.5,0) |- (mean.west);
+\draw (mean.east) -- node[above, pos=0.5]{$i_m^s$} (3.9,-1.5); \fill (3.9,-1.5) circle (1.3pt);
+\draw[->] (3.9,-1.5) -- (s.south); \node[sgn, anchor=north west] at (s.south east) {$-$};
+\draw[->] (3.9,-1.5) |- (ff.west); \draw[->] (ff.east) -- (7.9,-2.7) node[right]{$i_f$ ai regolatori};
+\draw[->] (s) -- (rot); \draw (rot.east) -- (6.6,0); \fill (6.6,0) circle (1.3pt);
+\draw[->] (6.6,0) |- node[above, pos=0.72]{$r_d$} (dd.west); \draw[->] (6.6,0) |- node[below, pos=0.72]{$r_q$} (qq.west);
+\draw[->] (dd.east) -- node[above]{$D$} (10.3,0.75) |- (ang.west |- 0,0.2); \draw[->] (qq.east) -- node[below]{$Q$} (10.3,-0.75) |- (ang.west |- 0,-0.2);
+\draw[->] (ang) -- node[above]{$\delta_h$} (pll); \draw[->] (pll.east) -- (15.5,0) node[above, xshift=-1mm]{$\hat\theta,\ \omh$};
+\end{tikzpicture}
+\caption{Demodulazione della corrente iniettata.}
+\label{fig:demod}
+\end{figure}
+
+\subsection{Anello d'angolo e passaggio al flusso}
+\label{sec:hfanello}
+
+La misura $\delta_h$ entra nello stesso PLL della \eqref{eq:libipm}, con due radici coincidenti a $\omega_{As}$:
+\begin{equation}
+K_{\theta h} = 2\,\omega_{As}, \qquad K_{\omega h} = \omega_{As}^2, \qquad
+c = \operatorname{sat}\left[\frac{|\omh| - \omega_1}{\omega_2 - \omega_1},\;0,\;1\right].
+\label{eq:peso}
+\end{equation}
+Sotto $\omega_1 = \SI{0.1}{\pu}$ lavora solo l'iniezione, sopra $\omega_2 = \SI{0.2}{\pu}$ solo il flusso; in mezzo errori e guadagni si sommano con i pesi. L'errore è uno solo e l'integratore anche: quando si annulla la velocità è esatta, con qualunque peso. Il peso segue $\omh$ e non la velocità filtrata, con la quale il rumore sposta la velocità media dello \SI{0.1}{\percent} nella zona di passaggio. Il segnale si spegne sopra $\num{1.1}\,\omega_2$. La fascia è vicina a quelle usate su macchine molto più veloci: \num{0.14}--\SI{0.20}{\pu} in \cite{andreescu2008}, \num{0.13}--\SI{0.20}{\pu} in \cite{silva2006}.
+
+In accelerazione l'anello resta indietro di
+\begin{equation}
+\delta = \frac{\alpha_e}{\omega_{As}^2},
+\label{eq:hfaccel}
+\end{equation}
+con $\alpha_e$ accelerazione elettrica. Un gradino di coppia nominale sulla macchina da sola dà $\alpha_e = \wb/T_a = \SI{440}{rad/s^2}$ e quindi \SI{7}{\degree}: è l'errore più grande delle partenze. Una $\omega_{As}$ maggiore lo riduce ma lascia passare più rumore.
+
+\subsection{Partenza e polarità}
+\label{sec:hfpartenza}
+
+La \eqref{eq:hfangolo} si annulla anche a \SI{180}{\degree}: l'iniezione trova l'asse dei magneti, non il verso. La partenza ha quindi quattro stati (Tab.~\ref{tab:stati}).
+
+\begin{table}[!htb]
+\centering\small
+\caption{Stati della partenza (\code{start\_state}).}
+\label{tab:stati}
+\begin{tabular}{@{}R{2.1cm}R{7.6cm}R{6.3cm}@{}}
+\toprule
+\textbf{Stato} & \textbf{Che cosa succede} & \textbf{Quando finisce} \\
+\midrule
+0, ascolto & corrente nulla, iniezione spenta; $\hat\theta$ e $\omh$ dalla back-EMF, \eqref{eq:retta} & dopo $4/(\omega_2\,\wb) = \SI{0.21}{s}$. Se $|\omh| > \omega_2$ il rotore gira già e si va a 3; se no $\hat\theta = \SI{0.3}{rad}$, $\omh = 0$ e si va a 1 \\ \addlinespace[3pt]
+1, asse & solo l'iniezione ($c = 0$), corrente nulla & dopo $12/\omega_{As} = \SI{0.2}{s}$ \\ \addlinespace[3pt]
+2, polarità & $c = 0$, $i_q^*$ sale in dieci periodi a $i_{q0} = \SI{0.5}{\pu}$ e muove il rotore & quando il rotore ha girato di \SI{0.5}{rad} elettrici e la prova \eqref{eq:polarita} ha una risposta \\ \addlinespace[3pt]
+3, marcia & regolatori attivi, $c$ dalla \eqref{eq:peso} & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Rotore già in moto.} Con la corrente a zero la tensione è la back-EMF del rotore più una costante $e_0$, dovuta al tempo morto e all'offset dei sensori, che con il SiC arriva a \SI{0.05}{\pu}. La back-EMF ruota, la costante no: la derivata le separa.
+\begin{equation}
+e^s = u^s - r_s\,i^s - \frac{l_q}{\wb}\,\dpt{i^s} = \jj\,\omega\,\phia\,\ee^{\jj\theta} + e_0
+\qquad\Longrightarrow\qquad
+-\frac{\jj}{\wb}\,\dpt{e^s} = \omega\left(e^s - e_0\right) .
+\label{eq:ascolto}
+\end{equation}
+È una retta: la pendenza è la velocità e lo zero è $e_0$. Il codice la trova con i minimi quadrati su $x = \tilde e$ e $y = -\jj\,\dot{\tilde e}/\wb$, dove $\tilde e$ è la $e^s$ filtrata:
+\begin{equation}
+\begin{aligned}
+\dpt{\tilde e} &= 4\,\wb\left(e^s - \tilde e\right), &
+\dpt{\langle x\rangle} &= \frac3t\left(x - \langle x\rangle\right), \\
+\omh &= \frac{\Re\left[\langle y\,\overline x\rangle - \langle y\rangle\,\overline{\langle x\rangle}\,\right]}{\langle|x|^2\rangle - |\langle x\rangle|^2}, &
+\hat e_0 &= \langle x\rangle - \frac{\langle y\rangle}{\omh}, \\
+\hat\theta &= \arg\frac{\tilde e - \hat e_0}{\jj\,\omh} + \omh\left(\frac14 + \frac{\wb T}2\right) . & &
+\end{aligned}
+\label{eq:retta}
+\end{equation}
+Le medie $\langle\cdot\rangle$ pesano i campioni in proporzione a $t^2$, perché all'inizio i regolatori stanno ancora annullando la corrente. L'ultimo termine compensa il ritardo del filtro e quello del campione. Il rotore gira se $|\omh| > \omega_2$ e $|\tilde e - \hat e_0| > \num{0.75}\,\omega_2\,\phm$. Durante l'ascolto i regolatori lavorano in un riferimento con tutta la $\tilde e$ lungo $q$, $\omh = \pm|\tilde e|/\phm$, e la corrente resta piccola: al più \SI{\val{cati}}{\pu} con il rotore a \SI{1}{\pu}. Con il rotore in moto fra \num{0.3} e \SI{1}{\pu}, nei due versi, l'angolo trovato sbaglia al più di \SI{\val{cata}}{\degree} in Python (\val{catn} prove). Sul banco in C, dove il ponte ha tempo morto e diodi, l'errore è al più di \SI{8}{\degree}, e di \SI{5}{\degree} da \SI{50}{ms} dopo.
+
+\textbf{Polarità.} Il verso si ricava ancora dalla back-EMF, mentre la corrente muove il rotore. Lungo l'asse $q$ stimato
+\begin{equation}
+e_q = \Im\left(e^s\,\ee^{-\jj\hat\theta}\right) = \pm\,\phia\,\omh + \text{costante},
+\label{eq:eq}
+\end{equation}
+con il segno più se l'asse stimato è sul nord. La costante raccoglie gli errori di $r_s$ e dell'inverter, che a corrente costante non cambiano. Anche questa è una retta, e la pendenza si calcola con le medie su tutti i campioni dello stato 2, qui con pesi uguali:
+\begin{equation}
+b = \frac{\langle\omh\,e_q\rangle - \num{0.975}\,\langle\omh\rangle\langle e_q\rangle}{\langle\omh^2\rangle - \num{0.975}\,\langle\omh\rangle^2 + \num{0.01}^2} .
+\label{eq:polarita}
+\end{equation}
+Se $b > \phm/2$ l'angolo è giusto; se $b < -\phm/2$ si aggiunge $\pi$ a $\hat\theta$ e si cambia segno a $\sigma$, così la tensione iniettata non ha salti. In mezzo si aspetta ancora, e dopo \SI{10}{rad} si ricomincia dallo stato~1. Quando si passa allo stato~3 il flusso parte dal valore atteso, $\phihs = \phm\,\ee^{\jj\hat\theta}$ e $\psihs = \phihs + l_q\,i^s$.
+
+Nella Fig.~\ref{fig:prima} l'iniezione trova in meno di \SI{0.1}{s} l'asse, ma dalla parte del sud, $\delta = \SI{180}{\degree}$. Poi la corrente muove il rotore e dopo \SI{0.5}{s} dall'inizio l'angolo è corretto.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=1 by 2, vertical sep=0.35cm, xticklabels at=edge bottom, xlabels at=edge bottom},
+	frame, width=0.88\linewidth, height=4.5cm, xmin=0, xmax=600, xtick={0,100,...,600}, minor x tick num=1, xlabel={tempo [ms]}, table/x=t]
+\nextgroupplot[ymin=-30, ymax=240, ytick={0,90,180}, minor y tick num=2, ylabel={errore $\delta$ [\si{\degree}]}]
+	\addplot[ln, sqf, every={8}{1}, restrict x to domain=213:600] table[x=t, y expr={\thisrow{e} < -90 ? \thisrow{e} + 360 : \thisrow{e}}] {figures/cmp_first.dat};
+	\draw[lnt] (axis cs:213,-30) -- (axis cs:213,240) (axis cs:413,-30) -- (axis cs:413,240) (axis cs:501,-30) -- (axis cs:501,240);
+	\node[font=\footnotesize] at (axis cs:106,30) {ascolto}; \node[font=\footnotesize] at (axis cs:313,30) {asse};
+	\node[font=\footnotesize] at (axis cs:457,30) {polarità}; \node[font=\footnotesize] at (axis cs:551,60) {marcia};
+\nextgroupplot[ymin=-0.35, ymax=0.25, ytick={-0.2,0,0.2}, minor y tick num=1, ylabel={velocità [pu]}, legend pos=south west]
+	\addplot[ln] table[y=w] {figures/cmp_first.dat}; \addlegendentry{vera}
+	\addplot[only marks, circo, every={8}{5}] table[y=wh] {figures/cmp_first.dat}; \addlegendentry{$\omh$}
+	\draw[lnt] (axis cs:213,-0.35) -- (axis cs:213,0.25) (axis cs:413,-0.35) -- (axis cs:413,0.25) (axis cs:501,-0.35) -- (axis cs:501,0.25);
+\end{groupplot}
+\end{tikzpicture}
+\caption{Ricerca dell'asse e della polarità (Python). Versione 2, IGBT, macchina da sola, rotore a \SI{120}{\degree}. In ascolto, a rotore fermo, l'angolo non è ancora definito.}
+\label{fig:prima}
+\end{figure}
+
+\subsection{Ampiezza, rumore e limiti}
+\label{sec:hflimiti}
+
+La Tab.~\ref{tab:hf} dà i valori usati. Il segnale per grado è più piccolo del passo di acquisizione, \SI{\val{lsb}}{A} con 12 bit: si misura perché il rumore distribuisce la corrente su più livelli e le medie durano un periodo intero.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Iniezione: ampiezza e frequenza, campioni per periodo, corrente \eqref{eq:hfampiezza}, rumore efficace di $\delta_h$ e dell'angolo stimato a rotore fermo, con \SI{0.3}{\percent} di rumore di corrente e la risoluzione di 12 bit (Python). Il SiC a \SI{1}{kHz} è un'alternativa: le altre prove usano \SI{500}{Hz}.}
+\label{tab:hf}
+\begin{tabular}{@{}llrrrrrrrr@{}}
+\toprule
+ & & & & & & $I_{hq}$ & \multicolumn{3}{c}{rumore [\si{\degree}]} \\
+\cmidrule(l){8-10}
+Vers. & Inverter & $U_h$ [V] & $1/T_h$ [Hz] & $N$ & $I_{hd}$ [A] & [A/\si{\degree}] & $\delta_h$ & angolo, \eqref{eq:hfrumore} & simulato \\
+\midrule
+\rows{table_hf}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\begin{axis}[frame, width=0.66\linewidth, height=6.2cm, xmin=-90, xmax=90, xtick={-90,-45,0,45,90}, minor x tick num=2, xlabel={errore vero $\delta$ [\si{\degree}]},
+	ymin=-35, ymax=35, ytick={-30,-15,0,15,30}, minor y tick num=2, ylabel={errore misurato $\delta_h$ [\si{\degree}]}, legend pos=north west]
+	\addplot[ln, forget plot] table[x=d, y=a] {figures/hfline.dat}; \addplot[ln, forget plot] table[x=d, y=b] {figures/hfline.dat};
+	\addplot[only marks, circo] table[x=d, y=a] {figures/hfcurve.dat}; \addlegendentry{versione 1}
+	\addplot[only marks, sqf] table[x=d, y=b] {figures/hfcurve.dat}; \addlegendentry{versione 2}
+\end{axis}
+\end{tikzpicture}
+\caption{Misura dell'iniezione a rotore bloccato: linee, formula \eqref{eq:hfangolo} con il limite di \SI{0.5}{rad}; simboli, simulazione del segnale campionato e della demodulazione (Python).}
+\label{fig:hfcurva}
+\end{figure}
+
+\textbf{Rumore dell'angolo.} Il rumore di corrente è bianco e passa in $\delta_h$ attraverso la \eqref{eq:demod}. Il PLL con due radici in $\omega_{As}$ ne lascia passare una banda di $\tfrac58\,\omega_{As}$ hertz. Sull'angolo resta il valore efficace
+\begin{equation}
+\delta_n = \frac{l_q}{l_q - l_d}\,\frac{i_n}{I_{hd}}\,\sqrt{\tfrac52\,\omega_{As}\,T},
+\label{eq:hfrumore}
+\end{equation}
+dove $i_n$ è il rumore efficace della corrente su ciascun asse, risoluzione compresa. In dieci secondi il massimo è circa 4 volte $\delta_n$. Vale per i due osservatori, che hanno lo stesso anello.
+
+\textbf{Frequenza con il SiC.} $I_{hd}$ è proporzionale a $U_h\,T_h$: a pari tensione il rumore cresce come $\sqrt T/T_h$. Con il SiC si campiona \num{2.5} volte più spesso, quindi a \SI{500}{Hz} l'angolo è meno rumoroso che con l'IGBT; a \SI{1}{kHz} lo è di più, perché la corrente iniettata è la metà. Nelle partenze con la turbina, con la corrente al limite, l'errore massimo è \SI{\val{hfsa}}{\degree} con l'IGBT, \SI{\val{hfsc}}{\degree} con il SiC a \SI{500}{Hz} e \SI{\val{hfsb}}{\degree} a \SI{1}{kHz} (Python, mediana di 32 prove). A \SI{1}{kHz} senza l'errore del tempo morto resta \SI{\val{hfsd}}{\degree}, senza rumore scende a \SI{\val{hfse}}{\degree}: conta il rumore. La replica in C del modello \code{inv\_psm\_sensorless} (PR~48, commit \code{b4acc81}) dà lo stesso risultato: da fermo \SIrange{1.9}{2.3}{\degree} a \SI{500}{Hz} e \SIrange{4.0}{4.7}{\degree} a \SI{1}{kHz}. Per questo anche con il SiC si inietta a \SI{500}{Hz}. Il margine del SiC serve quindi alla precisione; l'anello di corrente, finché l'iniezione è accesa, resta lento come con l'IGBT.
+
+I limiti del metodo sono tre.
+\begin{itemize}
+\item \textbf{Salienza.} L'errore massimo delle partenze sale da \SI{\val{lsangl}}{\degree} a \SI{\val{lsata}}{\degree} con $L_d/L_q = \num{0.85}$ e a \SI{\val{lsatb}}{\degree} con \num{0.95}: lì il segnale non basta più.
+\item \textbf{Rotore libero.} Per la polarità l'albero si muove di \SI{\val{lsmovel}}{\degree} al più. Con il freno inserito serve un metodo basato sulla saturazione, come quelli ricordati in \cite{andreescu2008}.
+\item \textbf{Saturazione.} Le induttanze qui sono costanti. In una macchina vera la saturazione incrociata sposta l'asse trovato dall'iniezione in funzione del carico.
+\end{itemize}
+
+\subsection{Uso con l'osservatore di Cignali}
+\label{sec:hfcignali}
+
+Demodulazione, stati della partenza, peso e soglie sono gli stessi. La misura $\delta_h$ entra nell'anello di allineamento invece che nel PLL, con $k_{As} = 2\,\omega_{As}$ e $k_{Ais} = \omega_{As}^2$ (Sez.~\ref{sec:cigpartenza}). Il peso segue $\omh + x_0/p$, che qui ha il ruolo della velocità del PLL.
+
+% =====================================================================================================
+\section{Il controllo e l'osservatore di Cignali}
+\label{sec:cignali}
+
+Questo capitolo riscrive, con i simboli della nota, il controllo di coppia e l'osservatore della tesi \cite{cignali2013}: serve a leggere il confronto senza aprire altri documenti. I numeri come (2.40) o (B.2) sono quelli delle equazioni della tesi. Quello che la tesi non contiene è dichiarato.
+
+\subsection{Controllo di coppia}
+\label{sec:cigcontrollo}
+
+Nella tesi l'osservatore è il nucleo di un controllo di coppia orientato sul riferimento $dq$ stimato (p.~30). Dal riferimento di coppia $T^*$ si passa ai riferimenti di corrente (App.~B della tesi). Le curve di partenza sono coppia costante, tensione massima e corrente massima, (B.1) con $\Rs = 0$:
+\begin{equation}
+T = \tfrac32\,p\left[\phm\,i_q + (L_d - L_q)\,i_d\,i_q\right], \qquad
+\left(L_d\,i_d + \phm\right)^2 + \left(L_q\,i_q\right)^2 \le \left(\frac{U_{max}}{\omel}\right)^{\!2}, \qquad |i| \le I_{max} .
+\label{eq:luoghi}
+\end{equation}
+Da queste si ricavano i tre luoghi di lavoro: massima coppia per ampere (MTPA), deflussaggio (FW) e massima coppia per volt (MTPV), (B.2)--(B.4):
+\begin{equation}
+\begin{aligned}
+i_{d,MTPA} &= \frac{\phm}{2\,(L_q - L_d)} - \sqrt{\left[\frac{\phm}{2\,(L_q - L_d)}\right]^2 + i_q^2}, \\
+i_{d,FW} &= -\frac{\phm}{L_d} + \frac1{L_d}\sqrt{\left(\frac{U_{max}}{\omel}\right)^{\!2} - (L_q\,i_q)^2}, \\
+i_{d,MTPV} &= -\frac{\phm}{L_d} + \frac1{L_d}\left[\rho - \sqrt{\rho^2 + (L_q\,i_q)^2}\,\right], \qquad \rho = \frac{L_q\,\phm}{2\,(L_q - L_d)} .
+\end{aligned}
+\label{eq:mtpafw}
+\end{equation}
+La seconda e la terza sono scritte nella forma corretta, diversa da quella stampata (Appendice~\ref{app:correzioni}). La scelta fra i tre luoghi è posta come un solo problema di minimo, (B.5):
+\begin{equation}
+\min_{i_d,\,i_q}\;\left[\eta\,|T - T^*| + (1 - \eta)\,\phm\,|i|\right] \quad\text{con}\quad T \le T^*,\;\; I_{Dmin} \le i_d \le 0,\;\; |i| \le I_{max},\;\; |u| \le U_{max} .
+\label{eq:minimo}
+\end{equation}
+Il peso $\eta$ sposta la preferenza dalla coppia ($\eta \to 1$) alla corrente più bassa ($\eta \to 0$); $I_{Dmin}$ protegge i magneti.
+
+La MTPV esiste solo se $\phm/L_d < I_{max}$: qui $\phm/L_d$ vale \SI{3.1}{\pu} contro \SI{1.35}{\pu} di corrente, quindi non esiste. Fino alla velocità nominale la tensione basta e si lavora sempre in MTPA; la \eqref{eq:mtpa} è la (B.2) scritta con l'ampiezza $i_s$. La tesi non scrive i regolatori di corrente e di velocità. Nelle prove sono quelli della Sez.~\ref{sec:regolatori}, uguali per i due osservatori.
+
+\subsection{Osservatore di corrente, flusso e velocità}
+\label{sec:osservatore}
+
+Nel riferimento dell'osservatore, che ruota a velocità $\omz$ con angolo $\hat\theta$, la macchina con una sola induttanza $\Ls$ è, (2.2):
+\begin{equation}
+\begin{aligned}
+\psi &= \Ls\,i + \varphi, \qquad \varphi = \phm\,\ee^{\jj\delta}, \qquad \delta = \theta - \hat\theta, \\
+\dpt{\psi} &= -\Rs\,i - \jj\omz\,\psi + u, \qquad
+\Ls\,\dpt{i} = -\Rs\,i - \jj(\omz - p\,\omega)\Ls\,i - \jj p\,\omega\,\psi + u .
+\end{aligned}
+\label{eq:modello}
+\end{equation}
+L'osservatore copia le due equazioni, con la velocità stimata al posto di quella vera, e aggiunge le correzioni, (2.4) e (2.40):
+\begin{align}
+\Ls\,\dpt{\ih} &= -\Rs\,\ih - \jj(\omz - p\,\omh)\Ls\,i - \jj p\,\omh\,\psih + u + \eta,
+\label{eq:ih}\\
+\dpt{\psih} &= -\Rs\,i - \jj\omz\,\psih + u + \xi,
+\label{eq:psih}\\
+\dpt{\chih} &= -\jj\omz\,\chih + \jj k_i\,\ie,
+\label{eq:chih}\\
+\dpt{\omh} &= \frac1\gamma\Im\!\left(\phih\,\overline{\ie}\right) = \frac1\gamma\left(\phih_q\,\ie_d - \phih_d\,\ie_q\right), \qquad \phih = \psih - \Ls\,i,
+\label{eq:omh}\\
+\eta &= k_p\,\ie - \jj p\,\chih, \qquad \xi = -\kpsi\,(\psih - \psi^*), \qquad \psi^* = \phm + \Ls\,i .
+\label{eq:eta}
+\end{align}
+Nella tesi $\gamma$ moltiplica invece di dividere, e $\psi^*$ contiene i riferimenti di corrente: con un anello di corrente veloce la corrente misurata è equivalente.
+
+Il punto di partenza è che il flusso $\psih$ è l'integrale di una tensione nota: la sua derivata è giusta, il valore iniziale no. L'errore $\psie$ è quindi, nel riferimento stazionario, una costante ignota. Anche $\chi = \omega\,\psie$, (2.8), è una costante, e $\chih$ ne è la stima: la \eqref{eq:chih} è l'equazione di una costante vista dal riferimento che ruota, corretta con l'errore di corrente. La velocità si stima con la stessa idea, dall'errore di corrente moltiplicato per il flusso \eqref{eq:omh}: è la tecnica degli osservatori adattativi.
+
+Quando la stima converge, $\chih \to \omega\,\psie$ e il flusso corretto
+\begin{equation}
+\bar\psi = \psih + \frac{\chih}{\omh}, \qquad \hat\varepsilon = \omh\left(\bar\psi - \Ls\,i\right) = \omh\,\phih + \chih
+\label{eq:eps}
+\end{equation}
+coincide con quello vero: sono la (2.22) e la (2.23). La grandezza $\hat\varepsilon$ è proporzionale alla back-EMF e non richiede la divisione per $\omh$, che a bassa velocità amplifica i disturbi.
+
+\textbf{Correzione del flusso.} Con $\kpsi = 0$ il flusso è un integratore puro e un offset lo fa derivare. Il termine $\xi$, (2.39), lo trasforma in un filtro passa-basso che tende al flusso atteso $\psi^*$, quello con il magnete sull'asse $d$. È lo stesso termine che nella library ha guadagno $\kf$, con $\kpsi = \kf\,\wb$.
+
+\subsection{Allineamento}
+\label{sec:allineamento}
+
+Un regolatore PI porta il riferimento sul magnete, (2.41)--(2.45):
+\begin{equation}
+\hat\delta = \arg\!\left[\sgn(\omh)\,\hat\varepsilon\right], \qquad
+\dpt{\hat\theta} = \omz = p\,\omh + \kA\,\hat\delta + x_0, \qquad \dpt{x_0} = \kAi\,\hat\delta .
+\label{eq:delta}
+\end{equation}
+Il segno di $\omh$ serve perché la back-EMF si inverte con la velocità. L'integratore $x_0$ assorbe l'errore di $\omh$ (p.~24 della tesi): a regime il riferimento ruota con il rotore e $p\,\omh + x_0 = p\,\omega$. Conviene quindi dare al regolatore
+\begin{equation}
+\omega_f = \omh + \frac{x_0}p,
+\label{eq:omf}
+\end{equation}
+che a regime è esatta anche quando $\omh$ non lo è. La tesi lo nota ma non usa $x_0$ nella velocità.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[>={Stealth[length=5pt]}, font=\footnotesize, line width=0.6pt,
+  blk/.style={draw, minimum height=9mm, minimum width=14mm, inner sep=3pt, align=center},
+  sum/.style={draw, circle, minimum size=4mm, inner sep=0pt}, sgn/.style={font=\scriptsize, inner sep=1.5pt}]
+\node[blk] (rot) at (0,0) {$\ee^{-\jj\hat\theta}$};
+\node[blk] (flux) at (3.0,0) {flusso $\psih$\\\eqref{eq:psih}};
+\node[blk] (cur) at (6.1,0) {corrente $\ih$\\\eqref{eq:ih}};
+\node[sum] (se) at (8.3,0) {};
+\node[blk] (spd) at (10.9,0.85) {velocità $\omh$\\\eqref{eq:omh}};
+\node[blk] (chi) at (10.9,-0.85) {stima $\chih$\\\eqref{eq:chih}};
+\node[blk] (ang) at (14.3,0) {angolo $\hat\delta$\\\eqref{eq:delta}};
+\node[blk, minimum width=10mm] (sel) at (14.3,-3.0) {peso $c$};
+\node[blk] (start) at (14.3,-4.7) {iniezione $\delta_h$\\\eqref{eq:demod}};
+\node[blk] (pi) at (10.4,-3.0) {PI di allineamento\\$\kA$, $\kAi$};
+\node[sum] (sw) at (6.9,-3.0) {};
+\node[blk, minimum width=10mm] (int) at (4.1,-3.0) {$\displaystyle\int$};
+\draw[->] (-1.7,0.25) node[above, xshift=3mm]{$u^s$} -- (rot.west |- 0,0.25);
+\draw[->] (-1.7,-0.25) node[below, xshift=3mm]{$i^s$} -- (rot.west |- 0,-0.25);
+\draw[->] (rot) -- node[above]{$u,\,i$} (flux);
+\draw[->] (flux) -- node[above]{$\psih$} (cur);
+\draw[->] (cur) -- node[above, pos=0.45]{$\ih$} (se);
+\node[sgn, anchor=south east] at (se.west) {$-$};
+\fill (1.35,0) circle (1.3pt);
+\draw[->] (1.35,0) -- (1.35,-1.25) -| node[pos=0.25, below]{$i$} (se.south);
+\draw (se.east) -- node[above, pos=0.55]{$\ie$} (9.25,0);
+\fill (9.25,0) circle (1.3pt);
+\draw[->] (9.25,0) |- (spd.west);
+\draw[->] (9.25,0) |- (chi.west);
+\draw[->] (spd.east) -- node[above, pos=0.35]{$\omh$} (12.7,0.85) |- (ang.west |- 0,0.2);
+\draw[->] (chi.east) -- node[below, pos=0.35]{$\chih$} (12.7,-0.85) |- (ang.west |- 0,-0.2);
+\fill (4.35,0) circle (1.3pt);
+\draw[->] (4.35,0) -- (4.35,1.9) -| node[pos=0.25, above]{$\phih = \psih - \Ls\,i$} (ang.north);
+\fill (10.9,1.9) circle (1.3pt);
+\draw[->] (10.9,1.9) -- (spd.north);
+\draw[->] (ang) -- node[right]{$\hat\delta$} (sel);
+\draw[->] (start) -- node[right]{$\delta_h$} (sel);
+\draw[->] (sel) -- (pi);
+\draw[->] (pi) -- (sw);
+\draw[->] (6.9,-2.0) node[above]{$p\,\omh$} -- (sw);
+\draw[->] (sw) -- node[above]{$\omz$} (int);
+\draw[->] (int.west) -- node[above]{$\hat\theta$} (0,-3.0) -- (rot.south);
+\draw[->] (pi.south) -- (10.4,-4.2) node[below]{$\omega_f = \omh + x_0/p$};
+\end{tikzpicture}
+\caption{Struttura dell'osservatore di Cignali, con l'aggiunta dell'iniezione e del peso $c$. I blocchi della riga superiore lavorano nel riferimento $dq$ che ruota a $\omz$. I ritorni di $\omh$ e $\chih$ nell'equazione di corrente non sono disegnati.}
+\label{fig:schema}
+\end{figure}
+
+\subsection{Taratura}
+\label{sec:cigtaratura}
+
+Con $r = \Rs + k_p$, quattro pulsazioni descrivono i quattro anelli: corrente, $\chih$, velocità, allineamento:
+\begin{equation}
+\omi = \frac r\Ls, \qquad \omx = \frac{p\,k_i}r, \qquad \omg = \frac{p\,\phm^2}{\gamma\,r}, \qquad \kA = 2\,\zeta\,\omega_A, \quad \kAi = \omega_A^2 .
+\label{eq:bande}
+\end{equation}
+La tesi, (2.47)--(2.56), sceglie prima $\omi$; poi $k_i$ da un polo lento, 50--100 volte più basso; poi $\gamma$ dalla pulsazione naturale di corrente e velocità, che è $\sqrt{\omi\,\omg}$; infine $\omega_A$ fra 1 e \SI{20}{rad/s} con $\zeta$ fra \num{0.7} e 1, e $\kpsi$ dieci volte più piccolo della minima pulsazione elettrica. Alla regola per $k_i$, (2.51), manca il fattore $p$: l'anello di $\chih$ risulta $p$ volte più veloce del previsto. Con i guadagni della tesi $\omx$ è \SI{\val{thwx}}{rad/s}.
+
+Qui si fissano direttamente le pulsazioni e i guadagni seguono dalla \eqref{eq:bande}: $\omi = 2\pi\cdot\SI{100}{rad/s}$, $\omx = \SI{30}{rad/s}$, $\omg = \SI{60}{rad/s}$, $\omega_A = \SI{10}{rad/s}$, $\zeta = 1$ e $\kpsi = \SI{0.2}{\pu}$, lo stesso valore di $\kf$. Per il confronto dei transitori c'è una seconda taratura, con $\omg = \SI{120}{rad/s}$ e $\omega_A = \SI{60}{rad/s}$ (Tab.~\ref{tab:guadagni}).
+
+\subsection{Perché la velocità stimata sbaglia}
+\label{sec:cigvelocita}
+
+A regime la \eqref{eq:chih} dà $k_i\,\ie = \omel\,\chih$ e la \eqref{eq:omh} dà $\ie$ parallelo a $\phih$, che l'allineamento tiene reale. Sottraendo l'equazione di corrente dell'osservatore da quella della macchina, e usando quella di flusso per eliminare l'errore di tensione, resta
+\begin{equation}
+r\,\ie = \xi - \jj p\left(\ome\,\phih - \chih\right) \quad\Rightarrow\quad \ome = \frac{\omx}{p\,\omel}\,\frac{\xi}{\phih} .
+\label{eq:omerr}
+\end{equation}
+La correzione $\xi$ è nulla solo se il flusso stimato ha l'ampiezza attesa. Con un errore di $\phm$, di $\Rs$ o del tempo morto non lo è, perché $\xi = \kpsi\,(\hat\varphi_a - \varphi_a - d_q/\omel)$, dove $\hat\varphi_a$ è il flusso atteso e $d$ l'errore di tensione \eqref{eq:d}, in volt. L'errore relativo è quindi
+\begin{equation}
+\frac{\omh - \omega}\omega = -\frac{\omx\,\kpsi}{\omel^2}\;\frac{\hat\varphi_a - \varphi_a - d_q/\omel}{\hat\varphi_a} .
+\label{eq:errvel}
+\end{equation}
+Cresce con i due guadagni e con l'inverso del quadrato della velocità. L'osservatore resta agganciato e l'angolo è quasi giusto: sbaglia solo $\omh$. Questa differenza è esattamente $x_0/p$, e la \eqref{eq:omf} la recupera.
+
+Il motivo è nella \eqref{eq:chih}. L'errore di flusso causato da $\xi$ ruota con il rotore, mentre $\chih$ è il modello di una costante ferma: per farlo ruotare serve un errore di corrente, e quindi un errore di velocità. Nella library il problema non si pone, perché la velocità è l'integrale dell'errore d'angolo.
+
+\subsection{Modifiche usate in questa nota}
+\label{sec:modifiche}
+
+\textbf{Termine $-\omh\,\xi$.} La legge esatta per $\chih$, (2.15), contiene $-\omega\,\xi$. La tesi lo toglie nella (2.16) perché $\omega$ non è nota. Ma $\omh$ è nota, e basta:
+\begin{equation}
+\dpt{\chih} = -\jj\omz\,\chih + \jj k_i\,\ie - m\,\omh\,\xi .
+\label{eq:chihc}
+\end{equation}
+Con $m = 1$ a regime $\ie = 0$ e $\ome = 0$ per qualunque errore di parametro, e l'errore d'angolo perde la parte che viene da $\kpsi$: è l'equivalente di \code{fb\_compensation}. Si distinguono quindi tre forme:
+\begin{itemize}
+\item \textbf{forma A}: angolo dal solo $\psih$, cioè $\hat\varepsilon = \omh\,\phih$; la tesi la cita come alternativa da accendere dopo il transitorio (p.~25--26);
+\item \textbf{forma B}: angolo dal flusso corretto \eqref{eq:eps}, $m = 0$; è quella della tesi;
+\item \textbf{forma C}: come B, con $m = 1$.
+\end{itemize}
+La forma C ha un prezzo: un offset di tensione produce in $\xi$ un'ondulazione alla frequenza elettrica, che entra in $\omh$ moltiplicata per la velocità. Con \SI{\val{offv}}{V} di offset alla velocità nominale $\omh$ ondula dello \SI{\val{offCcs}}{\percent} efficace, contro \SI{\val{offBcs}}{\percent} della forma B. Ad alta velocità però B è già ben smorzata. Si usa quindi la \textbf{forma C sfumata}: $m = 1$ fino a $|\omel| = \SI{0.2}{\pu}$, zero oltre \SI{0.4}{\pu}, lineare in mezzo.
+
+\textbf{Due induttanze.} Con $L_d \neq L_q$ si usa $L_d$ in tutta la riga $d$ e $L_q$ in tutta la riga $q$:
+\begin{equation}
+\begin{aligned}
+L_d\,\dpt{\ih_d} &= -\Rs\,\ih_d + (\omz - p\,\omh)L_d\,i_q + p\,\omh\,\psih_q + u_d + \eta_d, \\
+L_q\,\dpt{\ih_q} &= -\Rs\,\ih_q - (\omz - p\,\omh)L_q\,i_d - p\,\omh\,\psih_d + u_q + \eta_q, \\
+\dpt{\omh} &= \frac1\gamma\left[(\psih_q - L_d\,i_q)\,\ie_d - (\psih_d - L_q\,i_d)\,\ie_q\right], \qquad
+\psi^* = \phm + L_d\,i_d + \jj L_q\,i_q,
+\end{aligned}
+\label{eq:salienti}
+\end{equation}
+e l'angolo si prende dal flusso attivo, $\bar\psi - L_q\,i$. I guadagni sono quelli della \eqref{eq:bande} con $\Ls = L_q$. Con $L_d = L_q$ si torna alle equazioni della tesi.
+
+\subsection{Partenza}
+\label{sec:cigpartenza}
+
+Da fermo la tesi non dà un metodo. Qui l'errore d'angolo dell'iniezione entra nell'allineamento con il peso $c$ della \eqref{eq:peso}:
+\begin{equation}
+\begin{aligned}
+\omz &= p\,\omh + c\,\kA\,\hat\delta + (1-c)\,k_{As}\,\delta_h + x_0, \qquad \dpt{x_0} = c\,\kAi\,\hat\delta + (1-c)\,k_{Ais}\,\delta_h, \\
+\dpt{\chih} &= -\jj\omz\,\chih + c\left(\jj k_i\,\ie - m\,\omh\,\xi\right) - (1-c)\,\kpsi\,\chih .
+\end{aligned}
+\label{eq:partenza}
+\end{equation}
+Con $c = 0$ e l'asse $d$ sul magnete $\chih$ si scarica, $\psih$ resta sul flusso atteso e l'unica incognita è la velocità. Gli stati sono sempre gli stessi, quindi il passaggio non ha salti. L'alternativa senza iniezione, l'avviamento I-f, è nell'Appendice~\ref{app:if}.
+
+\subsection{I due osservatori uno accanto all'altro}
+\label{sec:corrispondenza}
+
+La Tab.~\ref{tab:corrispondenza} mette in corrispondenza i termini. I due osservatori integrano la stessa tensione e correggono il flusso nello stesso modo. Differiscono in due punti: come si ottiene la velocità e che cosa si fa dell'errore costante del flusso.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Corrispondenza fra i due osservatori.}
+\label{tab:corrispondenza}
+\begin{tabular}{@{}R{3.4cm}R{6.1cm}R{6.5cm}@{}}
+\toprule
+\textbf{Voce} & \textbf{Library} & \textbf{Cignali} \\
+\midrule
+Riferimento & stazionario & ruota con $\hat\theta$ \\
+Stati reali & 4, più il filtro della velocità: $\psihs$, $\hat\theta$, $\omh$ & 9: $\ih$, $\psih$, $\chih$, $\omh$, $\hat\theta$, $x_0$ \\
+Correzione del flusso & $\kf$ & $\kpsi = \kf\,\wb$, stesso termine \\
+Errore costante del flusso & non stimato; $\kl$ lo smorza & stimato da $\chih$ \\
+Angolo & $\arg\phihs$ & $\arg\!\left[\sgn(\omh)\,(\omh\,\phih + \chih)\right]$ \\
+Velocità & integrale dell'errore d'angolo & integrale di $\Im(\phih\,\overline{\ie})$, più $x_0/p$ \\
+Errore che entra da $\kf$ & tolto da $\delta_f$ (\code{fb\_compensation}) & tolto da $-\omh\,\xi$ (forma C) \\
+$L_d \neq L_q$ & flusso attivo e termine in $\kappa$ & \eqref{eq:salienti} \\
+Guadagni da scegliere & 3: $\kf$, $\Kt$, $\Kom$ & 6: $k_p$, $k_i$, $\gamma$, $\kpsi$, $\kA$, $\kAi$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================================================
+\section{Verifica della stabilità dell'osservatore di Cignali}
+\label{sec:verifica}
+
+\subsection{Quale metodo}
+\label{sec:metodi}
+
+L'osservatore è non lineare e, visto dal riferimento stazionario, tempo variante: contiene il prodotto della velocità stimata per il flusso, che ruota. Nessun metodo basta da solo (Tab.~\ref{tab:metodi}). I primi due servono per la struttura dell'osservatore, gli altri due per l'anello completo, con $\kpsi$ e l'allineamento, che sono fuori dalla prova: con $\kpsi > 0$ la derivata della funzione di Lyapunov non ha più un segno definito, come avverte la tesi (p.~22).
+
+\begin{table}[!htb]
+\centering\small
+\caption{Metodi di verifica applicabili.}
+\label{tab:metodi}
+\begin{tabular}{@{}R{4.3cm}R{5.9cm}R{5.7cm}@{}}
+\toprule
+\textbf{Metodo} & \textbf{Che cosa dimostra} & \textbf{Limite} \\
+\midrule
+Lyapunov e lemma di Barbalat \cite{khalil2002} & errore di corrente a zero, gli altri limitati, per ogni condizione iniziale & $\dot V$ è solo semidefinita: nulla sulla convergenza di flusso e velocità \\ \addlinespace[3pt]
+Eccitazione persistente \cite{morgan1977, anderson1977, narendra1989} & convergenza esponenziale di tutte le stime & richiede $\kpsi = 0$ e velocità costante \\ \addlinespace[3pt]
+Autovalori del sistema dell'errore linearizzato & stabilità esponenziale locale, rapidità, limiti dei guadagni & solo per errori piccoli \\ \addlinespace[3pt]
+Simulazioni da una griglia di condizioni iniziali & ampiezza pratica della regione di attrazione & non è una dimostrazione \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Sistema dell'errore}
+\label{sec:errore}
+
+Con $\chie = \omega\,\psie - \chih$ e $r = \Rs + k_p$, sottraendo le equazioni dell'osservatore da quelle della macchina \eqref{eq:modello} si ottiene la (2.18) della tesi, più il termine in $m$:
+\begin{equation}
+\begin{aligned}
+\Ls\,\dpt{\ie} &= -r\,\ie - \jj p\left(\ome\,\phih + \chie\right), &
+\dpt{\chie} &= -\jj\omz\,\chie - \jj k_i\,\ie - (\omega - m\,\omh)\,\xi + \dot\omega\,\psie, \\
+\dpt{\ome} &= -\frac1\gamma\Im\!\left(\phih\,\overline{\ie}\right) + \dot\omega, &
+\dpt{\psie} &= -\jj\omz\,\psie - \xi .
+\end{aligned}
+\label{eq:err}
+\end{equation}
+
+\subsection{Passo 1: Lyapunov e Barbalat}
+\label{sec:passo1}
+
+La funzione candidata è la (2.19), senza i termini in $\chi$ che qui non servono:
+\begin{equation}
+V = \frac12\left(\Ls\,|\ie|^2 + \frac{p}{k_i}\,|\chie|^2 + p\,\gamma\,\ome^2\right).
+\label{eq:V}
+\end{equation}
+Il fattore $p$ davanti a $\gamma\,\ome^2$ manca nella (2.19): senza, i termini misti non si cancellano. Derivando lungo le \eqref{eq:err}, i prodotti $\ie\,\ome$ e $\ie\,\chie$ si elidono e resta
+\begin{equation}
+\dot V = -r\,|\ie|^2 - \frac{p}{k_i}\Re\!\left[\overline{\chie}\,(\omega - m\,\omh)\,\xi\right] + \dot\omega\left[\frac{p}{k_i}\Re\!\left(\overline{\chie}\,\psie\right) + p\,\gamma\,\ome\right].
+\label{eq:Vdot}
+\end{equation}
+Con $\kpsi = 0$ e velocità costante $\dot V = -r\,|\ie|^2 \le 0$, la (2.21). $V$ non può crescere, quindi $\ie$, $\chie$ e $\ome$ restano limitati; $|\psie|$ è costante, quindi anche $\phih$ è limitato. Allora $\dot{\ie}$ è limitata e $\ie$ è a quadrato integrabile: il lemma di Barbalat \cite{khalil2002}, per cui una funzione uniformemente continua con integrale finito tende a zero, dà $\ie \to 0$.
+
+L'identità \eqref{eq:Vdot} è anche la prova più semplice da fare su un codice. Calcolata su \num{2000} stati casuali torna a meno di \num{e-15}. Se nella \eqref{eq:omh} si sbaglia il segno, $V$ cresce di \num{\val{xgrow}} volte in \SI{0.12}{s} (Fig.~\ref{fig:lyapunov}a).
+
+\subsection{Passo 2: eccitazione persistente}
+\label{sec:passo2}
+
+Il passo 1 non dice nulla su $\ome$ e $\chie$. Con $\ie \to 0$ anche $\ome\,\phih + \chie \to 0$: le due stime potrebbero compensarsi. Nel riferimento stazionario $\chie^s$ e $\ome$ sono costanti, mentre $\phih^s = \varphi^s - \psie^s$ ruota con il rotore attorno a un punto fisso. La somma può restare nulla solo se $\ome = 0$ e $\chie^s = 0$.
+
+L'argomento diventa quantitativo scrivendo l'errore di corrente come uscita di un regressore, $\Ls\,\dot{\ie}^s = -r\,\ie^s - \jj p\,[\phih^s \;\; 1]\,[\ome \;\; \chie^s]^T$. La convergenza è esponenziale se e solo se su una finestra di durata $T_w$ la varianza di $\phih^s$ ha un minimo positivo \cite{morgan1977, anderson1977}. Per un flusso che ruota a $\omel$
+\begin{equation}
+\frac1{T_w}\int_t^{t+T_w}\!|\phih^s|^2\,\dif\tau - \left|\frac1{T_w}\int_t^{t+T_w}\!\phih^s\,\dif\tau\right|^2
+= \phm^2\left[1 - \left(\frac{\sin(\omel T_w/2)}{\omel T_w/2}\right)^{\!2}\right] \approx \phm^2\,\frac{(\omel T_w)^2}{12} ,
+\label{eq:pe}
+\end{equation}
+e non dipende dall'errore iniziale $\psie^s$. Ne segue il risultato cercato.
+
+\textbf{Proposizione.} \emph{Con $\kpsi = 0$, parametri esatti e velocità costante con $|\omel| \ge \omega_{min} > 0$, gli errori $\ie$, $\chie$ e $\ome$ tendono a zero esponenzialmente da qualunque condizione iniziale, con una rapidità che dipende da $\omega_{min}$, dai guadagni e da $|\psie(0)|$; il flusso corretto \eqref{eq:eps} tende a quello vero.}
+
+È il contenuto della Proposizione~1 di \cite{tilli2014} e della Sez.~2.1.1 della tesi. La \eqref{eq:pe} aggiunge una misura: a bassa velocità l'eccitazione cade con il quadrato della velocità, e a velocità nulla non c'è.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.8cm}, frame, width=0.488\linewidth, height=6.4cm]
+\nextgroupplot[title={(a) $\kpsi = 0$}, xmin=0, xmax=0.8, xtick={0,0.2,...,0.8}, minor x tick num=1, xlabel={tempo [s]},
+	ymode=log, ymin=1e-8, ymax=1e4, ytick={1e-8,1e-6,1e-4,1e-2,1,1e2,1e4}, ylabel={$V/V(0)$},
+	legend style={at={(0.03,0.03)}, anchor=south west}]
+	\addplot[ln, circf, every={28}{1}] table[x=t, y=v] {figures/lyap_a.dat}; \addlegendentry{\SI{1}{\pu}}
+	\addplot[ln, sqo, every={45}{20}] table[x=t, y=v] {figures/lyap_b.dat}; \addlegendentry{\SI{0.3}{\pu}}
+	\addplot[ln, trif, every={80}{40}] table[x=t, y=v] {figures/lyap_c.dat}; \addlegendentry{\SI{0.1}{\pu}}
+	\addplot[lnd, cross, every={28}{14}] table[x=t, y=v] {figures/lyap_x.dat}; \addlegendentry{segno sbagliato}
+\nextgroupplot[title={(b) \SI{1}{\pu}, $\kpsi = 0$}, xmin=0, xmax=0.8, xtick={0,0.2,...,0.8}, minor x tick num=1, xlabel={tempo [s]},
+	ymin=-60, ymax=100, ytick={-60,-30,0,30,60,90}, minor y tick num=2, ylabel={errore d'angolo [\si{\degree}]}, legend pos=north east]
+	\addplot[ln, circo, every={3}{1}] table[x=t, y=f] {figures/angle.dat}; \addlegendentry{da $\psih$}
+	\addplot[ln, sqf, every={9}{5}] table[x=t, y=e] {figures/angle.dat}; \addlegendentry{da $\psih + \chih/\omh$}
+\end{groupplot}
+\end{tikzpicture}
+\caption{Osservatore con $\kpsi = 0$ (Python). (a)~Funzione di Lyapunov a tre velocità e con il segno sbagliato della legge di velocità. (b)~Angolo del flusso: quello ricavato da $\psih$ oscilla senza smorzarsi, quello corretto converge.}
+\label{fig:lyapunov}
+\end{figure}
+
+\subsection{Passo 3: autovalori dell'anello completo}
+\label{sec:passo3}
+
+Nel riferimento del rotore, con velocità costante, il sistema linearizzato ha coefficienti costanti e nove stati reali: $\ie$, $\chie$, $\ome$, $\psie$, $\delta$ e $x_0$. Il risultato dipende da dove si prende l'angolo e da come $\xi$ entra in $\chih$, cioè dalla forma (Sez.~\ref{sec:modifiche}).
+
+\textbf{Forma C.} Il polinomio caratteristico si fattorizza in tre anelli in cascata, che si tarano separatamente:
+\begin{equation}
+P(s) = P_5(s)\,\left(s^2 + \kA\,s + \kAi\right)\left[(s + \kpsi)^2 + \omel^2\right],
+\label{eq:fattori}
+\end{equation}
+dove $P_5$ è quello dell'osservatore con $\kpsi = 0$. Con $N(s) = s\,(s + \omi) + \omi\omx$
+\begin{equation}
+P_5(s) = s\left[N^2(s) + \omel^2\,(s + \omi)^2\right] + \omi\omg\left[s\,N(s) + \omel^2\,(s + \omi)\right].
+\label{eq:quintica}
+\end{equation}
+Ciascun fattore è stabile per qualunque guadagno positivo se $\omel \neq 0$. A bassa velocità il polo più lento è
+\begin{equation}
+\lambda \approx \frac{\omel^2\,\omg}{\omx\,(\omx + \omg)} .
+\label{eq:lenta}
+\end{equation}
+Conta $\omel$ in \si{rad/s}, non in per unit: una macchina lenta come questa è il caso peggiore. L'equilibrio è uno solo se $\kpsi \le 2\,\omx$, qui \SI{\val{uni}}{\pu}.
+
+\textbf{Forma A.} A bassa velocità è instabile se
+\begin{equation}
+\kpsi > \frac12\left[\frac{\kAi}{\omx} + \sqrt{\left(\frac{\kAi}{\omx}\right)^{\!2} + 4\,\kAi\left(1 + \frac{\omx}{\omg}\right)}\,\right] = \SI{\val{klowpu}}{\pu} .
+\label{eq:limiteA}
+\end{equation}
+Con $\kpsi = \SI{0.2}{\pu}$ lo è sotto \SI{\val{wlim}}{\pu} di velocità. Anche \code{bemf\_obsv} prende l'angolo dal flusso non corretto, ma ricava la velocità dall'angolo: il limite non lo riguarda.
+
+\textbf{Forma B.} È stabile con i guadagni nominali, ma a bassa velocità la rapidità \eqref{eq:lenta} si riduce del fattore $\omel^2/(\omel^2 + \kpsi^2)$: a \SI{0.05}{\pu} impiega \SI{\val{tb5}}{s} a ridurre l'errore al \SI{5}{\percent}, contro \SI{\val{tc5}}{s} della forma C. Con $\kpsi$ grande diventa instabile a velocità intermedie (Fig.~\ref{fig:forme}).
+
+\textbf{Forma C sfumata.} Sopra \SI{0.2}{\pu}, dove il termine si riduce, resta un limite: il più basso è $\kpsi = \SI{\val{limD}}{\pu}$ a \SI{\val{limDw}}{\pu} di velocità, quasi quattro volte il valore usato.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.8cm}, frame, width=0.488\linewidth, height=6.6cm,
+	xmode=log, ymode=log, xmin=0.02, xmax=1, xtick={0.02,0.05,0.1,0.2,0.5,1}, xticklabels={0{,}02,0{,}05,0{,}1,0{,}2,0{,}5,1}, xlabel={velocità [pu]}]
+\nextgroupplot[title={(a)}, ymin=0.001, ymax=100, ylabel={rapidità $\lambda$ [\si{s^{-1}}]}, legend pos=south east]
+	\addplot[ln, circf, every={5}{1}] table[y=e] {figures/versions.dat}; \addlegendentry{C, \SI{0.2}{\pu}}
+	\addplot[ln, sqo, every={5}{2}] table[y=b] {figures/versions.dat}; \addlegendentry{B, \SI{0.05}{\pu}}
+	\addplot[ln, sqf, every={5}{4}] table[y=c] {figures/versions.dat}; \addlegendentry{B, \SI{0.2}{\pu}}
+	\addplot[ln, trio, every={5}{3}] table[y=a] {figures/versions.dat}; \addlegendentry{A, \SI{0.2}{\pu}}
+\nextgroupplot[title={(b)}, ymin=0.05, ymax=10, ytick={0.1,1,10}, yticklabels={0{,}1,1,10}, ylabel={limite di $\kpsi$ [pu]}, legend pos=north west]
+	\addplot[ln, trio, every={5}{1}] table[x=w, y=b] {figures/limit_A.dat}; \addlegendentry{A}
+	\addplot[ln, sqf, every={4}{2}] table[x=w, y=b] {figures/limit_B.dat}; \addlegendentry{B}
+	\draw[lnt] (axis cs:0.02,0.2) -- (axis cs:1,0.2) node[pos=0.97, above left, font=\footnotesize] {$\kpsi = \SI{0.2}{\pu}$};
+\end{groupplot}
+\end{tikzpicture}
+\caption{Anello completo linearizzato (Python). (a)~Rapidità delle tre forme per il valore di $\kpsi$ indicato; A manca dove è instabile. (b)~Valore di $\kpsi$ oltre il quale A e B diventano instabili; C non ha limite.}
+\label{fig:forme}
+\end{figure}
+
+\subsection{Verifica non lineare}
+\label{sec:mappe}
+
+Gli autovalori valgono per errori piccoli. La Fig.~\ref{fig:mappe} riporta, per \num{\val{pltot}} coppie di velocità e $\kpsi$, se la simulazione del sistema completo converge partendo da \SI{60}{\degree} di errore d'angolo e dal \SI{50}{\percent} di errore di velocità. Nella forma B gli autovalori sono stabili in \num{\val{plsB}} punti, ma la simulazione converge solo in \num{\val{plB}}: negli altri è troppo lenta (\SI{30}{s} di prova fino a \SI{0.1}{\pu}, \SI{10}{s} sopra) oppure l'orientamento si perde nel transitorio.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=3 by 1, horizontal sep=0.45cm, yticklabels at=edge left, ylabels at=edge left},
+	frame, width=0.378\linewidth, height=6.0cm, xmode=log, ymode=log, xmin=0.022, xmax=1.35, ymin=0.014, ymax=3.6,
+	xtick={0.03,0.1,0.3,1}, xticklabels={0{,}03,0{,}1,0{,}3,1}, ytick={0.02,0.05,0.1,0.2,0.5,1,2}, yticklabels={0{,}02,0{,}05,0{,}1,0{,}2,0{,}5,1,2},
+	xlabel={velocità [pu]}, ylabel={$\kpsi$ [pu]},
+	scatter/classes={o={mark=*, mark size=1.7pt, draw=black, fill=white}, x={mark=x, mark size=2.1pt, draw=black, line width=0.7pt}}]
+\nextgroupplot[title={A: \num{\val{plA}} di \num{\val{pltot}}}]
+	\addplot[only marks, scatter, scatter src=explicit symbolic] table[x=w, y=k, meta=s] {figures/plane_A.dat};
+\nextgroupplot[title={B: \num{\val{plB}} di \num{\val{pltot}}}]
+	\addplot[only marks, scatter, scatter src=explicit symbolic] table[x=w, y=k, meta=s] {figures/plane_B.dat};
+\nextgroupplot[title={C: \num{\val{plC}} di \num{\val{pltot}}}]
+	\addplot[only marks, scatter, scatter src=explicit symbolic] table[x=w, y=k, meta=s] {figures/plane_C.dat};
+\end{groupplot}
+\end{tikzpicture}
+\caption{Simulazioni non lineari dell'anello completo (Python): cerchio, converge; croce, non converge nel tempo di prova.}
+\label{fig:mappe}
+\end{figure}
+
+Con i guadagni nominali la prova da \num{\val{ictot}} condizioni iniziali, le stesse usate per la library, dà a \SI{0.1}{\pu}: A \num{\val{icAb}}, B \num{\val{icBb}}, C e C sfumata \num{\val{icCb}} su \num{\val{ictot}}. A \num{0.3} e \SI{1}{\pu} convergono tutte le forme da tutte le condizioni. La forma C sfumata impiega al più \num{\val{ictDb}}, \num{\val{ictDc}} e \SI{\val{ictDd}}{s} alle tre velocità.
+
+\subsection{Macchina anisotropa}
+\label{sec:anisotropa}
+
+Le \eqref{eq:salienti} sono esatte quando l'asse $d$ è sul magnete, anche se in quel momento il riferimento si sta muovendo rispetto al rotore. In questo caso $V$, con $L_d\,\ie_d^2 + L_q\,\ie_q^2$ al posto di $\Ls|\ie|^2$, ha ancora derivata $-r\,|\ie|^2$. Con $\delta \neq 0$ restano termini proporzionali a $L_q - L_d$: la prova è locale e la regione di attrazione si verifica in simulazione.
+
+Con una sola induttanza, $\Ls = L_q$, nella riga $d$ manca il termine $(L_d - L_q)\,i_q\,\dot\delta$, cioè una reazione dall'allineamento all'errore di corrente. A bassa velocità e in generatore questo rende instabile l'anello (Fig.~\ref{fig:salienti}): sotto \SI{\val{xlowb}}{\pu} con $L_d/L_q = \num{0.40}$, sotto \SI{\val{xlowa}}{\pu} con \num{0.73}. A \SI{0.05}{\pu}, in generatore a corrente nominale, la macchina anisotropa converge da \num{\val{xicasm}} delle \num{360} condizioni iniziali con una induttanza e da tutte con due, in \SI{\val{xicat}}{s} al più.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[frame, width=0.72\linewidth, height=6.8cm, xmin=0.01, xmax=1, ymin=0.01, ymax=100,
+	xtick={0.01,0.03,0.1,0.3,1}, xticklabels={0{,}01,0{,}03,0{,}1,0{,}3,1}, xlabel={velocità [pu]}, ylabel={rapidità $\lambda$ [\si{s^{-1}}]}, legend pos=south east]
+	\addplot[ln, circf, every={4}{1}] table[x=w, y=e] {figures/salient.dat}; \addlegendentry{due induttanze, $L_d/L_q = \num{0.40}$}
+	\addplot[ln, trio, every={4}{1}] table[x=w, y=a] {figures/salient.dat}; \addlegendentry{una induttanza, $L_d/L_q = \num{0.73}$}
+	\addplot[ln, sqo, every={4}{2}] table[x=w, y=b] {figures/salient.dat}; \addlegendentry{una induttanza, \num{0.40}}
+	\addplot[ln, diao, every={4}{3}] table[x=w, y=c] {figures/salient.dat}; \addlegendentry{una induttanza, \num{0.25}}
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Rapidità dell'anello completo (forma C) con la corrente nominale, caso peggiore fra motore e generatore (Python). Le curve con una induttanza cominciano dove l'anello diventa stabile.}
+\label{fig:salienti}
+\end{figure}
+
+% =====================================================================================================
+\section{Simulazioni e confronto}
+\label{sec:simulazioni}
+
+\subsection{Condizioni}
+\label{sec:condizioni}
+
+Macchina, inverter, regolatori e iniezione sono gli stessi per i due osservatori. Library: \code{bemf\_obsv\_ipm} con i valori della Tab.~\ref{tab:parametri}. Cignali: forma C sfumata, guadagni della Tab.~\ref{tab:guadagni}, velocità $\omh + x_0/p$; \emph{veloce} indica la seconda taratura, $\omg = \SI{120}{rad/s}$ e $\omega_A = \SI{60}{rad/s}$. Dove non è scritto altro il tempo morto è compensato al \SI{90}{\percent}, le correnti hanno \SI{0.3}{\percent} di rumore, \SI{0.2}{\percent} di offset, \SI{0.5}{\percent} di errore di guadagno e 12 bit di risoluzione. Le didascalie dicono se i dati vengono da Python, dal banco in C, dalla replica in C o da Simulink (Tab.~\ref{tab:origine}).
+
+\subsection{Il caso della tesi}
+\label{sec:tesi}
+
+La tesi accende l'osservatore su una macchina lenta che gira già a \SI{0.42}{rad/s}, senza corrente, senza rumore e con l'inverter ideale (Cap.~2.2, \SI{2.5}{kHz}). La Fig.~\ref{fig:tesi} ripete la prova. La Fig.~2.2 della tesi si ritrova con uno scarto efficace del \SI{\val{thwA}}{\percent} sulla velocità, \SI{\val{theA}}{\degree} sull'angolo e meno dell'\SI{1}{\percent} sul flusso, ma solo a due condizioni:
+\begin{itemize}
+\item l'angolo è preso da $\psih$ non corretto, cioè la forma A, e non dalle (2.23) e (2.45); con la forma B l'angolo si scosta di \SI{\val{theB}}{\degree};
+\item la macchina ha 60 coppie polari e \SI{4.216}{Wb}, come si legge sulle figure, e non le 50 e i \SI{5.50}{Wb} della Tab.~2.1.
+\end{itemize}
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.8cm}, frame, width=0.488\linewidth, height=6.8cm, xmin=0.1, xmax=1.2, xtick={0.2,0.4,...,1.2}, minor x tick num=1, xlabel={tempo [s]}, table/x=t]
+\nextgroupplot[title={(a)}, ymin=-0.8, ymax=0.7, ytick={-0.5,0,0.5}, minor y tick num=4, ylabel={$\omh$ [\si{rad/s}]}, legend pos=south east]
+	\addplot[ln] table[y=wa] {figures/thesis_runs.dat}; \addlegendentry{Python, forma A}
+	\addplot[only marks, circo] table[y=wa] {figures/thesis_points.dat}; \addlegendentry{tesi, Fig.~2.2}
+	\addplot[ln, trif, every={34}{12}] table[y=wn] {figures/thesis_runs.dat}; \addlegendentry{forma C sfumata}
+	\addplot[ln, sqf, every={34}{24}] table[y=wl] {figures/thesis_runs.dat}; \addlegendentry{library}
+\nextgroupplot[title={(b)}, ymin=-180, ymax=180, ytick={-180,-90,0,90,180}, minor y tick num=2, ylabel={errore d'angolo $\delta$ [\si{\degree}]}, legend pos=north east]
+	\addplot[ln] table[y=ea] {figures/thesis_runs.dat};
+	\addplot[only marks, circo] table[y=ea] {figures/thesis_points.dat};
+	\addplot[ln, trif, every={34}{12}] table[y=en] {figures/thesis_runs.dat};
+	\addplot[ln, sqf, every={34}{24}] table[y=el] {figures/thesis_runs.dat};
+\end{groupplot}
+\end{tikzpicture}
+\caption{Aggancio su una macchina già in rotazione a \SI{0.42}{rad/s}: punti letti sulla Fig.~2.2 della tesi e simulazioni in Python, osservatore acceso a \SI{0.155}{s}. I salti a $\pm\SI{180}{\degree}$ sono passaggi di giro.}
+\label{fig:tesi}
+\end{figure}
+
+Da 24 angoli iniziali l'aggancio, con meno di \SI{5}{\degree} e del \SI{2}{\percent} di errore, richiede al più \SI{\val{thlA}}{s} con la forma A, \SI{\val{thlB}}{s} con la B, \SI{\val{thlN}}{s} con la C sfumata e i guadagni di questa nota, \SI{\val{thlL}}{s} con la library.
+
+\subsection{Partenza da fermo con carico e inversione}
+\label{sec:partenza}
+
+Con l'iniezione i due osservatori partono da tutte le posizioni provate: \num{\val{lsokl}} prove su \num{\val{lsnum}} ciascuno in Python e altrettante sul banco in C, con le due versioni, IGBT e SiC, dodici o ventiquattro angoli, la coppia nominale applicata a rotore fermo e un'inversione a $\pm\SI{0.3}{\pu}$. L'angolo è noto dopo circa \SI{0.5}{s} con la macchina da sola, entro \SI{0.8}{s} con la turbina. Poi, con la macchina da sola, in Python non sbaglia più di \SI{\val{lsangl}}{\degree} con la library e di \SI{\val{lsanga}}{\degree} con Cignali: in tutti e due i casi è il ritardo \eqref{eq:hfaccel} al gradino di coppia.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=1 by 3, vertical sep=0.3cm, xticklabels at=edge bottom, xlabels at=edge bottom},
+	frame, width=0.88\linewidth, height=3.6cm, xmin=0, xmax=11, xtick={0,2,...,10}, minor x tick num=1, xlabel={tempo [s]}, table/x=t,
+	ymin=-6, ymax=6, ytick={-4,0,4}, minor y tick num=3, legend pos=north west]
+\nextgroupplot[height=5.2cm, ymin=-0.62, ymax=0.45, ytick={-0.3,0,0.3}, minor y tick num=2, ylabel={velocità [pu]}, legend pos=south west, legend columns=2, legend style={column sep=3mm}]
+	\addplot[lnd] table[y=r] {figures/cbench_start.dat}; \addlegendentry{riferimento}
+	\addplot[only marks, circo, every={18}{1}] table[y=wh] {figures/cbench_start.dat}; \addlegendentry{$\omh$, library}
+	\addplot[ln] table[y=w] {figures/cbench_start.dat}; \addlegendentry{vera, library}
+	\addplot[only marks, trif, every={18}{10}] table[y=vh] {figures/cbench_start.dat}; \addlegendentry{$\omh + x_0/p$, Cignali}
+\nextgroupplot[ylabel={$\delta$ [\si{\degree}]}]
+	\addplot[ln, sqf, every={18}{1}, restrict x to domain=0.9:11] table[y=e] {figures/cbench_start.dat}; \addlegendentry{library}
+\nextgroupplot[ylabel={$\delta$ [\si{\degree}]}]
+	\addplot[ln, trio, every={18}{10}, restrict x to domain=0.9:11] table[y=d] {figures/cbench_start.dat}; \addlegendentry{Cignali}
+\end{groupplot}
+\end{tikzpicture}
+\caption{Partenza e inversione sul banco in C: versione 1, SiC, turbina, rotore a \SI{150}{\degree}. Carico nominale da \SI{1}{s}, a rotore fermo; dopo l'inversione la macchina lavora da generatore. In basso l'errore d'angolo $\delta$ dei due osservatori.}
+\label{fig:partenza}
+\end{figure}
+
+\subsection{Angolo a regime con dati sbagliati}
+\label{sec:regime}
+
+La Tab.~\ref{tab:regime} sbaglia un dato per volta. Si leggono tre fatti.
+\begin{itemize}
+\item La library senza compensazione e la forma B della tesi danno quasi gli stessi errori, come previsto: il termine in $\kf$ è lo stesso.
+\item Le due correzioni tolgono l'errore che entra da $\kf$. A \SI{0.3}{\pu} la compensazione della library è quasi intera, $g = \num{0.97}$, mentre il termine di Cignali è già sfumato a metà: per questo resta dietro. Con il termine intero la forma C darebbe \SI{\val{cfull}}{\degree} con $\phm$ sbagliato e \SI{\val{cfulld}}{\degree} con il tempo morto, come la library.
+\item L'errore su $L_q$ resta. È $(\hat L_q - L_q)\,i_q/\varphi_a$, circa \SI{2.5}{\degree} ogni \SI{10}{\percent} nella versione 1, e nessuna correzione lo può togliere: $L_q$ va misurata bene, anche in funzione della corrente.
+\end{itemize}
+
+\begin{table}[!htb]
+\centering\small
+\caption{Errore d'angolo a regime [\si{\degree}] a \SI{0.3}{\pu} con la corrente nominale, caso peggiore fra motore e generatore e fra i due segni dell'errore. C: valore peggiore fra versioni e inverter, library con compensazione e Cignali C sfumata. Ultime colonne: errore di $\omh$ di Cignali [\si{\percent}], versione 1.}
+\label{tab:regime}
+\setlength{\tabcolsep}{3.4pt}
+\begin{tabular}{@{}l rrrr rrrr rr rr@{}}
+\toprule
+ & \multicolumn{4}{c}{Python, versione 1} & \multicolumn{4}{c}{Python, versione 2} & \multicolumn{2}{c}{C} & \multicolumn{2}{c}{$\omh$ [\%]} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}\cmidrule(lr){10-11}\cmidrule(l){12-13}
+ & \multicolumn{2}{c}{library} & \multicolumn{2}{c}{Cignali} & \multicolumn{2}{c}{library} & \multicolumn{2}{c}{Cignali} & & & \multicolumn{2}{c}{Cignali} \\
+Dato sbagliato & $c_f{=}0$ & $c_f{=}1$ & B & C sf. & $c_f{=}0$ & $c_f{=}1$ & B & C sf. & lib. & Cig. & B & C sf. \\
+\midrule
+\rows{table_cmp}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Velocità a regime: 14,5 giri/min invece di 15}
+\label{sec:velocita}
+
+La velocità della library è esatta con qualunque dato sbagliato: nelle prove della Tab.~\ref{tab:regime} lo scarto massimo della velocità media è lo \SI{\val{lspdmax}}{\percent}, cioè il rumore. Per Cignali lo è $\omh + x_0/p$, entro \SI{\val{aspdmax}}{\percent}. La sola $\omh$ no (Fig.~\ref{fig:velocita}a): a bassa velocità sbaglia di alcuni per cento, con l'andamento $1/\omega^2$ della \eqref{eq:errvel}; sotto \SI{0.4}{\pu} il termine $-\omh\,\xi$ riduce l'errore.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.8cm}, frame, width=0.488\linewidth, height=7.0cm]
+\nextgroupplot[title={(a) banco in C}, xmin=0.2, xmax=1.05, xtick={0.2,0.4,...,1}, minor x tick num=1, xlabel={velocità [pu]}, ymin=-3, ymax=7.5, ytick={-2,0,2,4,6}, minor y tick num=1, ylabel={errore della velocità [\si{\percent}]}, legend pos=north east]
+	\addplot[ln, sqo] table[x=w, y=c] {figures/cbench_speed_error.dat}; \addlegendentry{$\omh$, tempo morto}
+	\addplot[ln, trio] table[x=w, y=a] {figures/cbench_speed_error.dat}; \addlegendentry{$\omh$, $\Rs$ $+\SI{20}{\percent}$}
+	\addplot[ln, diao] table[x=w, y=b] {figures/cbench_speed_error.dat}; \addlegendentry{$\omh$, $\phm$ $+\SI{5}{\percent}$}
+	\addplot[ln, circf] table[x=w, y=l] {figures/cbench_speed_error.dat}; \addlegendentry{library, $\phm$ $+\SI{5}{\percent}$}
+\nextgroupplot[title={(b) 15 giri/min, $\hat R_s = \Rs/2$}, xmin=0, xmax=1.05, xtick={0,0.2,...,1}, minor x tick num=1, xlabel={$\kpsi$ [pu]}, ymin=-6, ymax=0.5, ytick={-6,-4,-2,0}, minor y tick num=1, ylabel={errore di $\omh$ [\si{\percent}]}, legend pos=south west]
+	\addplot[ln, forget plot] table[x=k, y=a] {figures/speed_error.dat}; \addplot[ln, forget plot] table[x=k, y=b] {figures/speed_error.dat}; \addplot[ln, forget plot] table[x=k, y=c] {figures/speed_error.dat};
+	\addplot[only marks, circo] table[x=k, y=a] {figures/replica_speed_error.dat}; \addlegendentry{$\omx = \SI{30}{rad/s}$}
+	\addplot[only marks, sqf] table[x=k, y=b] {figures/replica_speed_error.dat}; \addlegendentry{\SI{60}{rad/s}}
+	\addplot[only marks, trio] table[x=k, y=c] {figures/replica_speed_error.dat}; \addlegendentry{\SI{120}{rad/s}}
+	\draw[lnt] (axis cs:0,-3.333) -- (axis cs:1.05,-3.333) node[pos=0.02, above right, font=\footnotesize] {\num{14.5} giri/min};
+\end{groupplot}
+\end{tikzpicture}
+\caption{Errore di $\omh$ a regime, versione 1. (a)~Coppia nominale da motore, un dato sbagliato per volta; la forma C sfumata lavora sotto \SI{0.4}{\pu}. (b)~Coppia nominale da generatore, resistenza dell'osservatore dimezzata: simboli, replica in C; linee, formula \eqref{eq:errvel} con la caduta dell'inverter.}
+\label{fig:velocita}
+\end{figure}
+
+È quello che si osserva in macchina con guadagni alti, scelti per partire bene a vuoto: \num{14.5}~giri/min invece di \num{15}. La Fig.~\ref{fig:velocita}b ritrova questo errore alla velocità nominale. Con la resistenza dell'osservatore dimezzata, $\kpsi = \SI{0.7}{\pu}$ e $\omx = \SI{120}{rad/s}$, $\omh$ legge il \SI{\val{repmax}}{\percent} in meno, \num{\val{reprpm}}~giri/min; con i guadagni di questa nota, \num{0.2} e 30, lo \SI{0.4}{\percent}. La formula e la replica coincidono entro \num{0.23} punti se alla caduta su $\Rs$ si aggiunge quella dell'inverter, che vale come \SI{\val{repdrop}}{m\ohm}. L'angolo intanto è quasi giusto, perciò la macchina lavora bene e si nota solo la velocità. I rimedi sono tre, dal più semplice: usare $\omh + x_0/p$; tenere bassi $\kpsi$ e $\omx$; aggiungere il termine $-\omh\,\xi$.
+
+\subsection{Transitori}
+\label{sec:transitori}
+
+La Tab.~\ref{tab:transitori} raccoglie il massimo errore d'angolo di ogni prova. Con i guadagni scelti per la turbina Cignali è più lento nei transitori rapidi; con la taratura veloce è alla pari della library. La differenza non è quindi nella struttura ma nella banda: il PLL della library ha poli a $\wb$ e $4\,\wb$, l'allineamento di Cignali a \SI{10}{rad/s}. Anche il rumore è alla pari: la velocità data al regolatore ha al più lo \SI{\val{noisel}}{\percent} efficace di rumore con la library, lo \SI{\val{noisec}}{\percent} con Cignali e lo \SI{\val{noisef}}{\percent} con la taratura veloce (Python).
+
+\begin{table}[!htb]
+\centering\small
+\caption{Massimo errore d'angolo nei transitori [\si{\degree}], banco in C: mediana delle prove e, fra parentesi, valore più grande. Ogni caso è ripetuto con le due versioni, i due inverter e più posizioni del rotore.}
+\label{tab:transitori}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Prova & prove & library & Cignali & Cignali veloce \\
+\midrule
+\rows{table_dyn}
+\bottomrule
+\end{tabular}
+\end{table}
+
+Fa eccezione la partenza con la turbina nella versione 2: la mediana è \SI{6.6}{\degree} con la library, \SI{4.4}{\degree} con Cignali e \SI{3.1}{\degree} con la taratura veloce. A fine inversione, a circa \SI{-0.3}{\pu}, la corrente va quasi a zero per qualche decimo di secondo e il tempo morto agisce come un offset di tensione (Sez.~\ref{sec:offset}). Senza tempo morto, in quel tratto la library sbaglia meno di \SI{1}{\degree}; con $\kf = \num{0.4}$ o con un PLL quattro volte più lento, invece, cambia poco.
+
+Conta la mediana. Il valore più grande dipende dall'istante del gradino: quando una corrente di fase passa per zero a bassa velocità il tempo morto nasconde la back-EMF, e capita con tutti e due. Nessuna delle 288 inversioni finisce con l'angolo perso. Con la macchina da sola e i guadagni scelti per la turbina, però, Cignali supera i \SI{90}{\degree} in 31 prove su 144, tutte arresti da \SI{1}{\pu}, e poi si riaggancia.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.5cm}, frame, width=0.488\linewidth, height=6.4cm, xlabel={tempo [s]}, table/x=t, ylabel={errore d'angolo [\si{\degree}]}]
+\nextgroupplot[title={(a) gradino di carico}, xmin=-0.05, xmax=0.6, xtick={0,0.2,0.4,0.6}, minor x tick num=1, ymin=-24, ymax=18, ytick={-20,-10,0,10}, minor y tick num=1, legend pos=south east]
+	\addplot[ln, sqf, every={30}{1}] table[y=e] {figures/cbench_step.dat}; \addlegendentry{library}
+	\addplot[ln, trio, every={30}{11}] table[y=d] {figures/cbench_step.dat}; \addlegendentry{Cignali}
+	\addplot[ln, circo, every={30}{21}] table[y=g] {figures/cbench_step.dat}; \addlegendentry{Cignali veloce}
+\nextgroupplot[title={(b) da 1 a \SI{-1}{\pu}}, xmin=-0.05, xmax=1.5, xtick={0,0.5,1,1.5}, minor x tick num=4, ymin=-13, ymax=8, ytick={-10,-5,0,5}, minor y tick num=4]
+	\addplot[ln, sqf, every={30}{1}] table[y=e] {figures/cbench_reversal.dat};
+	\addplot[ln, trio, every={30}{11}] table[y=d] {figures/cbench_reversal.dat};
+	\addplot[ln, circo, every={30}{21}] table[y=g] {figures/cbench_reversal.dat};
+\end{groupplot}
+\end{tikzpicture}
+\caption{Due prove della Tab.~\ref{tab:transitori}, banco in C con SiC. (a)~Versione 1, macchina da sola, \SI{0.3}{\pu}, coppia nominale da generatore in un campione. (b)~Versione 2, $T_a = \SI{1}{s}$, \SI{0.5}{\pu} di carico, corrente al limite.}
+\label{fig:transitori}
+\end{figure}
+
+\subsection{Offset di tensione}
+\label{sec:offset}
+
+Un offset di tensione fa ruotare un errore di flusso alla frequenza elettrica. La Tab.~\ref{tab:offset} ne riporta l'effetto con \SI{\val{offvolt}}{V}, lo \SI{0.5}{\percent} di $u_b$. Alla velocità nominale Cignali lo annulla, perché $\chih$ è proprio la stima di un errore costante del flusso. La library non ha questo stato: l'angolo oscilla a tutte le velocità, più o meno come dice la \eqref{eq:offset}. È l'unico punto in cui la struttura di Cignali è migliore.
+
+Con $\kl = \num{0.08}$ l'oscillazione si riduce a poco più della metà, ma si aggiunge un errore costante. È meglio cambiare gli altri guadagni.
+\begin{itemize}
+\item \textbf{Correzione del flusso più forte.} Con $\kf = \num{0.4}$ l'oscillazione si riduce come con $\kl$, senza quell'errore, e il resto quasi non cambia (Python): riescono ancora \val{kfok} partenze su \val{kfnum}, gli errori nei transitori sono gli stessi e quelli a regime della Tab.~\ref{tab:regime} variano al più di \SI{\val{kfreg}}{\degree}. L'errore si smorza con $K/2 = \SI{19}{s^{-1}}$ sopra $\kf/2 = \SI{0.2}{\pu}$, cioè dove il flusso lavora da solo; sotto è più lento, ma lì c'è l'iniezione. Perciò con l'iniezione conviene $\kf = 2\,\omega_2$.
+\item \textbf{PLL più lento.} Con la turbina la velocità cambia piano e i poli del PLL possono scendere da $\wb$ e $4\,\wb$ a $\wb/4$ e $\wb$. Alla velocità nominale restano \SI{\val{offsb}}{\degree} e lo \SI{\val{ofwsb}}{\percent} su $\omh$. In cambio la velocità segue più lentamente: in un gradino di carico con la turbina sbaglia fino a \num{\val{kfvb}}~giri/min invece di \num{\val{kfva}}. Con la macchina da sola non va bene: dopo la partenza l'errore sale a \SI{\val{kfsc}}{\degree}.
+\end{itemize}
+Se non basta, bisogna togliere l'offset dalle tensioni o aggiungere una sua stima.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Oscillazione dell'angolo [\si{\degree} efficaci] e di $\omh$ [\si{\percent} efficace] con \SI{\val{offvolt}}{V} di offset, versione 1, generatore a corrente nominale (Python). Library con $\kl = 0$ e $c_f = 1$, salvo dove è scritto.}
+\label{tab:offset}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{\SI{0.3}{\pu}} & \multicolumn{2}{c}{\SI{1}{\pu}} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Osservatore & angolo & $\omh$ & angolo & $\omh$ \\
+\midrule
+library, $\kf = \num{0.2}$ & \num{\val{offla}} & \num{\val{ofwla}} & \num{\val{offlb}} & \num{\val{ofwlb}} \\
+library, $\kf = \num{0.4}$ & \num{\val{offka}} & \num{\val{ofwka}} & \num{\val{offkb}} & \num{\val{ofwkb}} \\
+library, $\kf = \num{0.4}$, PLL più lento & \num{\val{offsa}} & \num{\val{ofwsa}} & \num{\val{offsb}} & \num{\val{ofwsb}} \\
+library, $\kf = \num{0.2}$, $\kl = \num{0.08}$, $c_f = 0$ & \num{\val{offpa}} & \num{\val{ofwpa}} & \num{\val{offpb}} & \num{\val{ofwpb}} \\
+Cignali, forma B & \num{\val{offba}} & \num{\val{ofwba}} & \num{\val{offbb}} & \num{\val{ofwbb}} \\
+Cignali, forma C sfumata & \num{\val{offca}} & \num{\val{ofwca}} & \num{\val{offcb}} & \num{\val{ofwcb}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Partenza a vuoto senza iniezione}
+\label{sec:vuoto}
+
+Senza carico si può provare a partire anche senza iniezione: il regolatore di velocità spinge la corrente al limite, il rotore si muove e l'osservatore si aggancia alla back-EMF che nasce. La Tab.~\ref{tab:vuoto} conta le partenze riuscite. La prova è in Python, da 24 posizioni del rotore.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Partenze a vuoto riuscite su 24 posizioni del rotore, senza iniezione (Python, IGBT). \emph{Altri tre regolatori}: macchina da sola, minimo e massimo fra le due versioni e tre tarature diverse del regolatore di velocità, con limite di corrente fra \num{0.5} e \SI{1.4}{\pu}.}
+\label{tab:vuoto}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{macchina da sola} & altri tre & \multicolumn{2}{c}{con la turbina} \\
+\cmidrule(lr){2-3}\cmidrule(l){5-6}
+Osservatore & vers.~1 & vers.~2 & regolatori & vers.~1 & vers.~2 \\
+\midrule
+\rows{table_blind}
+\bottomrule
+\end{tabular}
+\end{table}
+
+Con la macchina da sola \code{bemf\_obsv} non parte da una parte delle posizioni. In una di queste il rotore resta fermo a \SI{\val{blinda}}{\degree} dall'asse stimato, trattenuto dalla corrente al limite, e l'osservatore non vede nulla. Cignali parte sempre; la library con la compensazione anche, tranne due posizioni con uno degli altri regolatori. Conferma l'impressione che si ha in macchina: a vuoto Cignali parte un po' meglio dell'osservatore di base della library. Con l'inerzia della turbina anche Cignali fallisce metà delle volte nella versione 1. La partenza sicura resta quella con l'iniezione.
+
+\subsection{I due osservatori in Simulink}
+\label{sec:simulink}
+
+Il modello \code{inv\_psm\_sensorless} contiene il circuito completo, con DC link, moduli, macchina e turbina, e tutto il controllo in C. L'osservatore si sceglie con un parametro. Ascolto, regolatori, compensazione del tempo morto e supervisione sono gli stessi per i due; l'ascolto è una funzione del modello, con la stessa idea della \eqref{eq:ascolto}. I guadagni sono quelli delle Tab.~\ref{tab:parametri} e~\ref{tab:guadagni}; il regolatore riceve la velocità filtrata a \SI{2.5}{Hz}. Le prove con l'IGBT usano la library al commit \code{bccd355}, quelle con il SiC il codice della Sez.~\ref{sec:fonti}. Qui i due sono equivalenti: è cambiato solo l'ascolto, che il modello non usa. La Tab.~\ref{tab:simulink} riassume 36 prove: 28 con l'inverter IGBT e 8 con il SiC a \SI{10}{kHz}.
+
+\begin{table}[!htb]
+\centering\small
+\caption{I due osservatori in Simulink, versioni 1 e 2 della macchina, inverter IGBT e, in basso, SiC (PR~48, commit \code{b4acc81}): istante in cui si chiude l'anello di velocità, massimo errore d'angolo da \SI{0.1}{s} dopo, errore medio dell'ultimo mezzo secondo, errore della sola $\omh$ di Cignali alla fine [giri/min]. Con $\Rs$ dimezzata Cignali ha $\kpsi = \SI{0.7}{\pu}$ e $\omx = \SI{120}{rad/s}$.}
+\label{tab:simulink}
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{@{}l r rrrr rrrr rr@{}}
+\toprule
+ & & \multicolumn{4}{c}{errore massimo [\si{\degree}]} & \multicolumn{4}{c}{errore finale [\si{\degree}]} & \multicolumn{2}{c}{$\omh$} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-10}\cmidrule(l){11-12}
+ & chiuso & \multicolumn{2}{c}{library} & \multicolumn{2}{c}{Cignali} & \multicolumn{2}{c}{library} & \multicolumn{2}{c}{Cignali} & \multicolumn{2}{c}{Cignali} \\
+Caso & [s] & 1 & 2 & 1 & 2 & 1 & 2 & 1 & 2 & 1 & 2 \\
+\midrule
+\rows{table_simulink}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.6cm}, frame, width=0.488\linewidth, height=6.8cm, xlabel={tempo [s]}, table/x=t]
+\nextgroupplot[title={(a) $\Rs$ del controllo dimezzata}, xmin=0, xmax=10, xtick={0,2,...,10}, minor x tick num=1, ymin=13.9, ymax=16.9, ytick={14,15,16}, minor y tick num=4, ylabel={velocità [giri/min]}]
+	\addplot[ln] table[y=m] {figures/simulink_speed.dat}; \addlegendentry{vera}
+	\addplot[only marks, sqf, every={8}{1}] table[y=h] {figures/simulink_speed.dat}; \addlegendentry{library}
+	\addplot[only marks, circo, every={8}{5}] table[y=x] {figures/simulink_speed.dat}; \addlegendentry{$\omh + x_0/p$, Cignali}
+	\addplot[ln, trio, every={8}{1}] table[y=w] {figures/simulink_speed.dat}; \addlegendentry{$\omh$, Cignali}
+\nextgroupplot[title={(b) sorgente assente da 2 a \SI{3}{s}}, xmin=1.8, xmax=3.6, xtick={2,2.5,3,3.5}, minor x tick num=4, ymin=-12, ymax=17, ytick={-10,-5,0,5,10}, minor y tick num=4, ylabel={errore d'angolo $\delta$ [\si{\degree}]}]
+	\addplot[ln, sqf, mark size=1.3pt] table[y=e] {figures/simulink_dip.dat}; \addlegendentry{library}
+	\addplot[ln, trio, every={3}{1}] table[y=d] {figures/simulink_dip.dat}; \addlegendentry{Cignali}
+	\draw[lnt] (axis cs:2,-12) -- (axis cs:2,11) (axis cs:3,-12) -- (axis cs:3,11);
+\end{groupplot}
+\end{tikzpicture}
+\caption{Simulink, versione 1, IGBT: il caso peggiore di ciascun osservatore. (a)~Generatore alla coppia nominale: la $\omh$ di Cignali si ferma a \num{14.42}~giri/min. (b)~Motore vicino alla velocità nominale; un punto ogni \SI{20}{ms}.}
+\label{fig:simulink}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{Partenza.} I due osservatori chiudono l'anello insieme, \SI{0.85}{s} da fermo, con lo stesso errore massimo, poco più di \SI{3}{\degree}, e la stessa corrente di picco.
+\item \textbf{SiC.} Alla partenza l'errore massimo è più piccolo che con l'IGBT, al più \SI{2.5}{\degree} con la library e \SI{2.2}{\degree} con Cignali, perché l'iniezione dà un angolo meno rumoroso (Sez.~\ref{sec:hflimiti}). All'arresto la library migliora per lo stesso motivo, da \num{4.0} a \SI{2.4}{\degree} nella versione 1. Cignali no: il suo massimo arriva prima, appena si chiude l'anello a \num{5}~giri/min, con l'iniezione ancora spenta.
+\item \textbf{Velocità.} A \num{15}~giri/min quella usata dal controllo è giusta entro \num{0.002}~giri/min con tutti e due. La sola $\omh$ di Cignali no: con $\Rs$ dimezzata e guadagni alti legge \num{14.42}~giri/min invece di \num{15.01}, il \SI{4.0}{\percent} in meno (Fig.~\ref{fig:simulink}a). È l'errore della Sez.~\ref{sec:velocita}, ritrovato nel circuito completo.
+\item \textbf{Angolo.} La library sbaglia meno nella ripresa al volo, all'arresto e con $\Rs$ sbagliata. In quest'ultimo caso \SI{1.2}{\degree} contro \SI{7.5}{\degree}, ma Cignali ha i guadagni alti. Nella partenza e nella frenata la differenza resta entro \SI{1}{\degree}.
+\item \textbf{Corrente nulla.} Se la sorgente manca, la corrente va quasi a zero mentre il rotore gira ancora. La tensione persa nel tempo morto allora non è ben nota e una parte dell'errore resta ferma nello statore, come l'offset della Sez.~\ref{sec:offset}. La library lo integra contro la correzione debole $\kf$ e l'angolo oscilla alla frequenza elettrica, fino a \SI{9}{\degree}; Cignali lo stima e resta entro \SI{1.5}{\degree} (Fig.~\ref{fig:simulink}b). In quel momento la coppia è nulla, e al ritorno della corrente l'oscillazione si smorza in \SI{0.3}{s}.
+\end{itemize}
+
+Quest'ultima differenza è in gran parte taratura. La Tab.~\ref{tab:nulla} ripete il caso nella replica in C con i guadagni della Sez.~\ref{sec:offset}: con quelli adatti alla turbina la library arriva vicino a Cignali. Con il SiC, dove il tempo morto pesa di più, resta un vantaggio di Cignali. Senza tempo morto la library sbaglia al più di \SI{0.6}{\degree}.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Massimo errore d'angolo [\si{\degree}] con la sorgente assente e la corrente quasi nulla, replica in C (PR~48, commit \code{b4acc81}).}
+\label{tab:nulla}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{IGBT} & \multicolumn{2}{c}{SiC} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Osservatore & vers.~1 & vers.~2 & vers.~1 & vers.~2 \\
+\midrule
+\rows{table_idle}
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================================================
+\section{Come ripetere le prove in Simulink e al banco}
+\label{sec:procedura}
+
+Le prove vanno fatte in quest'ordine, perché ciascuna isola un errore diverso.
+\begin{enumerate}
+\item \textbf{Codice.} Library: \code{check\_bemf\_obsv\_ipm.py}, nella cartella \code{ccaller/check}. Cignali: eseguire la funzione sui vettori di prova della cartella \code{test\_vectors} di questa nota; dopo 200 passi gli stati devono coincidere a meno di \num{e-12} in doppia precisione e di \num{2e-5} in singola.
+\item \textbf{Funzione di Lyapunov} (solo Cignali). Con $\kpsi = 0$, velocità imposta e macchina ideale, calcolare $V$ dagli stati veri e da quelli stimati. Se cresce c'è un segno sbagliato o un fattore $p$ mancante.
+\item \textbf{Autovalori.} Linearizzare l'osservatore nell'anello (in Simulink con \code{linmod}) a \num{0.05}, \num{0.1}, \num{0.3} e \SI{1}{\pu}, in motore e in generatore. La radice più lenta deve coincidere con la Fig.~\ref{fig:librate}.
+\item \textbf{Condizioni iniziali.} A ciascuna velocità lanciare la simulazione da 24 angoli e 15 velocità stimate e contare quante convergono.
+\item \textbf{Dati sbagliati.} Ripetere la Tab.~\ref{tab:regime}, prima con l'osservatore in parallelo al sensore e poi nell'anello. Registrare anche $\omh$ e $x_0$ di Cignali: la loro somma deve dare la velocità vera.
+\item \textbf{Banco.} Con il controllo orientato dall'encoder e l'osservatore in parallelo, a velocità costante, spostare $\hat\theta$ di \SI{60}{\degree} e registrare $\delta$. In scala logaritmica la coda deve essere una retta con pendenza $-\lambda$. È una misura diretta della stabilità asintotica e si fa senza rischi, perché l'osservatore non comanda nulla. Solo dopo si chiude l'anello.
+\end{enumerate}
+
+% =====================================================================================================
+\section{Limiti e punti aperti}
+\label{sec:limiti}
+
+\begin{itemize}
+\item \textbf{Solo simulazioni.} Manca qualunque prova al banco.
+\item \textbf{Stabilità in grande.} La prova vale per Cignali a velocità costante, con $\kpsi = 0$ e $L_d = L_q$. Negli altri casi, e per la library, ci sono gli autovalori e le simulazioni su griglia, non una dimostrazione.
+\item \textbf{$L_d$, $L_q$, $\Rs$ e inerzia sono ipotesi.} Sono all'inizio di \code{psm\_observer.py}: cambiandoli, gli script rifanno numeri, tabelle e grafici.
+\item \textbf{Le induttanze sono costanti.} In una macchina vera variano con la corrente, e la saturazione incrociata sposta l'asse trovato dall'iniezione.
+\item \textbf{I sei sistemi trifase sono considerati indipendenti.} Il loro accoppiamento magnetico cambia l'induttanza vista da ciascun inverter e va incluso prima di usare l'osservatore sulla macchina completa.
+\item \textbf{Offset di tensione nella library.} Non è stimato; la taratura ne riduce l'effetto (Sez.~\ref{sec:offset}).
+\item \textbf{Tempo morto.} È il disturbo che pesa di più a bassa velocità. L'estensione di \cite{tilli2017}, che stima la tensione persa, non è stata provata.
+\end{itemize}
+
+\appendix
+% =====================================================================================================
+\section{Osservatore di Cignali: equazioni per il codice}
+\label{app:codice}
+
+\subsection{Per unit}
+
+Le grandezze sono riferite a $u_b$, $i_b$, $\wb$ e $\psi_b = u_b/\wb = \phm$; le velocità sono elettriche, quindi $p$ scompare. La variabile $\chih$ è in unità di $u_b/p$. I guadagni diventano
+\begin{equation}
+k_p^{pu} = \frac{k_p}{Z_b}, \qquad k_i^{pu} = \frac{p\,k_i}{\wb Z_b}, \qquad \left(\frac1\gamma\right)^{\!pu} = \frac{p\,\phm\,i_b}{\gamma\,\wb^2}, \qquad \kpsi^{pu} = \frac{\kpsi}{\wb} .
+\label{eq:pu}
+\end{equation}
+I valori sono nella Tab.~\ref{tab:guadagni}. In componenti l'osservatore è
+\begin{equation}
+\begin{aligned}
+\frac{l_d}{\wb}\dpt{\ih_d} &= -r_s\,\ih_d + (\omz - \omh)\,l_d\,i_q + \omh\,\psih_q + \chih_q + u_d + k_p\,\ie_d, \\
+\frac{l_q}{\wb}\dpt{\ih_q} &= -r_s\,\ih_q - (\omz - \omh)\,l_q\,i_d - \omh\,\psih_d - \chih_d + u_q + k_p\,\ie_q, \\
+\frac1{\wb}\dpt{\psih_d} &= -r_s\,i_d + \omz\,\psih_q + u_d + \xi_d, \hspace{9mm}
+\frac1{\wb}\dpt{\psih_q} = -r_s\,i_q - \omz\,\psih_d + u_q + \xi_q, \\
+\frac1{\wb}\dpt{\chih_d} &= \omz\,\chih_q - k_i\,\ie_q - m\,\omh\,\xi_d, \hspace{9mm}
+\frac1{\wb}\dpt{\chih_q} = -\omz\,\chih_d + k_i\,\ie_d - m\,\omh\,\xi_q, \\
+\frac1{\wb}\dpt{\omh} &= \frac1\gamma\left[(\psih_q - l_d\,i_q)\,\ie_d - (\psih_d - l_q\,i_d)\,\ie_q\right], \\
+\xi_d &= -\kpsi\,(\psih_d - \phm - l_d\,i_d), \hspace{11mm} \xi_q = -\kpsi\,(\psih_q - l_q\,i_q) .
+\end{aligned}
+\label{eq:componenti}
+\end{equation}
+
+\begin{table}[!htb]
+\centering\small
+\caption{Guadagni dell'osservatore di Cignali, in unità fisiche e in per unit. La taratura veloce cambia solo le ultime due righe della prima parte.}
+\label{tab:guadagni}
+\begin{tabular}{@{}lrlrl@{}}
+\toprule
+ & \multicolumn{2}{c}{Versione 1} & \multicolumn{2}{c}{Versione 2 (anisotropa)} \\
+\midrule
+$k_p$ & \SI{\val{kp}}{V/A} & \num{\val{kppu}} & \SI{\val{xkp}}{V/A} & \num{\val{xkppu}} \\
+$k_i$ & \SI{\val{ki}}{V/(A.s)} & \num{\val{kipu}} & \SI{\val{xki}}{V/(A.s)} & \num{\val{xkipu}} \\
+$\kpsi$ & \SI{\val{kpsi}}{s^{-1}} & \num{0.2} & \SI{\val{kpsi}}{s^{-1}} & \num{0.2} \\
+$\gamma$; $1/\gamma$ in per unit ($\omg = \SI{60}{rad/s}$) & \num{\val{gamma}} & \num{\val{gpu}} & \num{\val{xgamma}} & \num{\val{xgpu}} \\
+$\kA$, $\kAi$ ($\omega_A = \SI{10}{rad/s}$) & \multicolumn{4}{c}{\SI{20}{s^{-1}}, \SI{100}{s^{-2}}} \\
+\midrule
+Taratura veloce: $\omg = \SI{120}{rad/s}$ & \multicolumn{4}{c}{$\gamma$ dimezzato} \\
+Taratura veloce: $\omega_A = \SI{60}{rad/s}$ & \multicolumn{4}{c}{\SI{120}{s^{-1}}, \SI{3600}{s^{-2}}} \\
+\midrule
+Iniezione: $k_{As}$, $k_{Ais}$ ($\omega_{As} = \SI{60}{rad/s}$) & \multicolumn{4}{c}{\SI{\val{xkas}}{s^{-1}}, \SI{\val{xkais}}{s^{-2}}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Passo discreto}
+\label{app:passo}
+
+Ingressi del passo: la corrente campionata $i^s$, la tensione $u^s$ che l'inverter applicherà nel periodo che comincia, l'errore d'angolo dell'iniezione $\delta_h$ e il peso $c$. Con $\omega_T = \wb T$:
+\begin{equation}
+\begin{aligned}
+&\text{1.} & i &= i^s\,\ee^{-\jj\hat\theta}, \qquad \phih = \psih - l_q\,i, \qquad \hat\varepsilon = \omh\,\phih + \chih, \qquad \ie = i - \ih, \qquad \hat\delta = \arg[\sgn(\omh)\,\hat\varepsilon] \\
+&\text{2.} & \omz &= \omh + \left[c\,\kA\,\hat\delta + (1-c)\,k_{As}\,\delta_h + x_0\right]/\wb, \qquad \xi = -\kpsi\left[\psih - (\phm + l_d\,i_d + \jj l_q\,i_q)\right] \\
+&\text{3.} & h &= \ee^{-\jj\omz\omega_T/2}, \qquad u = h\,u^s\,\ee^{-\jj\hat\theta} \\
+&\text{4.} & \psih &\leftarrow h\left[h\,\psih + \omega_T\,(u - r_s\,i + \xi)\right] \\
+&\text{5.} & \chih &\leftarrow h\left\{h\,\chih + \omega_T\left[c\,(\jj k_i\,\ie - m\,\omh\,\xi) - (1-c)\,\kpsi\,\chih\right]\right\} \\
+&\text{6.} & v &= u - r_s\,\ih + k_p\,\ie - \jj(\omh\,\psih + \chih) + (\omz - \omh)(l_d\,i_q - \jj l_q\,i_d), \qquad \ih \leftarrow \ih + \omega_T\,(v_d/l_d + \jj v_q/l_q) \\
+&\text{7.} & \omh &\leftarrow \omh + \frac{\omega_T}{\gamma}\left[(\psih_q - l_d\,i_q)\,\ie_d - (\psih_d - l_q\,i_d)\,\ie_q\right] \\
+&\text{8.} & \hat\theta &\leftarrow \hat\theta + \omz\,\omega_T, \qquad x_0 \leftarrow x_0 + T\left[c\,\kAi\,\hat\delta + (1-c)\,k_{Ais}\,\delta_h\right]
+\end{aligned}
+\label{eq:passo}
+\end{equation}
+Nei passi 6 e 7 $\psih$, $\chih$ e $\omh$ sono i valori di inizio periodo. Il peso $m$ è 1 per $|\omh| \le \num{0.2}$, 0 per $|\omh| \ge \num{0.4}$, lineare in mezzo. Le due rotazioni di mezzo passo $h$ nei passi 4 e 5 sono necessarie: con Eulero esplicito l'oscillatore a frequenza $\omz$ riceve uno smorzamento negativo di $\omz^2\,T/2$, cioè \SI{\val{euler}}{s^{-1}} a velocità nominale su questa macchina e \SI{\val{eulerhs}}{s^{-1}} con una fondamentale di \SI{500}{Hz}. Nella library il problema non c'è, perché il flusso è integrato nel riferimento stazionario.
+
+La velocità per il regolatore è $\omega_f = \omh + x_0/\wb$. Quando la prova \eqref{eq:polarita} dice che l'asse è rovesciato: $\hat\theta \leftarrow \hat\theta + \pi$, $\omh \leftarrow \omega_f$, $x_0 \leftarrow 0$, $\chih \leftarrow 0$ e corrente e flusso stimati ripartono dai valori misurati e attesi.
+
+% =====================================================================================================
+\section{Avviamento I-f}
+\label{app:if}
+
+È l'alternativa all'iniezione quando $L_d \approx L_q$. Impone la posizione invece di misurarla \cite{fatu2008}: vale per qualunque macchina, ma con un carico limitato. Qui è provato con l'osservatore di Cignali sulla versione 1, con una sola induttanza $\Ls = L_q$. Nella \eqref{eq:partenza} l'errore d'angolo dell'iniezione è sostituito da quello del vettore di corrente, $\theta_I - \hat\theta$.
+\begin{enumerate}
+\item \textbf{Allineamento.} Corrente di \SI{0.7}{\pu}, raggiunta in \SI{0.2}{s}, ad angolo fisso per \SI{1}{s}. Il rotore si porta sul vettore.
+\item \textbf{Rampa.} Il vettore ruota con velocità $\omega_I$, che sale di \SI{0.2}{\pu\per s} fino a \SI{0.2}{\pu}. Il suo angolo è corretto di $-k_\theta\,p\,(\omh - \omega_I)$, che smorza l'oscillazione del rotore.
+\item \textbf{Rilascio.} A \SI{0.15}{\pu} $c$ passa a 1: il riferimento dell'osservatore lascia il vettore di corrente e va sul magnete, mentre la corrente è ancora imposta.
+\item \textbf{Passaggio al controllo vettoriale.} Avviene quando per \SI{0.3}{s} di fila valgono insieme $\big||\hat\varepsilon/\omh| - \phm\big| < \SI{0.25}{\pu}$, $|\omega_f - \omega_I| < \SI{0.03}{\pu}$ e $|\hat\delta| < \SI{0.05}{rad}$. Riferimenti e integratori di corrente sono ruotati nel nuovo riferimento; poi $i_d$ va a zero con costante di tempo \SI{0.1}{s}.
+\end{enumerate}
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=1 by 2, vertical sep=0.35cm, xticklabels at=edge bottom, xlabels at=edge bottom},
+	frame, width=0.88\linewidth, height=4.7cm, xmin=0, xmax=6.5, xtick={0,1,...,6}, minor x tick num=1, xlabel={tempo [s]}, table/x=t]
+\nextgroupplot[ymin=-0.25, ymax=1.15, ytick={0,0.5,1}, minor y tick num=4, ylabel={velocità [pu]}, legend pos=north west]
+	\addplot[lnd] table[y=r] {figures/if.dat}; \addlegendentry{riferimento}
+	\addplot[ln] table[y=w] {figures/if.dat}; \addlegendentry{vera}
+	\addplot[only marks, circo, every={4}{2}] table[y=wh] {figures/if.dat}; \addlegendentry{$\omega_f$}
+	\draw[lnt] (axis cs:\val{ifho},-0.25) -- (axis cs:\val{ifho},1.15) node[pos=0.55, right, font=\footnotesize] {passaggio};
+\nextgroupplot[ymin=-60, ymax=60, ytick={-60,-30,0,30,60}, minor y tick num=2, ylabel={angolo [\si{\degree}]}, legend pos=north east]
+	\addplot[ln, sqf, every={5}{1}] table[y=d] {figures/if.dat}; \addlegendentry{errore di orientamento}
+	\addplot[ln, trio, every={5}{3}, restrict x to domain=0.5:2.72] table[y=l] {figures/if.dat}; \addlegendentry{angolo di carico}
+	\draw[lnt] (axis cs:\val{ifho},-60) -- (axis cs:\val{ifho},60);
+\end{groupplot}
+\end{tikzpicture}
+\caption{Avviamento I-f (Python), versione 1, rotore inizialmente a \SI{150}{\degree} dal vettore, attrito \SI{0.3}{\pu}.}
+\label{fig:if}
+\end{figure}
+
+Nella prova della Fig.~\ref{fig:if} il passaggio avviene a \SI{\val{ifho}}{s}; da lì l'errore non supera \SI{\val{ifang}}{\degree} e \SI{\val{ifspd}}{\percent}. Su \num{36} prove, con tre valori di attrito e dodici posizioni iniziali, il passaggio arriva sempre entro \SI{\val{ifdamp}}{s}; senza il termine $k_\theta$ servono fino a \SI{\val{ifnod}}{s}. La Tab.~\ref{tab:if} cambia un dato per volta.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Avviamento I-f (Python): istante del passaggio ed errori massimi dopo. Riferimento: tempo morto compensato al \SI{90}{\percent}, rumore di corrente \SI{0.3}{\percent}, attrito \SI{0.3}{\pu}.}
+\label{tab:if}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Caso & passaggio [s] & angolo [\si{\degree}] & velocità [\%] \\
+\midrule
+\rows{table_start}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Regola per un'altra inerzia.} La rampa richiede la coppia $T_a\,\dot\omega_I$, qui \SI{\val{ifacct}}{\pu}, che si somma al carico e deve restare sotto la corrente impostata. Il tempo di smorzamento è
+\begin{equation}
+k_\theta = 2\,\zeta\,\sqrt{\frac{T_a}{\wb\,i_I}}, \qquad \zeta = \num{0.5}, \quad i_I \text{ in per unit},
+\label{eq:ktheta}
+\end{equation}
+cioè \SI{\val{kthr}}{s} con $T_a = \SI{\val{ta}}{s}$. Con un'inerzia dieci volte maggiore, rampa di \SI{0.02}{\pu\per s} e $k_\theta = \SI{\val{kthj}}{s}$ il passaggio arriva a \SI{\val{ifjho}}{s} con un errore di \SI{\val{ifjang}}{\degree}; con la rampa originale la coppia non basta e il rotore perde il passo.
+
+\textbf{In Simulink.} Nel modello \code{inv\_psm\_sensorless} (PR~48, commit \code{b4acc81}), con rampa e tempi adatti alla turbina, l'anello si chiude dopo \SI{9.4}{s} da fermo e \SI{9.0}{s} con il rotore che gira a \num{-3}~giri/min, contro \SI{0.86}{s} e \SI{0.71}{s} con l'iniezione. Poi l'errore d'angolo resta entro \SI{0.8}{\degree}. All'arresto la velocità si ferma a \num{1.5}~giri/min: senza iniezione non può scendere sotto.
+
+Le altre prove di questa appendice usano una banda di corrente di $2\pi\cdot\SI{100}{rad/s}$ e un regolatore di velocità con guadagni \num{2} e \SI{4}{s^{-1}}, limite \SI{1.2}{\pu} e riferimento che dopo il passaggio sale di \SI{0.4}{\pu\per s}.
+
+% =====================================================================================================
+\section{Correzioni alle fonti}
+\label{app:correzioni}
+
+Le equazioni della tesi e degli articoli sono state ricavate di nuovo. La Tab.~\ref{tab:correzioni} raccoglie i punti che non tornano. Sono errori di scrittura, tranne la taratura e i dati della Tab.~2.1: i risultati di stabilità delle fonti restano validi, ma un codice scritto copiando le equazioni sarebbe sbagliato.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Punti da correggere nelle fonti.}
+\label{tab:correzioni}
+\begin{tabular}{@{}R{2.9cm}R{5.2cm}R{7.9cm}@{}}
+\toprule
+\textbf{Dove} & \textbf{Com'è scritto} & \textbf{Come deve essere} \\
+\midrule
+Tesi \cite{cignali2013}, (2.11) & $\eta_q = k_p\,\ie_q - p\,\chih_q$ & $\eta_q = k_p\,\ie_q - p\,\chih_d$, come nella (2.40) \\ \addlinespace[2pt]
+Tesi, (2.19) & $\ome^2/\gamma$ & $p\,\ome^2/\gamma$ \\ \addlinespace[2pt]
+Tesi, (2.47)--(2.51) & $k_i = (R + k_p)\,\omega_{pLF}$ & $k_i = (R + k_p)\,\omega_{pLF}/p$ \\ \addlinespace[2pt]
+Tesi, Tab.~2.1 & $p = 50$, $\Phi = \SI{5.50}{Wb}$ & le Fig.~2.2 e 2.3 sono calcolate con $p = 60$ e \SI{4.216}{Wb} \\ \addlinespace[2pt]
+Tesi, Fig.~2.2 & angolo dalle (2.23) e (2.45) & angolo da $\psih$ non corretto (forma A) \\ \addlinespace[2pt]
+Tesi, (B.3) & segno meno davanti alla radice & segno più: con il meno si ha il ramo $i_d < -\phm/L_d$ \\ \addlinespace[2pt]
+Tesi, (B.4) & $\dfrac{\phm}2\,\dfrac{2L_d - L_q}{L_q\,(L_d - L_q)}$, due volte, e segno più & $\dfrac{\phm}2\,\dfrac{2L_d - L_q}{L_d\,(L_d - L_q)}$, e segno meno con $L_d < L_q$; controllata cercando il massimo della coppia a flusso dato \\
+\midrule
+\cite{tilli2014}, (5) & $\nu_\omega/(p\,\omh)$ & $\nu_\omega/\omh$ \\ \addlinespace[2pt]
+\cite{tilli2014}, (11) & $\int\Gamma\,\Gamma^T\dif\tau > 0$ & $\int\Gamma^T\Gamma\,\dif\tau$ maggiore di una costante positiva \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\begin{thebibliography}{99}\small
+\setlength{\itemsep}{0pt}\setlength{\parskip}{1pt plus 1pt}
+\bibitem{cignali2013} G.~Cignali, \emph{Nonlinear Observers for Sensorless Control of Permanent Magnet Synchronous Motors}, tesi di dottorato, Alma Mater Studiorum, Università di Bologna, 2013. \url{https://amsdottorato.unibo.it/id/eprint/5585/}
+\bibitem{tilli2014} A.~Tilli, C.~Conficoni, and G.~Cignali, ``Globally asymptotically stable reconstruction of flux, rotor position and speed for permanent magnets machines,'' \emph{Mediterr. Conf. Control Autom.}, 2014, pp.~1211--1216.
+\bibitem{tilli2017} A.~Tilli, C.~Conficoni, and A.~Bosso, ``A UGAS sensorless observer for permanent magnets synchronous machines including estimation and compensation of dead-times effects,'' \emph{IFAC-PapersOnLine}, vol.~50, no.~1, pp.~1891--1897, 2017.
+\bibitem{tilli2012} A.~Tilli, G.~Cignali, C.~Conficoni, and C.~Rossi, ``A synchronous coordinates approach in position and speed estimation for permanent magnet synchronous machines,'' \emph{Mediterr. Conf. Control Autom.}, 2012, pp.~487--492.
+\bibitem{schauder1992} C.~Schauder, ``Adaptive speed identification for vector control of induction motors without rotational transducers,'' \emph{IEEE Trans. Ind. Appl.}, vol.~28, no.~5, pp.~1054--1061, 1992.
+\bibitem{montanari2004} M.~Montanari, A.~Tilli, and S.~Peresada, ``Sensorless control of induction motor with adaptive speed-flux observer,'' \emph{IEEE Conf. on Decision and Control (CDC)}, 2004, pp.~201--206.
+\bibitem{grauers1996} A.~Grauers, \emph{Design of Direct-driven Permanent-magnet Generators for Wind Turbines}, Ph.D. thesis, Chalmers University of Technology, Göteborg, 1996. \url{https://research.chalmers.se/en/publication/1044}
+\bibitem{khalil2002} H.~K.~Khalil, \emph{Nonlinear Systems}, 3rd~ed. Prentice Hall, 2002 (lemma di Barbalat: Sez.~8.3).
+\bibitem{morgan1977} A.~P.~Morgan and K.~S.~Narendra, ``On the stability of nonautonomous differential equations $\dot x = [A + B(t)]x$, with skew symmetric matrix $B(t)$,'' \emph{SIAM J. Control Optim.}, vol.~15, no.~1, pp.~163--176, 1977.
+\bibitem{anderson1977} B.~D.~O.~Anderson, ``Exponential stability of linear equations arising in adaptive identification,'' \emph{IEEE Trans. Autom. Control}, vol.~22, no.~1, pp.~83--88, 1977.
+\bibitem{narendra1989} K.~S.~Narendra and A.~M.~Annaswamy, \emph{Stable Adaptive Systems}. Prentice Hall, 1989.
+\bibitem{boldea2008} I.~Boldea, M.~C.~Paicu, and G.-D.~Andreescu, ``Active flux concept for motion-sensorless unified AC drives,'' \emph{IEEE Trans. Power Electron.}, vol.~23, no.~5, pp.~2612--2618, 2008.
+\bibitem{chen2000} Z.~Chen, M.~Tomita, S.~Ichikawa, S.~Doki, and S.~Okuma, ``Sensorless control of interior permanent magnet synchronous motor by estimation of an extended electromotive force,'' \emph{IEEE IAS Annual Meeting}, 2000, vol.~3, pp.~1814--1819.
+\bibitem{fatu2008} M.~Fatu, R.~Teodorescu, I.~Boldea, G.-D.~Andreescu, and F.~Blaabjerg, ``I-f starting method with smooth transition to EMF based motion-sensorless vector control of PM synchronous motor/generator,'' \emph{IEEE Power Electron. Spec. Conf. (PESC)}, 2008, pp.~1481--1487.
+\bibitem{jang2003} J.-H.~Jang, S.-K.~Sul, J.-I.~Ha, K.~Ide, and M.~Sawamura, ``Sensorless drive of surface-mounted permanent-magnet motor by high-frequency signal injection based on magnetic saliency,'' \emph{IEEE Trans. Ind. Appl.}, vol.~39, no.~4, pp.~1031--1039, 2003.
+\bibitem{jang2004} J.-H.~Jang, J.-I.~Ha, M.~Ohto, K.~Ide, and S.-K.~Sul, ``Analysis of permanent-magnet machine for sensorless control based on high-frequency signal injection,'' \emph{IEEE Trans. Ind. Appl.}, vol.~40, no.~6, pp.~1595--1604, 2004.
+\bibitem{andreescu2008} G.-D.~Andreescu, C.~I.~Pitic, F.~Blaabjerg, and I.~Boldea, ``Combined flux observer with signal injection enhancement for wide speed range sensorless direct torque control of IPMSM drives,'' \emph{IEEE Trans. Energy Convers.}, vol.~23, no.~2, pp.~393--402, 2008.
+\bibitem{silva2006} C.~Silva, G.~M.~Asher, and M.~Sumner, ``Hybrid rotor position observer for wide speed-range sensorless PM motor drives including zero speed,'' \emph{IEEE Trans. Ind. Electron.}, vol.~53, no.~2, pp.~373--378, 2006.
+\end{thebibliography}
+\end{spacing}
+\end{document}
